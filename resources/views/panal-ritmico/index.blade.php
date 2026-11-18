@@ -47,6 +47,28 @@
         <div id="panal-contenedor">@include('panal-ritmico._lista')</div>
     </div>
 
+    <div class="panel">
+        <h2 style="margin-top:0">Catálogo</h2>
+        <p class="help">
+            Las canciones listas de todas las personas. Son las que aparecen en las gafas para elegir y descargar.
+        </p>
+        @forelse ($catalogo as $c)
+            <div class="panal-fila">
+                <div class="panal-datos">
+                    <strong>{{ $c->titulo }}</strong>
+                    <span class="help">
+                        {{ $c->artista ?: 'Sin artista' }}
+                        @if ($c->bpm) · {{ rtrim(rtrim(number_format($c->bpm, 1, ',', ''), '0'), ',') }} BPM @endif
+                        @if ($c->duracion()) · {{ $c->duracion() }} @endif
+                        · subida por {{ $c->user?->name ?? 'alguien' }}
+                    </span>
+                </div>
+            </div>
+        @empty
+            <p class="help" style="margin:0">Todavía no hay canciones listas.</p>
+        @endforelse
+    </div>
+
     <script>
         // Mientras haya canciones en cola o procesando, la lista se actualiza sola.
         (function () {

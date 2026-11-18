@@ -197,4 +197,75 @@ class PanalRitmicoTest extends TestCase
         $this->assertSame(PanalCancion::ERROR, $cancion->estado);
         $this->assertStringContainsString('archivo corrupto', $cancion->motivo);
     }
+
+    private function listaParaGafas(string $titulo, ?User $de = null, string $estado = PanalCancion::LISTO): PanalCancion
+    {
+        $de ??= $this->persona('otra@test.co');
+        $carpeta = 'panal-ritmico/' . $de->id . '/' . md5($titulo);
+        Storage::disk('local')->put($carpeta . '/nivel_normal.json', '{"notas":[]}');
+        Storage::disk('local')->put($carpeta . '/nivel_dificil.json', '{"notas":[]}');
+        Storage::disk('local')->put($carpeta . '/audio.ogg', 'OGG');
+
+        return PanalCancion::create([
+            'user_id' => $de->id, 'titulo' => $titulo, 'artista' => 'Banda', 'archivo_nombre' => 'a.mp3',
+            'tamano_bytes' => 3, 'ruta_audio' => $carpeta . '/original.mp3', 'estado' => $estado,
+            'bpm' => 120.5, 'duracion_seg' => 181,
+        ]);
+    }
+
+    public function test_el_catalogo_de_las_gafas_pide_la_clave(): void
+    {
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $this->listaParaGafas('Una');
+
+        $this->getJson('/api/panal/canciones')->assertUnauthorized();
+        $this->getJson('/api/panal/canciones', ['Authorization' => 'Bearer otra-clave'])->assertUnauthorized();
+
+        // Sin clave configurada nadie pasa, ni con un token vacío.
+        config(['panal-ritmico.visor_token' => null]);
+        $this->getJson('/api/panal/canciones', ['Authorization' => 'Bearer '])->assertUnauthorized();
+    }
+
+    public function test_las_gafas_ven_las_listas_de_todos_y_descargan(): void
+    {
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $cabecera = ['Authorization' => 'Bearer clave-de-las-gafas'];
+        $lista = $this->listaParaGafas('Lista', $this->persona('uno@test.co'));
+        $this->listaParaGafas('Otra lista', $this->persona('dos@test.co'));
+        $this->listaParaGafas('Pendiente', null, PanalCancion::PROCESANDO);
+
+        $respuesta = $this->getJson('/api/panal/canciones', $cabecera)->assertOk();
+        $this->assertCount(2, $respuesta->json());
+        $this->assertSame('listo', $respuesta->json('0.estado'));
+        $this->assertEquals(181, $respuesta->json('0.duracion'));
+        $this->assertContains('Banda - Lista', array_column($respuesta->json(), 'titulo'));
+
+        $this->get('/api/panal/canciones/' . $lista->id . '/nivel/normal', $cabecera)
+            ->assertOk()->assertHeader('Content-Type', 'application/json');
+        $this->get('/api/panal/canciones/' . $lista->id . '/audio', $cabecera)->assertOk();
+        $this->get('/api/panal/canciones/' . $lista->id . '/nivel/imposible', $cabecera)->assertNotFound();
+    }
+
+    public function test_las_gafas_no_descargan_lo_que_no_esta_listo(): void
+    {
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $pendiente = $this->listaParaGafas('Pendiente', null, PanalCancion::PROCESANDO);
+
+        $this->get('/api/panal/canciones/' . $pendiente->id . '/audio', ['Authorization' => 'Bearer clave-de-las-gafas'])
+            ->assertStatus(409);
+        $this->get('/api/panal/canciones/9999/audio', ['Authorization' => 'Bearer clave-de-las-gafas'])
+            ->assertNotFound();
+    }
+
+    public function test_la_pagina_muestra_el_catalogo_de_todos_pero_solo_gestiona_lo_propio(): void
+    {
+        $ana = $this->persona();
+        $this->listaParaGafas('De Beto', $this->persona('beto@test.co'));
+        $this->listaParaGafas('Aun procesando de Beto', null, PanalCancion::PROCESANDO);
+
+        $this->actingAs($ana)->get('/panal-ritmico')
+            ->assertOk()
+            ->assertSee('De Beto')
+            ->assertDontSee('Aun procesando de Beto');
+    }
 }

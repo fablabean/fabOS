@@ -20,6 +20,10 @@ return [
     // para poder ver los estados de la página. Apagar al conectar el real.
     'simulado' => (bool) env('PANAL_PROCESADOR_SIMULADO', true),
 
+    // Lo que presentan las gafas para ver y descargar el catálogo. Sin él, la API
+    // del catálogo responde 401 a todo: nunca queda abierta por olvido.
+    'visor_token' => env('PANAL_VISOR_TOKEN'),
+
     // Cola propia (ver config/queue.php, conexión «panal»).
     'conexion' => 'panal',
     'cola' => 'panal',

@@ -42,3 +42,8 @@ Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1'
     Route::get('/estado', [\App\Http\Controllers\Api\PantallaController::class, 'estado'])->name('estado');
     Route::get('/imagen', [\App\Http\Controllers\Api\PantallaController::class, 'imagen'])->name('imagen');
 });
+
+// Panal Rítmico: el catálogo de canciones para las gafas (apagado por defecto).
+if (config('panal-ritmico.activo')) {
+    require __DIR__ . '/panal-ritmico-api.php';
+}
