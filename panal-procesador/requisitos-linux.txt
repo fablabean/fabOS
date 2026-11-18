@@ -1,0 +1,11 @@
+# Dependencias del procesador de canciones dentro del contenedor (Linux).
+# torch y torchaudio se instalan aparte en el Dockerfile (versión CPU o GPU).
+numpy
+scipy
+fastapi
+uvicorn
+python-multipart
+imageio-ffmpeg
+soundfile
+librosa
+demucs==4.0.1

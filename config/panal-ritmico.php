@@ -11,8 +11,10 @@ return [
     // Enciende la sección. Apagada por defecto: se prende en el .env propio.
     'activo' => (bool) env('PANAL_RITMICO_ACTIVO', false),
 
-    // Dónde corre Demucs + el generador de niveles (servicio aparte, con GPU).
-    'procesador_url' => env('PANAL_PROCESADOR_URL'),
+    // El procesador (Demucs + generador de niveles): un contenedor del propio
+    // servidor de fabOS (compose.panal.yaml). En Docker se le habla por su nombre.
+    'procesador_url' => env('PANAL_PROCESADOR_URL', 'http://panal-procesador:8000'),
+    'procesador_token' => env('PANAL_PROCESADOR_TOKEN'),
 
     // Sin servicio todavía: el trabajo responde con un nivel vacío de prueba
     // para poder ver los estados de la página. Apagar al conectar el real.

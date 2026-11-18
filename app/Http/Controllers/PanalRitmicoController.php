@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
+use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -78,16 +79,21 @@ class PanalRitmicoController extends Controller
         $this->deEsteUsuario($request, $cancion);
 
         if ($cancion->estado === PanalCancion::ERROR) {
-            $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null]);
+            $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null, 'detalle' => null, 'procesador_id' => null]);
             ProcesarCancionPanal::dispatch($cancion);
         }
 
         return redirect()->route('panal.index');
     }
 
-    public function destroy(Request $request, PanalCancion $cancion)
+    public function destroy(Request $request, PanalCancion $cancion, ProcesadorDeCanciones $procesador)
     {
         $this->deEsteUsuario($request, $cancion);
+
+        // Si el procesador todavía la guardaba, también se le pide que la borre.
+        if (filled($cancion->procesador_id) && ! $procesador->simulado()) {
+            $procesador->borrar($cancion->procesador_id);
+        }
 
         // Borra la carpeta entera: audio, pistas y nivel.
         Storage::disk(config('panal-ritmico.disco'))->deleteDirectory($cancion->carpeta());

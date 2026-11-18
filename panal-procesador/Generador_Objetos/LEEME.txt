@@ -1,0 +1,138 @@
+PANAL RÍTMICO - GENERADOR DE OBJETOS (versión 9)
+=================================================
+
+Qué es
+  El generador automático de objetos del juego: de una canción (MP3, WAV, OGG...) o de un chart ya
+  hecho saca un nivel de 3 carriles con abejas, abejas largas, bonus, espinas y bombas, en Normal y
+  Difícil. Cada objeto está ahí por una razón musical y el nivel la guarda ("motivo").
+  Es una carpeta aparte: Generador_Ritmo (versión 8) queda como estaba.
+
+Prioridades (en este orden)
+  1. Sincronía. Un objeto solo puede caer sobre un ataque real de la canción, afinado a ~1 ms
+     (ataques.py). Si no hay un sonido claro, el espacio queda vacío: nada en silencios.
+  2. Comodidad en VR. reglas.py: tiempo para volver al mismo carril, nunca dos acciones a la vez,
+     nada de saltos de extremo a extremo sin tiempo, tope de densidad y zona despejada alrededor de
+     cada bomba. Lo que no cabe, se quita.
+  3. Coherencia musical. Frases de la melodía, carriles que siguen la altura y compases repetidos
+     que repiten su patrón.
+  4. Variedad. Bonus, espinas y bombas, solo donde la música los justifica.
+
+Qué analiza (analisis.py)
+  - Pistas separadas con Demucs: batería, bajo, guitarra, voz, piano y otros.
+  - Ataques de cada pista (golpes de batería, notas, sílabas fuertes de la voz), solo los que se
+    oyen en la mezcla; pulso y tempo; cuánto se sostiene cada nota y su altura.
+  - Compases (se asume 4/4), secciones y cuáles repiten la misma música (A, B, C...).
+  - Frases de la melodía: dónde empiezan y dónde terminan.
+  - Silencios y pasajes de poca actividad.
+  - Compases que repiten a uno anterior.
+
+Cómo decide (generador_objetos.py)
+  Abejas    Entre los ataques reales, un modelo aprendido de charts hechos a mano elige los que un
+            charter de Guitar Hero convertiría en nota (Medium para Normal, Hard para Difícil):
+            sigue la guitarra / la melodía. La nota que abre y la que cierra una frase pesan más, y
+            en compases repetidos cada casilla vale lo mismo en todos, así el patrón se repite.
+            Sin pistas o sin modelos: fuerza x tiempo del compás x instrumento (guitarra primero).
+  Carriles  Si la melodía sube, un carril a la derecha; si baja, a la izquierda. Solo cuando se
+            mueve de verdad (Normal: 2 semitonos; Difícil: 1.5; un semitono nunca). Normal va
+            siempre de a un carril; en Difícil un salto de 8 semitonos o más cruza dos carriles.
+            Cada frase empieza en el carril de su registro. Si no hay tiempo para repetir carril,
+            la abeja pasa al vecino; si tampoco cabe, se quita.
+  Largas    Notas que se sostienen: duran lo que dura el sonido (0.5 a 3 s), una a la vez.
+  Bonus     Finales de frase y acentos, como mucho uno cada ~15 s. Si en un tramo no hay ninguno
+            de los dos, no hay bonus.
+  Espinas   Sobre sonidos reales y claros que no se eligieron como abeja, en el carril que la
+            melodía acaba de dejar (o el más lejano a la siguiente abeja). Nunca a menos de
+            0.30 s (Normal) / 0.24 s (Difícil) de una abeja.
+  Bombas    En golpes fuertes y evidentes, en el tiempo (los que abren una sección valen más).
+            Se esquivan con el cuerpo. Tres patrones:
+              centro      una bomba en el carril central  -> inclinarse a cualquier lado
+              izq_centro  bombas a la izquierda y centro  -> inclinarse a la derecha
+              der_centro  bombas a la derecha y centro    -> inclinarse a la izquierda
+            Los golpes más fuertes llevan dos bombas, hacia el lado por donde sigue la melodía.
+            Alrededor de cada bomba no hay nada: 0.9 s antes y 0.6 s después en Normal (0.7 / 0.5
+            en Difícil). Nunca se bloquean los tres carriles.
+
+Dificultades (reglas.py: ahí se ajusta todo)
+              mismo carril  entre abejas  extremo a extremo  densidad            abejas/s
+  Normal      0.45 s        0.22 s        0.40 s             máx. 5 en 2 s       hasta 1.9
+  Difícil     0.32 s        0.15 s        0.28 s             máx. 7 en 2 s       hasta 2.8
+  Son iguales o más estrictas que las de AjusteJugabilidad.cs, así Unity no le cambia nada al nivel.
+  Para más o menos abejas: "nps" y "max_ventana" en reglas.py.
+
+Uso con el programa del PC
+  En la carpeta Generador, doble clic en INICIAR_OBJETOS.bat. Abre la página de rutas
+  (http://localhost:8000/rutas); la página de prueba de siempre sigue en http://localhost:8000.
+  Sus canciones se guardan aparte (Generador\servidor\datos_objetos). El Quest las lista y las
+  descarga igual que antes.
+
+Uso por consola
+  python generador_objetos.py cancion.mp3 --separar --clics
+    cancion_normal.json / cancion_dificil.json   los niveles
+    cancion_normal_motivos.txt                   cada objeto con su tiempo, carril y motivo
+    cancion_normal.txt                           el nivel como texto, por compases
+    cancion_normal_clics.ogg                     la canción con un clic en cada abeja
+  O arrastra la canción (o el chart) sobre Generador\GENERAR_OBJETOS_CON_CLICS.bat.
+
+Charts ya hechos (importar_chart.py)
+  python importar_chart.py "cancion.zip" --separar --clics      (.zip de Tensor Hero, .sng de Clone Hero)
+  En las páginas: "Subir canción o chart…".
+  1. De 5 botones a 3 carriles; un acorde es una sola abeja.
+  2. Mide el corrimiento general del chart y mueve cada nota a su sonido real: como mucho 60 ms
+     (o 25 ms respecto a donde debería estar según ese corrimiento).
+  3. La nota sin ningún sonido audible cerca, o con un sonido dudoso (confianza menor que 0.35),
+     se descarta. El resumen dice cuántas se afinaron y cuántas se quitaron.
+  4. Simplifica para las manos (primero se conservan las que un charter dejaría en Medium / Hard)
+     y aplica las mismas reglas, bombas, espinas y bonus que el generador.
+
+Página de rutas (web/rutas.html)
+  - La canción de izquierda a derecha, un renglón por carril, cada tipo de objeto con su forma y
+    color, y la línea que une las abejas en orden. Arriba, la canción completa en miniatura.
+  - Clic en un objeto: en qué momento aparece, en qué carril y su motivo musical.
+  - Secciones: "Ver" acerca la sección; "Oír" la reproduce en bucle. Clic en cada abeja opcional.
+  - Normal, Difícil o las dos a la vez (Comparar), con su tabla de diferencias.
+  - "Jugar": la simulación con teclado, como en la página de prueba, pero con las bombas por carril.
+    A S D (o 1-3) golpean izquierda, centro y derecha (mantener en la abeja larga); las flechas
+    inclinan el cuerpo y hay que estar inclinado cuando llega la bomba: al centro sirve cualquier
+    lado, con dos bombas solo el lado libre. Esc o Espacio pausan. Se juega la ruta que está a la
+    vista (también una guardada o modificada), desde el inicio, desde lo que se ve o una sola
+    sección (botón "Jugar" de la tabla), a 1x, 0.75x o 0.5x. Mismos puntos y ventanas que el juego:
+    Excelente +-60 ms, Normal +-130 ms.
+  - "Modificar ruta": cambiar carril o tipo, quitar, o agregar un objeto sobre un sonido libre (los
+    puntos huecos son sonidos reales sin objeto: solo ahí se puede agregar). Revisa las reglas de
+    comodidad al momento. Deshacer con Ctrl+Z.
+  - "Guardar ruta" la deja junto a la canción (datos_objetos\<id>\rutas). "Usar en el juego" hace
+    que el Quest descargue esa ruta; "Volver al generado" la deshace.
+  - Sin el programa del PC: abre rutas.html con doble clic y usa "Abrir archivos…" con los .json y
+    el audio. Las rutas se guardan en el navegador y "Descargar JSON" da el archivo para Unity.
+
+Formato del nivel (lo nuevo; lo demás es igual a la versión 8)
+  notas[]      t, carril, tipo, dur + motivo, instrumento, frase, seccion, fuerza
+  esquives[]   t, patron (centro | izq_centro | der_centro), carriles [..],
+               direccion (cualquiera | derecha | izquierda), motivo
+  filas.esquivar   o = centro, > = izq+centro (a la derecha), < = der+centro (a la izquierda)
+  secciones[], frases[], silencios[], reglas{}, candidatos{} (sonidos libres para la página)
+
+Cambios en Unity (Assets/Proyecto_PanalRitmico/Scripts)
+  NivelData.cs      EsquiveData trae patron y carriles; dirección "cualquiera"; los niveles
+                    anteriores (solo dirección) se muestran con el patrón que les corresponde.
+  SpawnerAbejas.cs  una bomba por cada carril del patrón.
+  Obstaculo.cs      cada bomba vuela por su carril.
+  Juez.cs           una bomba al centro se esquiva hacia cualquier lado; dos bombas se juzgan una
+                    sola vez.
+
+Comprobación (herramientas/evaluar.py)
+  python herramientas/evaluar.py --crear 8 --banco banco_prueba
+  Con 8 canciones de prueba de verdad conocida (swing, tempo en vivo, reverberación, sangrado):
+    sincronía: 95% de los objetos a <= 2.7 ms de su sonido, el peor a 4.1 ms, 0 objetos sin sonido
+    reglas: 0 problemas en los 16 niveles; 0 abejas sobre el relleno suave; 0 objetos sin motivo
+    compases repetidos: 74-83% de las abejas repite casilla y 90-95% repite carril
+    Normal 1.4 abejas/s, Difícil 2.2 abejas/s
+  Charts de prueba (.zip y .sng) corridos +35 y -50 ms con 20 notas falsas: corrimiento medido bien,
+  0 abejas sobre notas falsas, mismas cifras de sincronía.
+
+Lo que falta probar
+  - Canciones reales separadas con Demucs: aquí se probó con pistas sintéticas y con una canción real
+    sin separar. Los umbrales del modelo son los que se validaron en la versión 8.
+  - Las bombas por carril dentro del visor (los scripts de Unity no se han compilado ni jugado).
+  - El "1" del compás es aproximado (puede quedar corrido medio compás) y se asume 4/4. Solo afecta
+    cómo se agrupan los compases repetidos, no la sincronía.

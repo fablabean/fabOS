@@ -19,6 +19,7 @@ class PanalCancion extends Model
     protected $fillable = [
         'user_id', 'titulo', 'artista', 'archivo_nombre', 'tamano_bytes',
         'ruta_audio', 'ruta_nivel', 'estado', 'motivo', 'procesada_at',
+        'procesador_id', 'detalle', 'bpm', 'duracion_seg',
     ];
 
     protected function casts(): array
@@ -58,6 +59,13 @@ class PanalCancion extends Model
         return $mb >= 1
             ? number_format($mb, 1, ',', '.') . ' MB'
             : number_format($this->tamano_bytes / 1024, 0, ',', '.') . ' KB';
+    }
+
+    public function duracion(): ?string
+    {
+        return $this->duracion_seg === null
+            ? null
+            : intdiv($this->duracion_seg, 60) . ':' . str_pad((string) ($this->duracion_seg % 60), 2, '0', STR_PAD_LEFT);
     }
 
     /** La carpeta de esta canción en el disco: audio, pistas y nivel juntos. */

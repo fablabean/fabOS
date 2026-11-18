@@ -16,26 +16,36 @@ use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * Procesa una canción del Panal Rítmico: pide su nivel y lo guarda.
+ * Lleva una canción del Panal Rítmico por el procesador hasta tener su nivel.
  *
- * En la cola porque tarda minutos (Demucs más el generador). Va por la
- * conexión «panal», con su `retry_after` de 1800 s: tiene que ser mayor que
- * `timeout`, si no la cola lo daría por perdido y lo lanzaría otra vez.
+ * No se queda esperando: Demucs tarda minutos y un trabajo parado ocuparía el
+ * trabajador entero. Cada pasada hace una cosa corta —entregar la canción,
+ * o preguntar en qué va, o traer el resultado— y se devuelve a la cola para
+ * volver a mirar en unos segundos (`release`).
  */
 class ProcesarCancionPanal implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    /** Un poco más que lo que se espera al servicio (1500 s). */
-    public int $timeout = 1650;
+    /** Cada pasada es corta: subir la canción o bajar el audio, cinco minutos como mucho. */
+    public int $timeout = 330;
 
-    public int $tries = 3;
+    /**
+     * Sin tope de intentos: devolverse a la cola para mirar de nuevo cuenta como
+     * intento. Lo que limita es el tiempo total y los fallos de verdad.
+     */
+    public int $tries = 0;
 
-    /** Si el servicio estaba apagado, se le da un rato. */
-    public array $backoff = [120, 600];
+    public int $maxExceptions = 3;
+
+    /** Si el procesador estaba apagado, se le da un rato. */
+    public array $backoff = [30, 120];
 
     /** Si la canción se borró mientras esperaba, no hay nada que hacer. */
     public bool $deleteWhenMissingModels = true;
+
+    /** Cada cuántos segundos se pregunta en qué va. */
+    private const REVISAR_CADA = 10;
 
     public function __construct(public PanalCancion $cancion)
     {
@@ -43,7 +53,13 @@ class ProcesarCancionPanal implements ShouldQueue
         $this->onQueue(config('panal-ritmico.cola'));
     }
 
-    /** Una a la vez por canción: reintentar dos veces seguidas no debe duplicar el trabajo. */
+    /** Hasta dónde se espera al procesador: una canción larga con CPU puede tardar. */
+    public function retryUntil(): \DateTimeInterface
+    {
+        return now()->addHours(3);
+    }
+
+    /** Una pasada a la vez por canción. */
     public function middleware(): array
     {
         return [(new WithoutOverlapping((string) $this->cancion->id))->releaseAfter(30)->expireAfter($this->timeout)];
@@ -53,35 +69,103 @@ class ProcesarCancionPanal implements ShouldQueue
     {
         $cancion = $this->cancion->fresh();
 
-        // Se borró, o ya se procesó mientras esperaba su turno.
+        // Se borró, o ya terminó mientras esperaba su turno.
         if ($cancion === null || $cancion->estado === PanalCancion::LISTO) {
             return;
         }
 
-        $cancion->update(['estado' => PanalCancion::PROCESANDO, 'motivo' => null]);
-
         try {
-            $nivel = $procesador->procesar($cancion);
+            $procesador->simulado()
+                ? $this->simular($cancion, $procesador)
+                : $this->avanzar($cancion, $procesador);
         } catch (ProcesadorException $e) {
             // Repetirlo no lo arregla: se le dice a la persona y no se reintenta.
-            $cancion->update(['estado' => PanalCancion::ERROR, 'motivo' => $e->getMessage()]);
+            $cancion->update(['estado' => PanalCancion::ERROR, 'motivo' => $e->getMessage(), 'detalle' => null]);
+        }
+    }
+
+    private function avanzar(PanalCancion $cancion, ProcesadorDeCanciones $procesador): void
+    {
+        // 1. Entregársela al procesador.
+        if (blank($cancion->procesador_id)) {
+            $id = $procesador->enviar($cancion);
+            $cancion->update([
+                'procesador_id' => $id,
+                'estado'        => PanalCancion::PROCESANDO,
+                'detalle'       => 'Enviada al procesador',
+                'motivo'        => null,
+            ]);
+            $this->release(self::REVISAR_CADA);
 
             return;
         }
 
-        $ruta = $cancion->carpeta() . '/nivel.json';
-        Storage::disk(config('panal-ritmico.disco'))
-            ->put($ruta, json_encode($nivel, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        // 2. Preguntar en qué va.
+        $remoto = $procesador->estado($cancion->procesador_id);
+
+        match ($remoto['estado'] ?? '') {
+            'error' => throw new ProcesadorException((string) ($remoto['mensaje'] ?? 'El procesador no pudo con esta canción.')),
+            'listo' => $this->terminar($cancion, $procesador, $remoto),
+            default => $this->seguirEsperando($cancion, $remoto),
+        };
+    }
+
+    private function seguirEsperando(PanalCancion $cancion, array $remoto): void
+    {
+        $cancion->update([
+            'estado'  => PanalCancion::PROCESANDO,
+            'detalle' => filled($remoto['mensaje'] ?? null)
+                ? (string) $remoto['mensaje']
+                : match ($remoto['estado'] ?? '') {
+                    'separando' => 'Separando las pistas',
+                    'generando' => 'Generando los niveles',
+                    default     => 'Esperando turno en el procesador',
+                },
+        ]);
+        $this->release(self::REVISAR_CADA);
+    }
+
+    /** 3. Traer el resultado a fabOS y dar la canción por lista. */
+    private function terminar(PanalCancion $cancion, ProcesadorDeCanciones $procesador, array $remoto): void
+    {
+        $procesador->traer($cancion, $cancion->procesador_id);
 
         $cancion->update([
             'estado'       => PanalCancion::LISTO,
-            'ruta_nivel'   => $ruta,
+            'ruta_nivel'   => $cancion->carpeta() . '/nivel_normal.json',
+            'bpm'          => $remoto['bpm'] ?? null,
+            'duracion_seg' => isset($remoto['duracion']) ? (int) round($remoto['duracion']) : null,
+            'detalle'      => null,
             'motivo'       => null,
+            'procesada_at' => now(),
+        ]);
+
+        // Ya está todo en fabOS: la copia del procesador sobra.
+        $procesador->borrar($cancion->procesador_id);
+    }
+
+    /** Sin procesador: un nivel vacío de prueba, para ver el recorrido completo. */
+    private function simular(PanalCancion $cancion, ProcesadorDeCanciones $procesador): void
+    {
+        $cancion->update(['estado' => PanalCancion::PROCESANDO, 'detalle' => 'Simulando (sin procesador)', 'motivo' => null]);
+        sleep(3);
+
+        $disco = Storage::disk(config('panal-ritmico.disco'));
+        $json = json_encode($procesador->nivelDePrueba($cancion), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        foreach (ProcesadorDeCanciones::DIFICULTADES as $dificultad) {
+            $disco->put($cancion->carpeta() . "/nivel_{$dificultad}.json", $json);
+        }
+
+        $cancion->update([
+            'estado'       => PanalCancion::LISTO,
+            'ruta_nivel'   => $cancion->carpeta() . '/nivel_normal.json',
+            'detalle'      => null,
             'procesada_at' => now(),
         ]);
     }
 
-    /** Se agotaron los intentos: la persona ve que falló y puede reintentar. */
+    /** Se acabó el tiempo o los intentos: la persona ve que falló y puede reintentar. */
     public function failed(Throwable $e): void
     {
         Log::warning('Panal Rítmico: no se pudo procesar la canción ' . $this->cancion->id, [
@@ -89,8 +173,9 @@ class ProcesarCancionPanal implements ShouldQueue
         ]);
 
         $this->cancion->fresh()?->update([
-            'estado' => PanalCancion::ERROR,
-            'motivo' => 'El servicio de procesamiento no respondió. Intenta de nuevo en un rato.',
+            'estado'  => PanalCancion::ERROR,
+            'motivo'  => 'El procesador no respondió. Intenta de nuevo en un rato.',
+            'detalle' => null,
         ]);
     }
 }

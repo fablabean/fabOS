@@ -1,0 +1,32 @@
+# Panal Rítmico: el procesador de canciones (Demucs + generador de niveles).
+#
+# Va en un archivo aparte para no tocar los compose del FabLab:
+#
+#   desarrollo:   docker compose -f compose.yaml -f compose.panal.yaml up -d
+#   producción:   docker compose -f compose.yaml -f compose.produccion.yaml -f compose.panal.yaml up -d
+#
+# Sin GPU funciona igual, más lento (por canción, unos minutos). Con GPU NVIDIA:
+#   PANAL_TORCH_INDEX=https://download.pytorch.org/whl/cu121 en el .env, y sumar
+#   compose.panal-gpu.yaml.
+#
+# No publica puertos: solo la red interna de Docker lo ve. FabOS le habla en
+# http://panal-procesador:8000, con el token PANAL_PROCESADOR_TOKEN.
+
+services:
+    panal-procesador:
+        build:
+            context: './panal-procesador'
+            args:
+                TORCH_INDEX: '${PANAL_TORCH_INDEX:-https://download.pytorch.org/whl/cpu}'
+        restart: unless-stopped
+        environment:
+            PANAL_TOKEN: '${PANAL_PROCESADOR_TOKEN:?Pon PANAL_PROCESADOR_TOKEN en el .env}'
+            PANAL_MAX_MB: '${PANAL_MAX_MB:-60}'
+        volumes:
+            - 'panal-datos:/datos'
+        networks:
+            - sail
+
+volumes:
+    panal-datos:
+        driver: local

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -101,21 +102,99 @@ class PanalRitmicoTest extends TestCase
         $this->assertSame(0, PanalCancion::count());
     }
 
-    public function test_el_trabajo_simulado_deja_la_cancion_lista_con_su_nivel(): void
+    private function cancionConAudio(): PanalCancion
     {
-        config(['panal-ritmico.simulado' => true]);
-        $cancion = PanalCancion::create([
+        Storage::disk('local')->put('panal-ritmico/1/x/original.mp3', 'audio');
+
+        return PanalCancion::create([
             'user_id' => $this->persona()->id,
             'titulo' => 'Prueba',
             'archivo_nombre' => 'prueba.mp3',
-            'tamano_bytes' => 1000,
+            'tamano_bytes' => 5,
             'ruta_audio' => 'panal-ritmico/1/x/original.mp3',
         ]);
+    }
 
+    private function pasada(PanalCancion $cancion): void
+    {
         (new ProcesarCancionPanal($cancion))->handle(app(ProcesadorDeCanciones::class));
+    }
+
+    public function test_el_trabajo_simulado_deja_la_cancion_lista_con_su_nivel(): void
+    {
+        config(['panal-ritmico.simulado' => true]);
+        $cancion = $this->cancionConAudio();
+
+        $this->pasada($cancion);
 
         $cancion->refresh();
         $this->assertSame(PanalCancion::LISTO, $cancion->estado);
-        Storage::disk('local')->assertExists($cancion->ruta_nivel);
+        Storage::disk('local')->assertExists('panal-ritmico/1/x/nivel_normal.json');
+        Storage::disk('local')->assertExists('panal-ritmico/1/x/nivel_dificil.json');
+    }
+
+    public function test_con_procesador_la_cancion_se_envia_se_espera_y_se_trae(): void
+    {
+        config([
+            'panal-ritmico.simulado' => false,
+            'panal-ritmico.procesador_url' => 'http://procesador.test',
+            'panal-ritmico.procesador_token' => 'secreto',
+        ]);
+        $cancion = $this->cancionConAudio();
+
+        Http::fake([
+            'procesador.test/canciones' => Http::response(['id' => 'abcdef012345', 'estado' => 'en_cola'], 202),
+            'procesador.test/canciones/abcdef012345' => Http::sequence()
+                ->push(['estado' => 'separando', 'mensaje' => 'Separando las pistas'])
+                ->push(['estado' => 'listo', 'bpm' => 120.5, 'duracion' => 181.4])
+                ->whenEmpty(Http::response(['borrada' => 'abcdef012345'])),
+            'procesador.test/canciones/abcdef012345/nivel/*' => Http::response(['notas' => [['t' => 1.5]]]),
+            'procesador.test/canciones/abcdef012345/audio' => Http::response('OGG'),
+        ]);
+
+        // Primera pasada: se la entrega al procesador.
+        $this->pasada($cancion);
+        $cancion->refresh();
+        $this->assertSame('abcdef012345', $cancion->procesador_id);
+        $this->assertSame(PanalCancion::PROCESANDO, $cancion->estado);
+
+        // Segunda: pregunta y todavía está separando.
+        $this->pasada($cancion);
+        $cancion->refresh();
+        $this->assertSame(PanalCancion::PROCESANDO, $cancion->estado);
+        $this->assertSame('Separando las pistas', $cancion->detalle);
+
+        // Tercera: está lista y la trae.
+        $this->pasada($cancion);
+        $cancion->refresh();
+        $this->assertSame(PanalCancion::LISTO, $cancion->estado);
+        $this->assertEquals(120.5, $cancion->bpm);
+        $this->assertSame(181, $cancion->duracion_seg);
+        Storage::disk('local')->assertExists('panal-ritmico/1/x/nivel_normal.json');
+        Storage::disk('local')->assertExists('panal-ritmico/1/x/nivel_dificil.json');
+        Storage::disk('local')->assertExists('panal-ritmico/1/x/audio.ogg');
+
+        Http::assertSent(fn ($peticion) => $peticion->hasHeader('Authorization', 'Bearer secreto'));
+    }
+
+    public function test_si_el_procesador_falla_la_persona_ve_por_que(): void
+    {
+        config([
+            'panal-ritmico.simulado' => false,
+            'panal-ritmico.procesador_url' => 'http://procesador.test',
+            'panal-ritmico.procesador_token' => 'secreto',
+        ]);
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['procesador_id' => 'abcdef012345']);
+
+        Http::fake([
+            'procesador.test/canciones/abcdef012345' => Http::response(['estado' => 'error', 'mensaje' => 'No se pudo procesar la canción: archivo corrupto']),
+        ]);
+
+        $this->pasada($cancion);
+
+        $cancion->refresh();
+        $this->assertSame(PanalCancion::ERROR, $cancion->estado);
+        $this->assertStringContainsString('archivo corrupto', $cancion->motivo);
     }
 }
