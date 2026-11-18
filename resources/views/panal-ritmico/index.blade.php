@@ -19,10 +19,6 @@
         la verás aquí como «Listo». Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB).
     </p>
 
-    @if (session('status'))
-        <div class="msg">{{ session('status') }}</div>
-    @endif
-
     <div class="panel">
         <form method="POST" action="{{ route('panal.store') }}" enctype="multipart/form-data">
             @csrf
