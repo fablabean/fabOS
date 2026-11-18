@@ -762,3 +762,8 @@ Route::prefix('salon/{codigo}')->name('salon.')->group(function () {
 // La ficha de una pregunta va al final: si fuera antes, /preguntas/nueva
 // se interpretaria como el slug de una pregunta llamada «nueva».
 Route::get('/preguntas/{question:slug}', [PreguntaController::class, 'show'])->name('preguntas.show');
+
+// Panal Rítmico (juego de ritmo para las Quest): rutas propias, apagadas por defecto.
+if (config('panal-ritmico.activo')) {
+    require __DIR__ . '/panal-ritmico.php';
+}

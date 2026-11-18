@@ -1,0 +1,21 @@
+<?php
+
+use App\Http\Controllers\PanalRitmicoController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * Panal Rítmico: la página donde se suben las canciones.
+ *
+ * Se carga desde routes/web.php solo si PANAL_RITMICO_ACTIVO está encendido.
+ * No cuelga de ningún menú: se entra escribiendo /panal-ritmico.
+ */
+Route::middleware('auth')->prefix('panal-ritmico')->name('panal.')->group(function () {
+    Route::get('/', [PanalRitmicoController::class, 'index'])->name('index');
+    Route::post('/', [PanalRitmicoController::class, 'store'])
+        ->middleware('throttle:10,60')->name('store');
+    // La lista sola, para refrescar los estados sin recargar la página.
+    Route::get('/estado', [PanalRitmicoController::class, 'estado'])->name('estado');
+    Route::post('/{cancion}/reintentar', [PanalRitmicoController::class, 'reintentar'])
+        ->middleware('throttle:20,60')->name('reintentar');
+    Route::delete('/{cancion}', [PanalRitmicoController::class, 'destroy'])->name('destroy');
+});

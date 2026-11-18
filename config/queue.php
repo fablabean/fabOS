@@ -90,6 +90,20 @@ return [
             'after_commit' => false,
         ],
 
+        // Panal Rítmico: separar las pistas de una canción con Demucs y generar
+        // su nivel tarda minutos. Cola propia, con un retry_after mayor que el
+        // tiempo del trabajo (ProcesarCancionPanal): si no, la cola lo daría por
+        // perdido y lo repetiría. Se atiende con:
+        //   php artisan queue:work panal --queue=panal
+        'panal' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'panal',
+            'retry_after' => 1800,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],
