@@ -9,6 +9,8 @@
 #   PANAL_TORCH_INDEX=https://download.pytorch.org/whl/cu121 en el .env, y sumar
 #   compose.panal-gpu.yaml.
 #
+# Incluye también `panal-worker`, que procesa la cola sin intervención.
+#
 # No publica puertos: solo la red interna de Docker lo ve. FabOS le habla en
 # http://panal-procesador:8000, con el token PANAL_PROCESADOR_TOKEN.
 
@@ -26,6 +28,33 @@ services:
             - 'panal-datos:/datos'
         networks:
             - sail
+
+    # El trabajador de Panal Rítmico: toma de la cola las canciones que se suben
+    # y se las manda al procesador. Sin él las canciones se quedan «En cola» sin
+    # dar ningún error. Arranca solo con `up -d` y se reinicia si falla o si se
+    # reinicia Docker, así que no hay que dejar ninguna terminal abierta.
+    # Es aparte de `worker` y `worker-ia` para que una canción larga no detenga
+    # los correos ni Activo IA. Uno solo: el procesador atiende una canción a la vez.
+    # Los reintentos y tiempos los manda el propio trabajo (ProcesarCancionPanal).
+    panal-worker:
+        restart: unless-stopped
+        build:
+            context: './docker/aplicacion'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        command: ['php', 'artisan', 'queue:work', 'panal', '--max-time=3600', '--sleep=3']
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            - pgsql
+            - redis
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: 'off'
 
 volumes:
     panal-datos:
