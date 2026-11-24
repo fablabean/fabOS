@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
 use App\Models\User;
+use App\Services\Musica\Rocola;
+use App\Services\Musica\RocolaException;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -267,5 +269,34 @@ class PanalRitmicoTest extends TestCase
             ->assertOk()
             ->assertSee('De Beto')
             ->assertDontSee('Aun procesando de Beto');
+    }
+
+    public function test_el_buscador_devuelve_titulo_y_artista_sin_audio(): void
+    {
+        $this->mock(Rocola::class, fn ($m) => $m->shouldReceive('buscar')->with('master')->andReturn([
+            ['id' => 'abc1234567', 'titulo' => 'Master of Puppets', 'artista' => 'Metallica', 'portada' => null, 'duracion_ms' => 515000],
+        ]));
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('panal.buscar', ['q' => 'master']))
+            ->assertOk()
+            ->assertJsonPath('resultados.0.titulo', 'Master of Puppets')
+            ->assertJsonPath('resultados.0.duracion', 515)
+            ->assertJsonMissingPath('resultados.0.id');
+    }
+
+    public function test_el_buscador_avisa_si_spotify_no_esta_conectado(): void
+    {
+        $this->mock(Rocola::class, fn ($m) => $m->shouldReceive('buscar')->andThrow(new RocolaException('La rocola está cerrada.')));
+
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('panal.buscar', ['q' => 'algo']))
+            ->assertStatus(503)
+            ->assertJsonPath('mensaje', 'La rocola está cerrada.');
+    }
+
+    public function test_el_buscador_pide_sesion(): void
+    {
+        $this->getJson(route('panal.buscar', ['q' => 'algo']))->assertUnauthorized();
     }
 }

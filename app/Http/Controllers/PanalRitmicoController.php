@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
+use App\Services\Musica\Rocola;
+use App\Services\Musica\RocolaException;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -32,6 +34,31 @@ class PanalRitmicoController extends Controller
     public function estado(Request $request)
     {
         return view('panal-ritmico._lista', ['canciones' => $this->delUsuario($request)]);
+    }
+
+    /**
+     * Buscar una canción en Spotify solo para rellenar el título y el artista.
+     *
+     * Usa la cuenta del laboratorio que ya conecta la rocola (nada explícito).
+     * No baja ni guarda audio: Spotify no lo entrega, así que el archivo de la
+     * canción se sigue subiendo aparte.
+     */
+    public function buscar(Request $request, Rocola $rocola)
+    {
+        $texto = trim((string) $request->query('q', ''));
+
+        try {
+            $resultados = $rocola->buscar($texto);
+        } catch (RocolaException $e) {
+            return response()->json(['mensaje' => $e->getMessage()], 503);
+        }
+
+        return response()->json(['resultados' => array_map(fn (array $c) => [
+            'titulo'   => $c['titulo'],
+            'artista'  => $c['artista'],
+            'portada'  => $c['portada'],
+            'duracion' => intdiv($c['duracion_ms'], 1000),
+        ], $resultados)]);
     }
 
     public function store(Request $request)

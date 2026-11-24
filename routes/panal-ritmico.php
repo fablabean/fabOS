@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Route;
  */
 Route::middleware('auth')->prefix('panal-ritmico')->name('panal.')->group(function () {
     Route::get('/', [PanalRitmicoController::class, 'index'])->name('index');
+    // Buscador de Spotify para rellenar título y artista (no baja audio).
+    Route::get('/buscar', [PanalRitmicoController::class, 'buscar'])
+        ->middleware('throttle:30,1')->name('buscar');
     Route::post('/', [PanalRitmicoController::class, 'store'])
         ->middleware('throttle:10,60')->name('store');
     // La lista sola, para refrescar los estados sin recargar la página.

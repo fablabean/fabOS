@@ -11,6 +11,8 @@
         .panal-listo{color:var(--ok);border-color:var(--ok)}
         .panal-procesando,.panal-en_cola{color:var(--warn);border-color:var(--warn)}
         .panal-error{color:var(--bad);border-color:var(--bad)}
+        .panal-res{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;padding:.4rem 0;border:0;border-bottom:1px solid var(--rule);background:none;color:inherit;cursor:pointer}
+        .panal-res img{width:40px;height:40px;object-fit:cover;border-radius:4px}
     </style>
 
     <h1>Panal Rítmico</h1>
@@ -18,6 +20,19 @@
         Sube una canción y se convierte en un nivel del juego de las gafas. Al terminar,
         la verás aquí como «Listo». Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB).
     </p>
+
+    <div class="panel">
+        <label for="panal-q">Buscar la canción (opcional)</label>
+        <div style="display:flex;gap:.5rem">
+            <input id="panal-q" type="search" maxlength="100" placeholder="Título o artista, para rellenar los datos" style="flex:1">
+            <button type="button" id="panal-buscar">Buscar</button>
+        </div>
+        <p class="help" style="margin:.4rem 0 0">
+            Busca en Spotify solo para completar el título y el artista. El audio no se descarga:
+            adjunta el archivo de la canción abajo.
+        </p>
+        <div id="panal-resultados" aria-live="polite"></div>
+    </div>
 
     <div class="panel">
         <form method="POST" action="{{ route('panal.store') }}" enctype="multipart/form-data">
@@ -84,6 +99,43 @@
                     .catch(function () {});
             }
             setInterval(revisar, 5000);
+        })();
+    </script>
+    <script>
+        // Buscador de Spotify: al elegir un resultado se rellenan título y artista.
+        (function () {
+            var url = @json(route('panal.buscar'));
+            var q = document.getElementById('panal-q');
+            var caja = document.getElementById('panal-resultados');
+            function mostrar(msg) { caja.textContent = ''; var p = document.createElement('p'); p.className = 'help'; p.textContent = msg; caja.appendChild(p); }
+            function buscar() {
+                var texto = q.value.trim();
+                if (texto.length < 2) { return; }
+                mostrar('Buscando...');
+                fetch(url + '?q=' + encodeURIComponent(texto), {headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, credentials: 'same-origin'})
+                    .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+                    .then(function (x) {
+                        if (!x.ok) { mostrar(x.d.mensaje || 'No se pudo buscar ahora.'); return; }
+                        if (!x.d.resultados.length) { mostrar('No encontré canciones con ese texto.'); return; }
+                        caja.textContent = '';
+                        x.d.resultados.forEach(function (c) {
+                            var b = document.createElement('button'); b.type = 'button'; b.className = 'panal-res';
+                            if (c.portada) { var i = document.createElement('img'); i.src = c.portada; i.alt = ''; b.appendChild(i); }
+                            var t = document.createElement('span'); t.textContent = c.titulo + ' · ' + c.artista + ' (' + Math.floor(c.duracion / 60) + ':' + ('0' + (c.duracion % 60)).slice(-2) + ')';
+                            b.appendChild(t);
+                            b.addEventListener('click', function () {
+                                document.getElementById('titulo').value = c.titulo;
+                                document.getElementById('artista').value = c.artista;
+                                mostrar('Listo: ahora adjunta el archivo de «' + c.titulo + '» y pulsa «Subir canción».');
+                                document.getElementById('archivo').focus();
+                            });
+                            caja.appendChild(b);
+                        });
+                    })
+                    .catch(function () { mostrar('No se pudo buscar ahora.'); });
+            }
+            document.getElementById('panal-buscar').addEventListener('click', buscar);
+            q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
         })();
     </script>
 @endsection
