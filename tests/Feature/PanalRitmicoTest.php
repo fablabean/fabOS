@@ -11,6 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,10 @@ class PanalRitmicoTest extends TestCase
         parent::setUp();
 
         Storage::fake('local');
+
+        foreach (User::ROLES_BACKOFFICE as $rol) {
+            Role::findOrCreate($rol, 'web');
+        }
     }
 
     protected function tearDown(): void
@@ -40,9 +45,16 @@ class PanalRitmicoTest extends TestCase
         parent::tearDown();
     }
 
-    private function persona(string $correo = 'ana@test.co'): User
+    /** Por defecto, una persona del equipo con el rol Administrador (la página es solo para ellos). */
+    private function persona(string $correo = 'ana@test.co', ?string $rol = User::ROL_ADMINISTRADOR): User
     {
-        return User::create(['name' => 'Ana', 'email' => $correo, 'status' => 'activo']);
+        $u = User::create(['name' => 'Ana', 'email' => $correo, 'status' => 'activo']);
+
+        if ($rol !== null) {
+            $u->assignRole($rol);
+        }
+
+        return $u;
     }
 
     public function test_sin_sesion_manda_a_ingresar(): void
@@ -84,22 +96,40 @@ class PanalRitmicoTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_nadie_borra_la_cancion_de_otra_persona(): void
+    public function test_cualquier_administrador_puede_borrar_la_cancion_de_otro(): void
     {
         Queue::fake();
         $ana = $this->persona();
-        $beto = $this->persona('beto@test.co');
+        $beto = $this->persona('beto@test.co', User::ROL_SUPERADMIN);
 
         $this->actingAs($ana)->post('/panal-ritmico', [
             'archivo' => UploadedFile::fake()->create('a.mp3', 100, 'audio/mpeg'),
         ]);
         $cancion = PanalCancion::firstOrFail();
 
-        $this->actingAs($beto)->delete('/panal-ritmico/' . $cancion->id)->assertNotFound();
-        $this->assertSame(1, PanalCancion::count());
-
-        $this->actingAs($ana)->delete('/panal-ritmico/' . $cancion->id)->assertRedirect(route('panal.index'));
+        $this->actingAs($beto)->delete('/panal-ritmico/' . $cancion->id)->assertRedirect(route('panal.index'));
         $this->assertSame(0, PanalCancion::count());
+    }
+
+    public function test_quien_no_es_administrador_no_ve_ni_usa_la_pagina(): void
+    {
+        Queue::fake();
+        $consultor = $this->persona('c@test.co', User::ROL_CONSULTOR);
+        $sinRol = $this->persona('s@test.co', null);
+        $cancion = $this->listaParaGafas('Suya');
+
+        foreach ([$consultor, $sinRol] as $quien) {
+            $this->actingAs($quien)->get('/panal-ritmico')->assertNotFound();
+            $this->actingAs($quien)->post('/panal-ritmico', [
+                'archivo' => UploadedFile::fake()->create('a.mp3', 100, 'audio/mpeg'),
+            ])->assertNotFound();
+            $this->actingAs($quien)->delete('/panal-ritmico/' . $cancion->id)->assertNotFound();
+            $this->actingAs($quien)->getJson(route('panal.buscar', ['q' => 'algo']))->assertNotFound();
+            $this->actingAs($quien)->get(route('panal.audio', $cancion))->assertNotFound();
+        }
+
+        $this->assertSame(1, PanalCancion::count());
+        Queue::assertNothingPushed();
     }
 
     private function cancionConAudio(): PanalCancion
@@ -257,7 +287,7 @@ class PanalRitmicoTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_la_pagina_muestra_el_catalogo_de_todos_pero_solo_gestiona_lo_propio(): void
+    public function test_la_pagina_muestra_a_los_administradores_todas_las_canciones(): void
     {
         $ana = $this->persona();
         $this->listaParaGafas('De Beto', $this->persona('beto@test.co'));
@@ -266,7 +296,8 @@ class PanalRitmicoTest extends TestCase
         $this->actingAs($ana)->get('/panal-ritmico')
             ->assertOk()
             ->assertSee('De Beto')
-            ->assertDontSee('Aun procesando de Beto');
+            ->assertSee('Aun procesando de Beto')
+            ->assertSee('subida por');
     }
 
     public function test_el_buscador_devuelve_datos_y_portada_sin_las_explicitas(): void
@@ -283,7 +314,7 @@ class PanalRitmicoTest extends TestCase
             ]]]),
         ]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs($this->persona(uniqid() . '@test.co'))
             ->getJson(route('panal.buscar', ['q' => 'master']))
             ->assertOk()
             ->assertJsonCount(1, 'resultados')
@@ -297,7 +328,7 @@ class PanalRitmicoTest extends TestCase
     {
         config(['panal-ritmico.spotify_cliente' => null, 'panal-ritmico.spotify_secreto' => null]);
 
-        $this->actingAs(User::factory()->create())
+        $this->actingAs($this->persona(uniqid() . '@test.co'))
             ->getJson(route('panal.buscar', ['q' => 'algo']))
             ->assertStatus(503)
             ->assertJsonPath('mensaje', fn ($m) => str_contains($m, 'PANAL_SPOTIFY_CLIENT_ID'));
@@ -312,7 +343,7 @@ class PanalRitmicoTest extends TestCase
     {
         Storage::fake(config('panal-ritmico.disco'));
         Queue::fake();
-        $quien = User::factory()->create();
+        $quien = $this->persona(uniqid() . '@test.co');
 
         $this->actingAs($quien)->postJson('/panal-ritmico', ['canciones' => [
             ['archivo' => UploadedFile::fake()->create('uno.mp3', 100, 'audio/mpeg'), 'titulo' => 'Uno', 'artista' => 'Banda', 'portada' => 'https://i.scdn.co/image/ab67616d00001e02abc123'],
@@ -330,18 +361,17 @@ class PanalRitmicoTest extends TestCase
         Storage::fake(config('panal-ritmico.disco'));
         Queue::fake();
 
-        $this->actingAs(User::factory()->create())->postJson('/panal-ritmico', ['canciones' => [
+        $this->actingAs($this->persona(uniqid() . '@test.co'))->postJson('/panal-ritmico', ['canciones' => [
             ['archivo' => UploadedFile::fake()->create('x.mp3', 100, 'audio/mpeg'), 'portada' => 'https://malo.example/foto.png'],
         ]])->assertStatus(422)->assertJsonValidationErrors('canciones.0.portada');
 
         $this->assertSame(0, PanalCancion::count());
     }
 
-    public function test_el_audio_lo_oye_su_dueno_y_cualquiera_cuando_esta_lista(): void
+    public function test_cualquier_administrador_oye_el_audio_de_cualquier_cancion(): void
     {
-        Storage::fake(config('panal-ritmico.disco'));
-        $dueno = User::factory()->create();
-        $otro = User::factory()->create();
+        $dueno = $this->persona();
+        $otro = $this->persona('otro@test.co', User::ROL_SUPERADMIN);
         Storage::disk(config('panal-ritmico.disco'))->put('panal-ritmico/1/x/original.mp3', 'audio');
 
         $c = PanalCancion::create([
@@ -350,9 +380,6 @@ class PanalRitmicoTest extends TestCase
         ]);
 
         $this->actingAs($dueno)->get(route('panal.audio', $c))->assertOk();
-        $this->actingAs($otro)->get(route('panal.audio', $c))->assertNotFound(); // aún no está lista
-
-        $c->update(['estado' => PanalCancion::LISTO]);
         $this->actingAs($otro)->get(route('panal.audio', $c))->assertOk();
     }
 
@@ -375,7 +402,7 @@ class PanalRitmicoTest extends TestCase
 
     public function test_subir_muestra_las_ultimas_5_y_mis_canciones_todas(): void
     {
-        $quien = User::factory()->create();
+        $quien = $this->persona(uniqid() . '@test.co');
 
         foreach (range(1, 7) as $n) {
             $c = PanalCancion::create([

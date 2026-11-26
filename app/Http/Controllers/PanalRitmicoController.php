@@ -14,15 +14,17 @@ use Illuminate\Support\Str;
 /**
  * Panal Rítmico: subir una canción y ver en qué va su nivel.
  *
- * Cada persona ve solo las suyas. El procesamiento no ocurre aquí: se encola
- * y lo hace el servicio aparte (ver ProcesarCancionPanal).
+ * Solo para Administrador y Superadmin (ver SoloAdministradoresPanal): todas
+ * las personas del equipo ven y administran todas las canciones. El
+ * procesamiento no ocurre aquí: se encola y lo hace el servicio aparte
+ * (ver ProcesarCancionPanal).
  */
 class PanalRitmicoController extends Controller
 {
     public function index(Request $request)
     {
         return view('panal-ritmico.index', [
-            'canciones' => $this->delUsuario($request),
+            'canciones' => $this->todas(),
             // Lo que ven las gafas: todas las listas, de cualquier persona.
             'catalogo'  => PanalCancion::with('user')->where('estado', PanalCancion::LISTO)->latest()->get(),
             'formatos'  => config('panal-ritmico.formatos'),
@@ -36,7 +38,7 @@ class PanalRitmicoController extends Controller
      */
     public function estado(Request $request)
     {
-        $todas = $this->delUsuario($request);
+        $todas = $this->todas();
         $pendientes = $todas->contains(fn (PanalCancion $c) => $c->pendiente());
 
         return response()->json([
@@ -159,17 +161,11 @@ class PanalRitmicoController extends Controller
     /**
      * El audio de una canción, para escucharla antes de elegirla.
      *
-     * La ve quien la subió, y cualquiera con sesión cuando ya está lista (es la
-     * misma que bajan las gafas). Se sirve con soporte de rangos para poder
-     * adelantar la canción en el reproductor.
+     * Cualquier administrador la oye, esté lista o no. Se sirve con soporte de
+     * rangos para poder adelantar la canción en el reproductor.
      */
     public function audio(Request $request, PanalCancion $cancion)
     {
-        abort_unless(
-            $cancion->user_id === $request->user()->id || $cancion->estado === PanalCancion::LISTO,
-            404,
-        );
-
         $disco = Storage::disk(config('panal-ritmico.disco'));
         abort_unless($disco->exists($cancion->ruta_audio), 404);
 
@@ -178,8 +174,6 @@ class PanalRitmicoController extends Controller
 
     public function reintentar(Request $request, PanalCancion $cancion)
     {
-        $this->deEsteUsuario($request, $cancion);
-
         if ($cancion->estado === PanalCancion::ERROR) {
             $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null, 'detalle' => null, 'fase' => null, 'procesador_id' => null]);
             ProcesarCancionPanal::dispatch($cancion);
@@ -190,8 +184,6 @@ class PanalRitmicoController extends Controller
 
     public function destroy(Request $request, PanalCancion $cancion, ProcesadorDeCanciones $procesador)
     {
-        $this->deEsteUsuario($request, $cancion);
-
         // Si el procesador todavía la guardaba, también se le pide que la borre.
         if (filled($cancion->procesador_id) && ! $procesador->simulado()) {
             $procesador->borrar($cancion->procesador_id);
@@ -205,14 +197,9 @@ class PanalRitmicoController extends Controller
         return redirect()->route('panal.index')->with('status', '«' . $titulo . '» se borró.');
     }
 
-    private function delUsuario(Request $request)
+    /** Todas las canciones del equipo, de la más nueva a la más vieja, con quién la subió. */
+    private function todas()
     {
-        return PanalCancion::where('user_id', $request->user()->id)->latest()->get();
-    }
-
-    /** Las canciones de otra persona no existen: 404, no 403. */
-    private function deEsteUsuario(Request $request, PanalCancion $cancion): void
-    {
-        abort_unless($cancion->user_id === $request->user()->id, 404);
+        return PanalCancion::with('user')->latest()->get();
     }
 }

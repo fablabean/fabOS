@@ -41,6 +41,7 @@
     <h1>Panal Rítmico</h1>
     <p class="help">
         Sube canciones y se convierten en niveles del juego de las gafas. Al terminar, las verás aquí como «Listo».
+        Esta página es solo para administradores.
         Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB cada una, hasta 10 a la vez).
     </p>
 
@@ -48,8 +49,8 @@
         <button type="button" class="panal-tab" role="tab" id="pestana-subir" aria-controls="tab-subir" aria-selected="true" data-tab="subir">
             Subir
         </button>
-        <button type="button" class="panal-tab" role="tab" id="pestana-mis" aria-controls="tab-mis" aria-selected="false" data-tab="mis">
-            Mis canciones <small id="cuenta-mis">{{ $canciones->count() }}</small>
+        <button type="button" class="panal-tab" role="tab" id="pestana-todas" aria-controls="tab-todas" aria-selected="false" data-tab="todas">
+            Todas las canciones <small id="cuenta-todas">{{ $canciones->count() }}</small>
         </button>
         <button type="button" class="panal-tab" role="tab" id="pestana-catalogo" aria-controls="tab-catalogo" aria-selected="false" data-tab="catalogo">
             Catálogo <small>{{ $catalogo->count() }}</small>
@@ -76,16 +77,16 @@
     </div>
 
     <div class="panel">
-        <h2 style="margin-top:0">Últimas subidas</h2>
+        <h2 style="margin-top:0">Últimas subidas del equipo</h2>
         <div id="panal-recientes">@include('panal-ritmico._lista', ['canciones' => $canciones->take(5), 'pendientes' => $canciones->contains(fn ($c) => $c->pendiente())])</div>
-        <p class="help" style="margin:.6rem 0 0"><a href="#mis" data-ir="mis">Ver todas mis canciones →</a></p>
+        <p class="help" style="margin:.6rem 0 0"><a href="#todas" data-ir="todas">Ver todas las canciones →</a></p>
     </div>
     </div>
 
-    <div id="tab-mis" role="tabpanel" aria-labelledby="pestana-mis" hidden>
+    <div id="tab-todas" role="tabpanel" aria-labelledby="pestana-todas" hidden>
     <div class="panel">
-        <h2 style="margin-top:0">Mis canciones</h2>
-        <p class="help">Todo lo que has subido, con su progreso. Aquí puedes reintentar las que fallaron y borrar las que ya no quieras.</p>
+        <h2 style="margin-top:0">Todas las canciones</h2>
+        <p class="help">Todo lo que ha subido el equipo, con su progreso. Cualquier administrador puede reintentar las que fallaron y borrar las que ya no sirvan.</p>
         <div id="panal-todas">@include('panal-ritmico._lista', ['canciones' => $canciones])</div>
     </div>
     </div>
@@ -158,7 +159,7 @@
             audio.play().catch(function () { reposo(); });
         });
 
-        // ---------- pestañas: «Subir y mis canciones» y «Catálogo» ----------
+        // ---------- pestañas: «Subir», «Todas las canciones» y «Catálogo» ----------
         var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
         function ir(nombre, guardar) {
             if (!document.getElementById('tab-' + nombre)) { nombre = 'subir'; }
@@ -332,7 +333,7 @@
         zona.addEventListener('drop', function (e) { agregar(e.dataTransfer.files); });
         $('panal-enviar').addEventListener('click', subir);
 
-        // ---------- «Tus canciones» se actualiza sola mientras haya pendientes ----------
+        // ---------- Las listas de canciones se actualizan solas mientras haya pendientes ----------
         var hayPendientes = {{ $canciones->contains(fn ($c) => $c->pendiente()) ? 'true' : 'false' }};
         function refrescar(forzar) {
             if (!forzar && !hayPendientes) { return; }
@@ -343,7 +344,7 @@
                     if (!d) { return; }
                     $('panal-recientes').innerHTML = d.recientes;
                     $('panal-todas').innerHTML = d.todas;
-                    $('cuenta-mis').textContent = d.total;
+                    $('cuenta-todas').textContent = d.total;
                     hayPendientes = d.pendientes;
                     reposo();
                 })

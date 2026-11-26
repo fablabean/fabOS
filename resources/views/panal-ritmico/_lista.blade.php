@@ -11,7 +11,7 @@
             <div class="panal-datos">
                 <strong>{{ $c->titulo }}</strong>
                 <span class="help">
-                    {{ $c->artista ?: 'Sin artista' }} · {{ $c->tamano() }} ·
+                    {{ $c->artista ?: 'Sin artista' }} · {{ $c->tamano() }} · subida por {{ $c->user?->name ?? 'alguien' }} ·
                     {{ $c->created_at->copy()->timezone(config('fabos.lab.timezone'))->format('d/m H:i') }}
                 </span>
                 @if ($c->estado === \App\Models\PanalCancion::LISTO && $c->bpm)
@@ -50,6 +50,6 @@
             </div>
         </div>
     @empty
-        <p class="help" style="margin:0">{{ $vacio ?? 'Todavía no has subido canciones.' }}</p>
+        <p class="help" style="margin:0">{{ $vacio ?? 'Todavía no se han subido canciones.' }}</p>
     @endforelse
 </div>

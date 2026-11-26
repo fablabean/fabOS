@@ -1,15 +1,17 @@
 <?php
 
 use App\Http\Controllers\PanalRitmicoController;
+use App\Http\Middleware\SoloAdministradoresPanal;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Panal Rítmico: la página donde se suben las canciones.
+ * Panal Rítmico: la página donde se suben y administran las canciones.
+ * Solo para Administrador y Superadmin (SoloAdministradoresPanal).
  *
  * Se carga desde routes/web.php solo si PANAL_RITMICO_ACTIVO está encendido.
  * No cuelga de ningún menú: se entra escribiendo /panal-ritmico.
  */
-Route::middleware('auth')->prefix('panal-ritmico')->name('panal.')->group(function () {
+Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritmico')->name('panal.')->group(function () {
     Route::get('/', [PanalRitmicoController::class, 'index'])->name('index');
     // Buscador de Spotify para rellenar título y artista (no baja audio).
     Route::get('/buscar', [PanalRitmicoController::class, 'buscar'])
