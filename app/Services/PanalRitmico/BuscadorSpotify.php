@@ -21,7 +21,7 @@ class BuscadorSpotify
     private const ACCESO_EN_CACHE = 'panal.spotify.acceso';
 
     /**
-     * @return array<int, array{titulo:string, artista:string, portada:?string, duracion:int}>
+     * @return array<int, array{titulo:string, artista:string, portada:?string, duracion:int, explicita:bool}>
      *
      * @throws ProcesadorException  si falta configurar Spotify o no responde
      */
@@ -49,14 +49,14 @@ class BuscadorSpotify
         }
 
         return collect($r->json('tracks.items') ?? [])
-            ->reject(fn (array $t) => ! empty($t['explicit']))
             ->map(fn (array $t) => [
                 'titulo'   => (string) ($t['name'] ?? ''),
                 'artista'  => collect($t['artists'] ?? [])->pluck('name')->implode(', '),
                 'portada'  => $this->portada($t['album']['images'] ?? []),
                 'duracion' => intdiv((int) ($t['duration_ms'] ?? 0), 1000),
+                'explicita' => ! empty($t['explicit']),
             ])
-            ->take(8)
+            ->take(10)
             ->values()
             ->all();
     }

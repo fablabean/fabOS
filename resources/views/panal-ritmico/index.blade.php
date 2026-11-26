@@ -257,7 +257,7 @@
                 if (it.opciones.length > 1) {
                     var sel = document.createElement('select'); sel.setAttribute('aria-label', 'Otras coincidencias en Spotify');
                     it.opciones.forEach(function (o, i) {
-                        var op = document.createElement('option'); op.value = i; op.textContent = o.titulo + ' · ' + o.artista; if (i === it.seleccion) { op.selected = true; }
+                        var op = document.createElement('option'); op.value = i; op.textContent = o.titulo + ' · ' + o.artista + (o.explicita ? ' (explícita)' : ''); if (i === it.seleccion) { op.selected = true; }
                         sel.appendChild(op);
                     });
                     sel.addEventListener('change', function () { elegir(it, +sel.value); dibujar(); });
@@ -279,7 +279,7 @@
                         var im;
                         if (o.portada) { im = document.createElement('img'); im.src = o.portada; im.alt = ''; im.referrerPolicy = 'no-referrer'; } else { im = document.createElement('span'); im.textContent = '♪'; }
                         im.className = 'panal-portada panal-mini';
-                        var tx = document.createElement('span'); tx.textContent = o.titulo + ' · ' + o.artista + ' · ' + duracion(o.duracion);
+                        var tx = document.createElement('span'); tx.textContent = o.titulo + ' · ' + o.artista + ' · ' + duracion(o.duracion) + (o.explicita ? ' · explícita' : '');
                         b.appendChild(im); b.appendChild(tx);
                         b.addEventListener('click', function () { elegirManual(it, o); });
                         caja.appendChild(b);
