@@ -1,8 +1,9 @@
 @php
-    $hayPendientes = $canciones->contains(fn ($c) => $c->pendiente());
+    // $canciones: las que se muestran; $pendientes: si alguna de TODAS las del usuario sigue en proceso.
+    $hayPendientes = $pendientes ?? $canciones->contains(fn ($c) => $c->pendiente());
     $pasos = ['En fila', 'Separando', 'Generando', 'Lista'];
 @endphp
-<div id="panal-lista" data-pendientes="{{ $hayPendientes ? 1 : 0 }}">
+<div class="panal-lista" data-pendientes="{{ $hayPendientes ? 1 : 0 }}">
     @forelse ($canciones as $c)
         @php $p = $c->progreso(); @endphp
         <div class="panal-fila">
@@ -49,6 +50,6 @@
             </div>
         </div>
     @empty
-        <p class="help" style="margin:0">Todavía no has subido canciones.</p>
+        <p class="help" style="margin:0">{{ $vacio ?? 'Todavía no has subido canciones.' }}</p>
     @endforelse
 </div>

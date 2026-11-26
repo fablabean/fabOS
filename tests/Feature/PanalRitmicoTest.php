@@ -372,4 +372,26 @@ class PanalRitmicoTest extends TestCase
         $c->estado = PanalCancion::LISTO;
         $this->assertSame(100, $c->progreso()['porcentaje']);
     }
+
+    public function test_subir_muestra_las_ultimas_5_y_mis_canciones_todas(): void
+    {
+        $quien = User::factory()->create();
+
+        foreach (range(1, 7) as $n) {
+            $c = PanalCancion::create([
+                'user_id' => $quien->id, 'titulo' => "Cancion número $n", 'archivo_nombre' => "c$n.mp3", 'tamano_bytes' => 3,
+                'ruta_audio' => "panal-ritmico/1/c$n/original.mp3", 'estado' => PanalCancion::LISTO,
+            ]);
+            // La 1 es la más vieja y la 7 la más nueva.
+            \Illuminate\Support\Facades\DB::table('panal_canciones')->where('id', $c->id)
+                ->update(['created_at' => now()->subMinutes(100 - $n)->utc()->format('Y-m-d H:i:s')]);
+        }
+
+        $r = $this->actingAs($quien)->getJson(route('panal.estado'))->assertOk()->assertJsonPath('total', 7);
+
+        $this->assertStringContainsString('Cancion número 7', $r->json('recientes'));
+        $this->assertStringContainsString('Cancion número 3', $r->json('recientes'));
+        $this->assertStringNotContainsString('Cancion número 2', $r->json('recientes'));
+        $this->assertStringContainsString('Cancion número 1', $r->json('todas'));
+    }
 }

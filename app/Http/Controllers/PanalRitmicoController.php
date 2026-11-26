@@ -30,10 +30,21 @@ class PanalRitmicoController extends Controller
         ]);
     }
 
-    /** Solo la lista, para refrescar los estados sin recargar la página. */
+    /**
+     * Las dos listas del usuario ya dibujadas, para refrescar los estados sin
+     * recargar la página: las últimas 5 (pestaña «Subir») y todas («Mis canciones»).
+     */
     public function estado(Request $request)
     {
-        return view('panal-ritmico._lista', ['canciones' => $this->delUsuario($request)]);
+        $todas = $this->delUsuario($request);
+        $pendientes = $todas->contains(fn (PanalCancion $c) => $c->pendiente());
+
+        return response()->json([
+            'total'      => $todas->count(),
+            'pendientes' => $pendientes,
+            'recientes'  => view('panal-ritmico._lista', ['canciones' => $todas->take(5), 'pendientes' => $pendientes])->render(),
+            'todas'      => view('panal-ritmico._lista', ['canciones' => $todas, 'pendientes' => $pendientes])->render(),
+        ]);
     }
 
     /**

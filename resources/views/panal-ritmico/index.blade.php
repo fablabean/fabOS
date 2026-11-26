@@ -46,7 +46,10 @@
 
     <div class="panal-tabs" role="tablist" aria-label="Secciones de Panal Rítmico">
         <button type="button" class="panal-tab" role="tab" id="pestana-subir" aria-controls="tab-subir" aria-selected="true" data-tab="subir">
-            Subir y mis canciones <small>{{ $canciones->count() }}</small>
+            Subir
+        </button>
+        <button type="button" class="panal-tab" role="tab" id="pestana-mis" aria-controls="tab-mis" aria-selected="false" data-tab="mis">
+            Mis canciones <small id="cuenta-mis">{{ $canciones->count() }}</small>
         </button>
         <button type="button" class="panal-tab" role="tab" id="pestana-catalogo" aria-controls="tab-catalogo" aria-selected="false" data-tab="catalogo">
             Catálogo <small>{{ $catalogo->count() }}</small>
@@ -73,8 +76,17 @@
     </div>
 
     <div class="panel">
-        <h2 style="margin-top:0">Tus canciones</h2>
-        <div id="panal-contenedor">@include('panal-ritmico._lista')</div>
+        <h2 style="margin-top:0">Últimas subidas</h2>
+        <div id="panal-recientes">@include('panal-ritmico._lista', ['canciones' => $canciones->take(5), 'pendientes' => $canciones->contains(fn ($c) => $c->pendiente())])</div>
+        <p class="help" style="margin:.6rem 0 0"><a href="#mis" data-ir="mis">Ver todas mis canciones →</a></p>
+    </div>
+    </div>
+
+    <div id="tab-mis" role="tabpanel" aria-labelledby="pestana-mis" hidden>
+    <div class="panel">
+        <h2 style="margin-top:0">Mis canciones</h2>
+        <p class="help">Todo lo que has subido, con su progreso. Aquí puedes reintentar las que fallaron y borrar las que ya no quieras.</p>
+        <div id="panal-todas">@include('panal-ritmico._lista', ['canciones' => $canciones])</div>
     </div>
     </div>
 
@@ -149,7 +161,7 @@
         // ---------- pestañas: «Subir y mis canciones» y «Catálogo» ----------
         var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
         function ir(nombre, guardar) {
-            if (nombre !== 'subir' && nombre !== 'catalogo') { nombre = 'subir'; }
+            if (!document.getElementById('tab-' + nombre)) { nombre = 'subir'; }
             audio.pause(); reposo(); // al cambiar de sección se calla lo que suena
             pestanas.forEach(function (t) {
                 var activa = t.dataset.tab === nombre;
@@ -166,6 +178,10 @@
                 var otra = pestanas[(i + (e.key === 'ArrowRight' ? 1 : pestanas.length - 1)) % pestanas.length];
                 ir(otra.dataset.tab, true); otra.focus();
             });
+        });
+        document.addEventListener('click', function (e) {
+            var l = e.target.closest('[data-ir]');
+            if (l) { e.preventDefault(); ir(l.dataset.ir, true); window.scrollTo(0, 0); }
         });
         ir(location.hash.replace('#', ''), false);
 
@@ -317,13 +333,20 @@
         $('panal-enviar').addEventListener('click', subir);
 
         // ---------- «Tus canciones» se actualiza sola mientras haya pendientes ----------
+        var hayPendientes = {{ $canciones->contains(fn ($c) => $c->pendiente()) ? 'true' : 'false' }};
         function refrescar(forzar) {
-            var actual = $('panal-lista');
-            if (!forzar && (!actual || actual.dataset.pendientes !== '1')) { return; }
+            if (!forzar && !hayPendientes) { return; }
             if (!audio.paused && !forzar) { return; } // no cortar lo que suena
-            fetch(URL_ESTADO, {headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
-                .then(function (r) { return r.ok ? r.text() : null; })
-                .then(function (html) { if (html) { $('panal-contenedor').innerHTML = html; reposo(); } })
+            fetch(URL_ESTADO, {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (r) { return r.ok ? r.json() : null; })
+                .then(function (d) {
+                    if (!d) { return; }
+                    $('panal-recientes').innerHTML = d.recientes;
+                    $('panal-todas').innerHTML = d.todas;
+                    $('cuenta-mis').textContent = d.total;
+                    hayPendientes = d.pendientes;
+                    reposo();
+                })
                 .catch(function () {});
         }
         setInterval(refrescar, 5000);
