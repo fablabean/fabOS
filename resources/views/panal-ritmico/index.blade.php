@@ -88,6 +88,9 @@
         </p>
         <div class="panal-filtros">
             <input id="cat-q" type="search" placeholder="Buscar por título o artista" aria-label="Buscar canciones">
+            <select id="cat-artista" aria-label="Filtrar por artista">
+                <option value="">Todos los artistas</option>
+            </select>
             <select id="cat-estado" aria-label="Filtrar por estado">
                 <option value="todas">Todas</option>
                 <option value="listo">Listas</option>
@@ -326,25 +329,42 @@
 
         // ---------- «Canciones»: buscar, filtrar por estado y ordenar ----------
         // Se vuelve a aplicar cada vez que la lista se redibuja (se actualiza sola).
+        // La lista de artistas sale de las canciones que hay; se conserva el elegido al redibujar.
+        function llenarArtistas(filas) {
+            var sel = $('cat-artista'), actual = sel.value, vistos = {}, sinArtista = false;
+            filas.forEach(function (f) {
+                if (f.dataset.artista === '') { sinArtista = true; } else if (!vistos[f.dataset.artista]) { vistos[f.dataset.artista] = f.dataset.artistaNombre; }
+            });
+            var claves = Object.keys(vistos).sort(function (a, b) { return a.localeCompare(b, 'es'); });
+            sel.textContent = '';
+            var todos = document.createElement('option'); todos.value = ''; todos.textContent = 'Todos los artistas'; sel.appendChild(todos);
+            claves.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = vistos[k]; sel.appendChild(o); });
+            if (sinArtista) { var n = document.createElement('option'); n.value = '\u0000sin'; n.textContent = 'Sin artista'; sel.appendChild(n); }
+            sel.value = (actual === '' || vistos[actual] || (actual === '\u0000sin' && sinArtista)) ? actual : '';
+        }
         function aplicarFiltros() {
             var cont = document.querySelector('#panal-todas .panal-lista');
             if (!cont) { return; }
-            var q = $('cat-q').value.trim().toLowerCase(), est = $('cat-estado').value, o = $('cat-orden').value, visibles = 0;
             var filas = Array.prototype.slice.call(cont.querySelectorAll('.cancion-fila'));
+            llenarArtistas(filas);
+            var q = $('cat-q').value.trim().toLowerCase(), est = $('cat-estado').value, o = $('cat-orden').value, art = $('cat-artista').value, visibles = 0;
             filas.sort(function (a, b) {
                 if (o === 'fecha') { return b.dataset.fecha - a.dataset.fecha; }
                 if (o === 'bpm') { return a.dataset.bpm - b.dataset.bpm; }
                 return a.dataset[o].localeCompare(b.dataset[o], 'es');
             }).forEach(function (f) {
                 var e = f.dataset.estado, deEstado = est === 'todas' || (est === 'proceso' ? (e === 'en_cola' || e === 'procesando') : e === est);
-                var ver = deEstado && (!q || f.dataset.titulo.indexOf(q) >= 0 || f.dataset.artista.indexOf(q) >= 0);
+                var deArtista = !art || (art === '\u0000sin' ? f.dataset.artista === '' : f.dataset.artista === art);
+                var ver = deEstado && deArtista && (!q || f.dataset.titulo.indexOf(q) >= 0 || f.dataset.artista.indexOf(q) >= 0);
                 f.style.display = ver ? '' : 'none'; if (ver) { visibles++; }
                 cont.appendChild(f);
             });
             $('cat-vacio').style.display = (filas.length && !visibles) ? '' : 'none';
         }
         $('cat-q').addEventListener('input', aplicarFiltros);
+        $('cat-artista').addEventListener('change', aplicarFiltros);
         $('cat-estado').addEventListener('change', aplicarFiltros);
+        aplicarFiltros();
         $('cat-orden').addEventListener('change', aplicarFiltros);
     })();
     </script>

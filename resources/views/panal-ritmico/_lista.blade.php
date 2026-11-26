@@ -7,7 +7,7 @@
     @forelse ($canciones as $c)
         @php $p = $c->progreso(); @endphp
         <div class="panal-fila cancion-fila"
-             data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}"
+             data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}" data-artista-nombre="{{ $c->artista }}"
              data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}">
             @include('panal-ritmico._portada', ['c' => $c])
             <div class="panal-datos">
