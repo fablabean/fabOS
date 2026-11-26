@@ -24,6 +24,13 @@ return [
     // del catálogo responde 401 a todo: nunca queda abierta por olvido.
     'visor_token' => env('PANAL_VISOR_TOKEN'),
 
+    // Spotify, solo para buscar los datos de una canción (título, artista,
+    // portada). Hace falta una app gratuita de developer.spotify.com; sin ella
+    // el buscador avisa y se escriben los datos a mano.
+    'spotify_cliente' => env('PANAL_SPOTIFY_CLIENT_ID'),
+    'spotify_secreto' => env('PANAL_SPOTIFY_CLIENT_SECRET'),
+    'spotify_mercado' => env('PANAL_SPOTIFY_MERCADO', 'CO'),
+
     // Cola propia (ver config/queue.php, conexión «panal»).
     'conexion' => 'panal',
     'cola' => 'panal',

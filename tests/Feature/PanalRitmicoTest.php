@@ -5,8 +5,6 @@ namespace Tests\Feature;
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
 use App\Models\User;
-use App\Services\Musica\Rocola;
-use App\Services\Musica\RocolaException;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -271,28 +269,38 @@ class PanalRitmicoTest extends TestCase
             ->assertDontSee('Aun procesando de Beto');
     }
 
-    public function test_el_buscador_devuelve_titulo_y_artista_sin_audio(): void
+    public function test_el_buscador_devuelve_datos_y_portada_sin_las_explicitas(): void
     {
-        $this->mock(Rocola::class, fn ($m) => $m->shouldReceive('buscar')->with('master')->andReturn([
-            ['id' => 'abc1234567', 'titulo' => 'Master of Puppets', 'artista' => 'Metallica', 'portada' => null, 'duracion_ms' => 515000],
-        ]));
+        config(['panal-ritmico.spotify_cliente' => 'id', 'panal-ritmico.spotify_secreto' => 'secreto']);
+        \Illuminate\Support\Facades\Cache::forget('panal.spotify.acceso');
+        Http::fake([
+            'accounts.spotify.com/*' => Http::response(['access_token' => 'tok']),
+            'api.spotify.com/*'      => Http::response(['tracks' => ['items' => [
+                ['name' => 'Master of Puppets', 'explicit' => false, 'duration_ms' => 515000,
+                 'artists' => [['name' => 'Metallica']],
+                 'album' => ['images' => [['url' => 'https://i.scdn.co/image/grande', 'width' => 640], ['url' => 'https://i.scdn.co/image/media', 'width' => 300]]]],
+                ['name' => 'Otra con palabrotas', 'explicit' => true, 'duration_ms' => 1000, 'artists' => [['name' => 'X']], 'album' => ['images' => []]],
+            ]]]),
+        ]);
 
         $this->actingAs(User::factory()->create())
             ->getJson(route('panal.buscar', ['q' => 'master']))
             ->assertOk()
+            ->assertJsonCount(1, 'resultados')
             ->assertJsonPath('resultados.0.titulo', 'Master of Puppets')
+            ->assertJsonPath('resultados.0.artista', 'Metallica')
             ->assertJsonPath('resultados.0.duracion', 515)
-            ->assertJsonMissingPath('resultados.0.id');
+            ->assertJsonPath('resultados.0.portada', 'https://i.scdn.co/image/media');
     }
 
-    public function test_el_buscador_avisa_si_spotify_no_esta_conectado(): void
+    public function test_el_buscador_avisa_si_falta_configurar_spotify(): void
     {
-        $this->mock(Rocola::class, fn ($m) => $m->shouldReceive('buscar')->andThrow(new RocolaException('La rocola está cerrada.')));
+        config(['panal-ritmico.spotify_cliente' => null, 'panal-ritmico.spotify_secreto' => null]);
 
         $this->actingAs(User::factory()->create())
             ->getJson(route('panal.buscar', ['q' => 'algo']))
             ->assertStatus(503)
-            ->assertJsonPath('mensaje', 'La rocola está cerrada.');
+            ->assertJsonPath('mensaje', fn ($m) => str_contains($m, 'PANAL_SPOTIFY_CLIENT_ID'));
     }
 
     public function test_el_buscador_pide_sesion(): void

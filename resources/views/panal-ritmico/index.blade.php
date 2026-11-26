@@ -169,7 +169,7 @@
             return fetch(URL_BUSCAR + '?q=' + encodeURIComponent(texto), {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
                 .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
                 .then(function (x) {
-                    if (!x.ok) { it.estado = 'No se pudo buscar en Spotify: escribe los datos a mano.'; return; }
+                    if (!x.ok) { it.estado = (x.d.mensaje || 'No se pudo buscar en Spotify') + ' Escribe los datos a mano.'; return; }
                     it.opciones = x.d.resultados.slice(0, 5);
                     if (!it.opciones.length) { it.estado = 'No encontré esta canción en Spotify: escribe los datos a mano.'; return; }
                     elegir(it, 0);
