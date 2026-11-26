@@ -29,6 +29,11 @@
         .panal-sube .dos input{flex:1;min-width:9rem}
         .panal-barra-sube{height:8px;border-radius:999px;background:var(--rule);overflow:hidden;margin-top:.6rem;display:none}
         .panal-barra-sube span{display:block;height:100%;width:0;background:var(--accent)}
+        [hidden]{display:none!important}
+        .panal-tabs{display:flex;gap:.3rem;border-bottom:1px solid var(--rule);margin:0 0 1rem}
+        .panal-tab{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:.6rem 1rem;color:var(--muted);cursor:pointer;font:inherit}
+        .panal-tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent);font-weight:700}
+        .panal-tab small{margin-left:.3rem;color:var(--muted);font-weight:400}
         .panal-filtros{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem}
         .panal-filtros input{flex:1;min-width:12rem}
     </style>
@@ -39,6 +44,16 @@
         Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB cada una, hasta 10 a la vez).
     </p>
 
+    <div class="panal-tabs" role="tablist" aria-label="Secciones de Panal Rítmico">
+        <button type="button" class="panal-tab" role="tab" id="pestana-subir" aria-controls="tab-subir" aria-selected="true" data-tab="subir">
+            Subir y mis canciones <small>{{ $canciones->count() }}</small>
+        </button>
+        <button type="button" class="panal-tab" role="tab" id="pestana-catalogo" aria-controls="tab-catalogo" aria-selected="false" data-tab="catalogo">
+            Catálogo <small>{{ $catalogo->count() }}</small>
+        </button>
+    </div>
+
+    <div id="tab-subir" role="tabpanel" aria-labelledby="pestana-subir">
     <div class="panel">
         <label class="panal-zona" id="panal-zona" for="panal-archivos">
             <strong>Arrastra aquí tus canciones</strong> o pulsa para elegirlas
@@ -61,7 +76,9 @@
         <h2 style="margin-top:0">Tus canciones</h2>
         <div id="panal-contenedor">@include('panal-ritmico._lista')</div>
     </div>
+    </div>
 
+    <div id="tab-catalogo" role="tabpanel" aria-labelledby="pestana-catalogo" hidden>
     <div class="panel">
         <h2 style="margin-top:0">Catálogo</h2>
         <p class="help">
@@ -103,6 +120,7 @@
             <p class="help" id="cat-vacio" style="display:none;margin:0">Ninguna canción coincide con la búsqueda.</p>
         </div>
     </div>
+    </div>
 
     <script>
     (function () {
@@ -127,6 +145,29 @@
             audio.src = b.dataset.audio; boton = b; b.textContent = '⏸ Pausar';
             audio.play().catch(function () { reposo(); });
         });
+
+        // ---------- pestañas: «Subir y mis canciones» y «Catálogo» ----------
+        var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
+        function ir(nombre, guardar) {
+            if (nombre !== 'subir' && nombre !== 'catalogo') { nombre = 'subir'; }
+            audio.pause(); reposo(); // al cambiar de sección se calla lo que suena
+            pestanas.forEach(function (t) {
+                var activa = t.dataset.tab === nombre;
+                t.setAttribute('aria-selected', activa ? 'true' : 'false');
+                t.tabIndex = activa ? 0 : -1;
+                $('tab-' + t.dataset.tab).hidden = !activa;
+            });
+            if (guardar) { history.replaceState(null, '', nombre === 'subir' ? location.pathname + location.search : '#' + nombre); }
+        }
+        pestanas.forEach(function (t, i) {
+            t.addEventListener('click', function () { ir(t.dataset.tab, true); });
+            t.addEventListener('keydown', function (e) {
+                if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
+                var otra = pestanas[(i + (e.key === 'ArrowRight' ? 1 : pestanas.length - 1)) % pestanas.length];
+                ir(otra.dataset.tab, true); otra.focus();
+            });
+        });
+        ir(location.hash.replace('#', ''), false);
 
         // ---------- subida de varias canciones ----------
         var items = [], zona = $('panal-zona'), entrada = $('panal-archivos');
