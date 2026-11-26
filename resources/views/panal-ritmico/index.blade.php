@@ -36,7 +36,10 @@
         .panal-tab small{margin-left:.3rem;color:var(--muted);font-weight:400}
         .panal-filtros{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem}
         .panal-filtros input{flex:1;min-width:12rem}
-    </style>
+    .panal-manual{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem;padding:.5rem;border:1px solid #d9d9d9;border-radius:8px}
+.panal-resultado{display:flex;align-items:center;gap:.5rem;text-align:left;width:100%;padding:.25rem .4rem}
+.panal-mini{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;object-fit:cover}
+</style>
 
     <h1>Panal Rítmico</h1>
     <p class="help">
@@ -202,12 +205,30 @@
                 .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
                 .then(function (x) {
                     if (!x.ok) { it.estado = (x.d.mensaje || 'No se pudo buscar en Spotify') + ' Escribe los datos a mano.'; return; }
-                    it.opciones = x.d.resultados.slice(0, 5);
+                    it.opciones = x.d.resultados.slice(0, 10);
                     if (!it.opciones.length) { it.estado = 'No encontré esta canción en Spotify: escribe los datos a mano.'; return; }
                     elegir(it, 0);
                 })
                 .catch(function () { it.estado = 'No se pudo buscar en Spotify: escribe los datos a mano.'; })
                 .then(dibujar);
+        }
+        // Búsqueda manual: el usuario escribe lo que quiera y elige el resultado correcto.
+        function buscarManual(it) {
+            var q = (it.qm || '').trim();
+            if (q.length < 2) { it.msgManual = 'Escribe al menos 2 letras.'; dibujar(); return; }
+            it.msgManual = 'Buscando…'; it.resManual = []; dibujar();
+            fetch(URL_BUSCAR + '?q=' + encodeURIComponent(q), {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+                .then(function (x) {
+                    if (!x.ok) { it.msgManual = x.d.mensaje || 'No se pudo buscar en Spotify.'; return; }
+                    it.resManual = x.d.resultados.slice(0, 10);
+                    it.msgManual = it.resManual.length ? 'Toca la canción correcta:' : 'Sin resultados. Prueba con otras palabras o escribe los datos a mano arriba.';
+                })
+                .catch(function () { it.msgManual = 'No se pudo buscar en Spotify.'; })
+                .then(dibujar);
+        }
+        function elegirManual(it, o) {
+            it.opciones = [o]; elegir(it, 0); it.manual = false; dibujar();
         }
         function elegir(it, i) {
             var o = it.opciones[i];
@@ -243,9 +264,36 @@
                     campos.appendChild(sel);
                 }
                 var est = document.createElement('span'); est.className = 'help'; est.textContent = it.estado; campos.appendChild(est);
+                if (it.manual) {
+                    var caja = document.createElement('div'); caja.className = 'panal-manual';
+                    var fila2 = document.createElement('div'); fila2.className = 'dos';
+                    var qi = document.createElement('input'); qi.type = 'search'; qi.value = it.qm || ''; qi.placeholder = 'Título y artista, p. ej. «Master of Puppets Metallica»'; qi.setAttribute('aria-label', 'Buscar en Spotify');
+                    qi.addEventListener('input', function () { it.qm = qi.value; });
+                    qi.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscarManual(it); } });
+                    var go = document.createElement('button'); go.type = 'button'; go.textContent = 'Buscar';
+                    go.addEventListener('click', function () { buscarManual(it); });
+                    fila2.appendChild(qi); fila2.appendChild(go); caja.appendChild(fila2);
+                    if (it.msgManual) { var m = document.createElement('span'); m.className = 'help'; m.textContent = it.msgManual; caja.appendChild(m); }
+                    (it.resManual || []).forEach(function (o) {
+                        var b = document.createElement('button'); b.type = 'button'; b.className = 'panal-resultado';
+                        var im;
+                        if (o.portada) { im = document.createElement('img'); im.src = o.portada; im.alt = ''; im.referrerPolicy = 'no-referrer'; } else { im = document.createElement('span'); im.textContent = '♪'; }
+                        im.className = 'panal-portada panal-mini';
+                        var tx = document.createElement('span'); tx.textContent = o.titulo + ' · ' + o.artista + ' · ' + duracion(o.duracion);
+                        b.appendChild(im); b.appendChild(tx);
+                        b.addEventListener('click', function () { elegirManual(it, o); });
+                        caja.appendChild(b);
+                    });
+                    campos.appendChild(caja);
+                    setTimeout(function () { var el = caja.querySelector('input'); if (el && !it.msgManual) { el.focus(); } }, 0);
+                }
                 var acc = document.createElement('div'); acc.className = 'panal-acciones';
-                var otra = document.createElement('button'); otra.type = 'button'; otra.textContent = 'Buscar de nuevo';
-                otra.addEventListener('click', function () { buscar(it, (it.titulo + ' ' + it.artista).trim(), false); });
+                var otra = document.createElement('button'); otra.type = 'button'; otra.textContent = it.manual ? 'Cerrar búsqueda' : '🔍 Buscar otra';
+                otra.addEventListener('click', function () {
+                    it.manual = !it.manual;
+                    if (it.manual && it.qm === undefined) { it.qm = (it.titulo + ' ' + it.artista).trim(); }
+                    dibujar();
+                });
                 var oir = document.createElement('button'); oir.type = 'button'; oir.textContent = '▶ Escuchar';
                 oir.addEventListener('click', function () {
                     var mismo = boton === oir; audio.pause(); reposo(); if (mismo) { return; }
