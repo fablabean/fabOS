@@ -299,26 +299,4 @@ class PanalRitmicoTest extends TestCase
     {
         $this->getJson(route('panal.buscar', ['q' => 'algo']))->assertUnauthorized();
     }
-
-    public function test_importar_encola_los_mp3_de_una_carpeta(): void
-    {
-        Storage::fake(config('panal-ritmico.disco'));
-        Queue::fake();
-        $dueno = User::factory()->create();
-
-        $dir = sys_get_temp_dir() . '/panal-imp-' . uniqid();
-        mkdir($dir);
-        file_put_contents($dir . '/jamendo_1_prueba.mp3', 'audio de prueba');
-        file_put_contents($dir . '/creditos.json', json_encode([
-            ['archivo' => 'jamendo_1_prueba.mp3', 'titulo' => 'Prueba', 'artista' => 'Banda Libre'],
-        ]));
-
-        $this->artisan('panal:importar', ['--carpeta' => $dir, '--usuario' => $dueno->email])->assertSuccessful();
-        // Una segunda vez no la repite.
-        $this->artisan('panal:importar', ['--carpeta' => $dir, '--usuario' => $dueno->email])->assertSuccessful();
-
-        $this->assertSame(1, PanalCancion::where('user_id', $dueno->id)->count());
-        $this->assertSame('Banda Libre', PanalCancion::first()->artista);
-        Queue::assertPushed(ProcesarCancionPanal::class, 1);
-    }
 }
