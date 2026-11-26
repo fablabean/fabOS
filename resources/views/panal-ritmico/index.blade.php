@@ -84,14 +84,13 @@
     <div class="panel">
         <h2 style="margin-top:0">Canciones</h2>
         <p class="help">
-            Todo lo que ha subido el equipo. Las que están en «Listo» son las que aparecen en las gafas para elegir y
-            descargar. Cualquier administrador puede escuchar, reintentar las que fallaron y borrar las que ya no sirvan.
+            Todo lo que ha subido el equipo. Las que están en «Listo» ya se pueden elegir y descargar desde el juego. Cualquier administrador puede escuchar, reintentar las que fallaron y borrar las que ya no sirvan.
         </p>
         <div class="panal-filtros">
             <input id="cat-q" type="search" placeholder="Buscar por título o artista" aria-label="Buscar canciones">
             <select id="cat-estado" aria-label="Filtrar por estado">
                 <option value="todas">Todas</option>
-                <option value="listo">Listas (en las gafas)</option>
+                <option value="listo">Listas</option>
                 <option value="proceso">En proceso</option>
                 <option value="error">Con error</option>
             </select>

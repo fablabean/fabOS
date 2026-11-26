@@ -34,7 +34,7 @@
                     <span class="help" style="color:var(--bad)">{{ $c->motivo }}</span>
                 @endif
             </div>
-            <span class="panal-estado panal-{{ $c->estado }}">{{ $c->etiquetaDeEstado() }}@if ($c->estado === \App\Models\PanalCancion::LISTO) · en las gafas @endif</span>
+            <span class="panal-estado panal-{{ $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
             <div class="panal-acciones">
                 <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
                 @if ($c->estado === \App\Models\PanalCancion::ERROR)
