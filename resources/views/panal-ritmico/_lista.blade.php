@@ -6,7 +6,9 @@
 <div class="panal-lista" data-pendientes="{{ $hayPendientes ? 1 : 0 }}">
     @forelse ($canciones as $c)
         @php $p = $c->progreso(); @endphp
-        <div class="panal-fila">
+        <div class="panal-fila cancion-fila"
+             data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}"
+             data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}">
             @include('panal-ritmico._portada', ['c' => $c])
             <div class="panal-datos">
                 <strong>{{ $c->titulo }}</strong>
@@ -32,7 +34,7 @@
                     <span class="help" style="color:var(--bad)">{{ $c->motivo }}</span>
                 @endif
             </div>
-            <span class="panal-estado panal-{{ $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
+            <span class="panal-estado panal-{{ $c->estado }}">{{ $c->etiquetaDeEstado() }}@if ($c->estado === \App\Models\PanalCancion::LISTO) · en las gafas @endif</span>
             <div class="panal-acciones">
                 <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
                 @if ($c->estado === \App\Models\PanalCancion::ERROR)

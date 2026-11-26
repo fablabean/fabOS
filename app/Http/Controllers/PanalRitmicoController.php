@@ -25,8 +25,6 @@ class PanalRitmicoController extends Controller
     {
         return view('panal-ritmico.index', [
             'canciones' => $this->todas(),
-            // Lo que ven las gafas: todas las listas, de cualquier persona.
-            'catalogo'  => PanalCancion::with('user')->where('estado', PanalCancion::LISTO)->latest()->get(),
             'formatos'  => config('panal-ritmico.formatos'),
             'maxMb'     => intdiv(config('panal-ritmico.max_kb'), 1024),
         ]);

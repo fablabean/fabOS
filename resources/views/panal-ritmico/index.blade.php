@@ -49,11 +49,8 @@
         <button type="button" class="panal-tab" role="tab" id="pestana-subir" aria-controls="tab-subir" aria-selected="true" data-tab="subir">
             Subir
         </button>
-        <button type="button" class="panal-tab" role="tab" id="pestana-todas" aria-controls="tab-todas" aria-selected="false" data-tab="todas">
-            Todas las canciones <small id="cuenta-todas">{{ $canciones->count() }}</small>
-        </button>
-        <button type="button" class="panal-tab" role="tab" id="pestana-catalogo" aria-controls="tab-catalogo" aria-selected="false" data-tab="catalogo">
-            Catálogo <small>{{ $catalogo->count() }}</small>
+        <button type="button" class="panal-tab" role="tab" id="pestana-canciones" aria-controls="tab-canciones" aria-selected="false" data-tab="canciones">
+            Canciones <small id="cuenta-canciones">{{ $canciones->count() }}</small>
         </button>
     </div>
 
@@ -79,59 +76,34 @@
     <div class="panel">
         <h2 style="margin-top:0">Últimas subidas del equipo</h2>
         <div id="panal-recientes">@include('panal-ritmico._lista', ['canciones' => $canciones->take(5), 'pendientes' => $canciones->contains(fn ($c) => $c->pendiente())])</div>
-        <p class="help" style="margin:.6rem 0 0"><a href="#todas" data-ir="todas">Ver todas las canciones →</a></p>
+        <p class="help" style="margin:.6rem 0 0"><a href="#canciones" data-ir="canciones">Ver todas →</a></p>
     </div>
     </div>
 
-    <div id="tab-todas" role="tabpanel" aria-labelledby="pestana-todas" hidden>
+    <div id="tab-canciones" role="tabpanel" aria-labelledby="pestana-canciones" hidden>
     <div class="panel">
-        <h2 style="margin-top:0">Todas las canciones</h2>
-        <p class="help">Todo lo que ha subido el equipo, con su progreso. Cualquier administrador puede reintentar las que fallaron y borrar las que ya no sirvan.</p>
-        <div id="panal-todas">@include('panal-ritmico._lista', ['canciones' => $canciones])</div>
-    </div>
-    </div>
-
-    <div id="tab-catalogo" role="tabpanel" aria-labelledby="pestana-catalogo" hidden>
-    <div class="panel">
-        <h2 style="margin-top:0">Catálogo</h2>
+        <h2 style="margin-top:0">Canciones</h2>
         <p class="help">
-            Las canciones listas de todas las personas. Son las que aparecen en las gafas para elegir y descargar.
+            Todo lo que ha subido el equipo. Las que están en «Listo» son las que aparecen en las gafas para elegir y
+            descargar. Cualquier administrador puede escuchar, reintentar las que fallaron y borrar las que ya no sirvan.
         </p>
-        @if ($catalogo->isNotEmpty())
-            <div class="panal-filtros">
-                <input id="cat-q" type="search" placeholder="Buscar por título o artista" aria-label="Buscar en el catálogo">
-                <select id="cat-orden" aria-label="Ordenar el catálogo">
-                    <option value="fecha">Más recientes</option>
-                    <option value="titulo">Título (A–Z)</option>
-                    <option value="artista">Artista (A–Z)</option>
-                    <option value="bpm">BPM (de menor a mayor)</option>
-                </select>
-            </div>
-        @endif
-        <div id="cat-lista">
-            @forelse ($catalogo as $c)
-                <div class="panal-fila cat-fila"
-                     data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}"
-                     data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}">
-                    @include('panal-ritmico._portada', ['c' => $c])
-                    <div class="panal-datos">
-                        <strong>{{ $c->titulo }}</strong>
-                        <span class="help">
-                            {{ $c->artista ?: 'Sin artista' }}
-                            @if ($c->bpm) · {{ rtrim(rtrim(number_format($c->bpm, 1, ',', ''), '0'), ',') }} BPM @endif
-                            @if ($c->duracion()) · {{ $c->duracion() }} @endif
-                            · subida por {{ $c->user?->name ?? 'alguien' }}
-                        </span>
-                    </div>
-                    <div class="panal-acciones">
-                        <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
-                    </div>
-                </div>
-            @empty
-                <p class="help" style="margin:0">Todavía no hay canciones listas.</p>
-            @endforelse
-            <p class="help" id="cat-vacio" style="display:none;margin:0">Ninguna canción coincide con la búsqueda.</p>
+        <div class="panal-filtros">
+            <input id="cat-q" type="search" placeholder="Buscar por título o artista" aria-label="Buscar canciones">
+            <select id="cat-estado" aria-label="Filtrar por estado">
+                <option value="todas">Todas</option>
+                <option value="listo">Listas (en las gafas)</option>
+                <option value="proceso">En proceso</option>
+                <option value="error">Con error</option>
+            </select>
+            <select id="cat-orden" aria-label="Ordenar las canciones">
+                <option value="fecha">Más recientes</option>
+                <option value="titulo">Título (A–Z)</option>
+                <option value="artista">Artista (A–Z)</option>
+                <option value="bpm">BPM (de menor a mayor)</option>
+            </select>
         </div>
+        <div id="panal-todas">@include('panal-ritmico._lista', ['canciones' => $canciones])</div>
+        <p class="help" id="cat-vacio" style="display:none;margin:0">Ninguna canción coincide con la búsqueda.</p>
     </div>
     </div>
 
@@ -159,7 +131,7 @@
             audio.play().catch(function () { reposo(); });
         });
 
-        // ---------- pestañas: «Subir», «Todas las canciones» y «Catálogo» ----------
+        // ---------- pestañas: «Subir» y «Canciones» ----------
         var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
         function ir(nombre, guardar) {
             if (!document.getElementById('tab-' + nombre)) { nombre = 'subir'; }
@@ -344,7 +316,8 @@
                     if (!d) { return; }
                     $('panal-recientes').innerHTML = d.recientes;
                     $('panal-todas').innerHTML = d.todas;
-                    $('cuenta-todas').textContent = d.total;
+                    $('cuenta-canciones').textContent = d.total;
+                    aplicarFiltros();
                     hayPendientes = d.pendientes;
                     reposo();
                 })
@@ -352,25 +325,28 @@
         }
         setInterval(refrescar, 5000);
 
-        // ---------- catálogo: buscar y ordenar ----------
-        var cq = $('cat-q'), co = $('cat-orden');
-        if (cq && co) {
-            var lista = $('cat-lista'), filas = Array.prototype.slice.call(lista.querySelectorAll('.cat-fila'));
-            function aplicar() {
-                var q = cq.value.trim().toLowerCase(), o = co.value, visibles = 0;
-                filas.sort(function (a, b) {
-                    if (o === 'fecha') { return b.dataset.fecha - a.dataset.fecha; }
-                    if (o === 'bpm') { return a.dataset.bpm - b.dataset.bpm; }
-                    return a.dataset[o].localeCompare(b.dataset[o], 'es');
-                }).forEach(function (f) {
-                    var ver = !q || f.dataset.titulo.indexOf(q) >= 0 || f.dataset.artista.indexOf(q) >= 0;
-                    f.style.display = ver ? '' : 'none'; if (ver) { visibles++; }
-                    lista.insertBefore(f, $('cat-vacio'));
-                });
-                $('cat-vacio').style.display = visibles ? 'none' : '';
-            }
-            cq.addEventListener('input', aplicar); co.addEventListener('change', aplicar);
+        // ---------- «Canciones»: buscar, filtrar por estado y ordenar ----------
+        // Se vuelve a aplicar cada vez que la lista se redibuja (se actualiza sola).
+        function aplicarFiltros() {
+            var cont = document.querySelector('#panal-todas .panal-lista');
+            if (!cont) { return; }
+            var q = $('cat-q').value.trim().toLowerCase(), est = $('cat-estado').value, o = $('cat-orden').value, visibles = 0;
+            var filas = Array.prototype.slice.call(cont.querySelectorAll('.cancion-fila'));
+            filas.sort(function (a, b) {
+                if (o === 'fecha') { return b.dataset.fecha - a.dataset.fecha; }
+                if (o === 'bpm') { return a.dataset.bpm - b.dataset.bpm; }
+                return a.dataset[o].localeCompare(b.dataset[o], 'es');
+            }).forEach(function (f) {
+                var e = f.dataset.estado, deEstado = est === 'todas' || (est === 'proceso' ? (e === 'en_cola' || e === 'procesando') : e === est);
+                var ver = deEstado && (!q || f.dataset.titulo.indexOf(q) >= 0 || f.dataset.artista.indexOf(q) >= 0);
+                f.style.display = ver ? '' : 'none'; if (ver) { visibles++; }
+                cont.appendChild(f);
+            });
+            $('cat-vacio').style.display = (filas.length && !visibles) ? '' : 'none';
         }
+        $('cat-q').addEventListener('input', aplicarFiltros);
+        $('cat-estado').addEventListener('change', aplicarFiltros);
+        $('cat-orden').addEventListener('change', aplicarFiltros);
     })();
     </script>
 @endsection
