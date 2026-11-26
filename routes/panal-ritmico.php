@@ -18,6 +18,8 @@ Route::middleware('auth')->prefix('panal-ritmico')->name('panal.')->group(functi
         ->middleware('throttle:10,60')->name('store');
     // La lista sola, para refrescar los estados sin recargar la página.
     Route::get('/estado', [PanalRitmicoController::class, 'estado'])->name('estado');
+    // El audio, para escucharla antes de elegirla.
+    Route::get('/{cancion}/audio', [PanalRitmicoController::class, 'audio'])->name('audio');
     Route::post('/{cancion}/reintentar', [PanalRitmicoController::class, 'reintentar'])
         ->middleware('throttle:20,60')->name('reintentar');
     Route::delete('/{cancion}', [PanalRitmicoController::class, 'destroy'])->name('destroy');

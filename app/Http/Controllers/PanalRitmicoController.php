@@ -61,21 +61,70 @@ class PanalRitmicoController extends Controller
         ], $resultados)]);
     }
 
+    /**
+     * Sube una o varias canciones. Cada una puede traer su título, su artista y
+     * la portada elegida en Spotify; si no, el título sale del nombre del archivo.
+     * (Se acepta también el formato de antes: un solo campo `archivo`.)
+     */
     public function store(Request $request)
     {
         $formatos = config('panal-ritmico.formatos');
+        $max = config('panal-ritmico.max_kb');
+        $mensajeDe = fn (string $campo) => [
+            "$campo.archivo.required"   => 'Elige el archivo de la canción.',
+            "$campo.archivo.max"        => 'La canción pesa demasiado: el máximo es ' . intdiv($max, 1024) . ' MB.',
+            "$campo.archivo.extensions" => 'Ese formato no sirve. Usa ' . strtoupper(implode(', ', $formatos)) . '.',
+            "$campo.portada.regex"      => 'Esa portada no es de Spotify.',
+        ];
+        $archivo = ['required', 'file', 'max:' . $max, 'extensions:' . implode(',', $formatos)];
+        // La portada solo puede ser una imagen de Spotify: no se acepta cualquier dirección.
+        $portada = ['nullable', 'string', 'max:500', 'regex:#^https://i\.scdn\.co/image/[A-Za-z0-9]+$#'];
 
-        $datos = $request->validate([
-            'archivo' => ['required', 'file', 'max:' . config('panal-ritmico.max_kb'), 'extensions:' . implode(',', $formatos)],
-            'titulo'  => ['nullable', 'string', 'max:150'],
-            'artista' => ['nullable', 'string', 'max:150'],
-        ], [
-            'archivo.required'   => 'Elige el archivo de la canción.',
-            'archivo.max'        => 'La canción pesa demasiado: el máximo es ' . intdiv(config('panal-ritmico.max_kb'), 1024) . ' MB.',
-            'archivo.extensions' => 'Ese formato no sirve. Usa ' . strtoupper(implode(', ', $formatos)) . '.',
-        ]);
+        if ($request->hasFile('archivo')) {
+            $datos = $request->validate([
+                'archivo' => $archivo,
+                'titulo'  => ['nullable', 'string', 'max:150'],
+                'artista' => ['nullable', 'string', 'max:150'],
+                'portada' => $portada,
+            ], [
+                'archivo.required'   => 'Elige el archivo de la canción.',
+                'archivo.max'        => 'La canción pesa demasiado: el máximo es ' . intdiv($max, 1024) . ' MB.',
+                'archivo.extensions' => 'Ese formato no sirve. Usa ' . strtoupper(implode(', ', $formatos)) . '.',
+                'portada.regex'      => 'Esa portada no es de Spotify.',
+            ]);
+            $items = [['archivo' => $request->file('archivo')] + $datos];
+        } else {
+            $datos = $request->validate([
+                'canciones'            => ['required', 'array', 'min:1', 'max:10'],
+                'canciones.*.archivo'  => $archivo,
+                'canciones.*.titulo'   => ['nullable', 'string', 'max:150'],
+                'canciones.*.artista'  => ['nullable', 'string', 'max:150'],
+                'canciones.*.portada'  => $portada,
+            ], $mensajeDe('canciones.*') + ['canciones.required' => 'Elige el archivo de la canción.']);
+            $items = array_map(
+                fn ($i) => ['archivo' => $request->file("canciones.$i.archivo")] + $datos['canciones'][$i],
+                array_keys($datos['canciones']),
+            );
+        }
 
-        $archivo = $request->file('archivo');
+        $creadas = array_map(fn (array $item) => $this->guardar($request, $item), $items);
+
+        $mensaje = count($creadas) === 1
+            ? '«' . $creadas[0]->titulo . '» entró a la cola. Cuando esté lista aparecerá aquí.'
+            : count($creadas) . ' canciones entraron a la cola. Cuando estén listas aparecerán aquí.';
+
+        // La página sube con JavaScript (para mostrar el avance): responde en JSON.
+        if ($request->expectsJson()) {
+            return response()->json(['mensaje' => $mensaje], 201);
+        }
+
+        return redirect()->route('panal.index')->with('status', $mensaje);
+    }
+
+    /** @param array{archivo: \Illuminate\Http\UploadedFile, titulo?: ?string, artista?: ?string, portada?: ?string} $item */
+    private function guardar(Request $request, array $item): PanalCancion
+    {
+        $archivo = $item['archivo'];
         $nombre = $archivo->getClientOriginalName();
 
         // Cada canción en su carpeta: el audio, las pistas y el nivel juntos.
@@ -87,10 +136,11 @@ class PanalRitmicoController extends Controller
 
         $cancion = PanalCancion::create([
             'user_id'        => $request->user()->id,
-            'titulo'         => filled($datos['titulo'] ?? null)
-                ? trim($datos['titulo'])
+            'titulo'         => filled($item['titulo'] ?? null)
+                ? trim($item['titulo'])
                 : Str::limit(pathinfo($nombre, PATHINFO_FILENAME), 150, ''),
-            'artista'        => filled($datos['artista'] ?? null) ? trim($datos['artista']) : null,
+            'artista'        => filled($item['artista'] ?? null) ? trim($item['artista']) : null,
+            'portada_url'    => filled($item['portada'] ?? null) ? $item['portada'] : null,
             'archivo_nombre' => Str::limit($nombre, 250, ''),
             'tamano_bytes'   => $archivo->getSize(),
             'ruta_audio'     => $ruta,
@@ -99,8 +149,27 @@ class PanalRitmicoController extends Controller
 
         ProcesarCancionPanal::dispatch($cancion);
 
-        return redirect()->route('panal.index')
-            ->with('status', '«' . $cancion->titulo . '» entró a la cola. Cuando esté lista aparecerá aquí.');
+        return $cancion;
+    }
+
+    /**
+     * El audio de una canción, para escucharla antes de elegirla.
+     *
+     * La ve quien la subió, y cualquiera con sesión cuando ya está lista (es la
+     * misma que bajan las gafas). Se sirve con soporte de rangos para poder
+     * adelantar la canción en el reproductor.
+     */
+    public function audio(Request $request, PanalCancion $cancion)
+    {
+        abort_unless(
+            $cancion->user_id === $request->user()->id || $cancion->estado === PanalCancion::LISTO,
+            404,
+        );
+
+        $disco = Storage::disk(config('panal-ritmico.disco'));
+        abort_unless($disco->exists($cancion->ruta_audio), 404);
+
+        return response()->file($disco->path($cancion->ruta_audio));
     }
 
     public function reintentar(Request $request, PanalCancion $cancion)
@@ -108,7 +177,7 @@ class PanalRitmicoController extends Controller
         $this->deEsteUsuario($request, $cancion);
 
         if ($cancion->estado === PanalCancion::ERROR) {
-            $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null, 'detalle' => null, 'procesador_id' => null]);
+            $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null, 'detalle' => null, 'fase' => null, 'procesador_id' => null]);
             ProcesarCancionPanal::dispatch($cancion);
         }
 

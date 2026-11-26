@@ -1,20 +1,31 @@
 @php
     $hayPendientes = $canciones->contains(fn ($c) => $c->pendiente());
+    $pasos = ['En fila', 'Separando', 'Generando', 'Lista'];
 @endphp
 <div id="panal-lista" data-pendientes="{{ $hayPendientes ? 1 : 0 }}">
     @forelse ($canciones as $c)
+        @php $p = $c->progreso(); @endphp
         <div class="panal-fila">
+            @include('panal-ritmico._portada', ['c' => $c])
             <div class="panal-datos">
                 <strong>{{ $c->titulo }}</strong>
                 <span class="help">
                     {{ $c->artista ?: 'Sin artista' }} · {{ $c->tamano() }} ·
                     {{ $c->created_at->copy()->timezone(config('fabos.lab.timezone'))->format('d/m H:i') }}
                 </span>
-                @if ($c->pendiente() && $c->detalle)
-                    <span class="help">{{ $c->detalle }}…</span>
-                @endif
                 @if ($c->estado === \App\Models\PanalCancion::LISTO && $c->bpm)
                     <span class="help">{{ rtrim(rtrim(number_format($c->bpm, 1, ',', ''), '0'), ',') }} BPM · {{ $c->duracion() }}</span>
+                @endif
+                @if ($c->pendiente())
+                    <div class="panal-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $p['porcentaje'] }}">
+                        <div class="panal-barra"><span style="width:{{ $p['porcentaje'] }}%"></span></div>
+                        <ol class="panal-pasos">
+                            @foreach ($pasos as $i => $nombre)
+                                <li class="{{ $i < $p['paso'] ? 'hecho' : ($i === $p['paso'] ? 'actual' : '') }}">{{ $nombre }}</li>
+                            @endforeach
+                        </ol>
+                        <span class="help">{{ $p['texto'] }}… Suele tardar unos 2 o 3 minutos.</span>
+                    </div>
                 @endif
                 @if ($c->estado === \App\Models\PanalCancion::ERROR && $c->motivo)
                     <span class="help" style="color:var(--bad)">{{ $c->motivo }}</span>
@@ -22,6 +33,7 @@
             </div>
             <span class="panal-estado panal-{{ $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
             <div class="panal-acciones">
+                <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
                 @if ($c->estado === \App\Models\PanalCancion::ERROR)
                     <form method="POST" action="{{ route('panal.reintentar', $c) }}">
                         @csrf

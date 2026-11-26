@@ -80,7 +80,7 @@ class ProcesarCancionPanal implements ShouldQueue
                 : $this->avanzar($cancion, $procesador);
         } catch (ProcesadorException $e) {
             // Repetirlo no lo arregla: se le dice a la persona y no se reintenta.
-            $cancion->update(['estado' => PanalCancion::ERROR, 'motivo' => $e->getMessage(), 'detalle' => null]);
+            $cancion->update(['estado' => PanalCancion::ERROR, 'motivo' => $e->getMessage(), 'detalle' => null, 'fase' => null]);
         }
     }
 
@@ -93,6 +93,7 @@ class ProcesarCancionPanal implements ShouldQueue
                 'procesador_id' => $id,
                 'estado'        => PanalCancion::PROCESANDO,
                 'detalle'       => 'Enviada al procesador',
+                'fase'          => 'enviada',
                 'motivo'        => null,
             ]);
             $this->release(self::REVISAR_CADA);
@@ -114,6 +115,11 @@ class ProcesarCancionPanal implements ShouldQueue
     {
         $cancion->update([
             'estado'  => PanalCancion::PROCESANDO,
+            'fase'    => match ($remoto['estado'] ?? '') {
+                'separando' => 'separando',
+                'generando' => 'generando',
+                default     => 'espera',
+            },
             'detalle' => filled($remoto['mensaje'] ?? null)
                 ? (string) $remoto['mensaje']
                 : match ($remoto['estado'] ?? '') {
@@ -136,6 +142,7 @@ class ProcesarCancionPanal implements ShouldQueue
             'bpm'          => $remoto['bpm'] ?? null,
             'duracion_seg' => isset($remoto['duracion']) ? (int) round($remoto['duracion']) : null,
             'detalle'      => null,
+            'fase'         => null,
             'motivo'       => null,
             'procesada_at' => now(),
         ]);
@@ -147,7 +154,7 @@ class ProcesarCancionPanal implements ShouldQueue
     /** Sin procesador: un nivel vacío de prueba, para ver el recorrido completo. */
     private function simular(PanalCancion $cancion, ProcesadorDeCanciones $procesador): void
     {
-        $cancion->update(['estado' => PanalCancion::PROCESANDO, 'detalle' => 'Simulando (sin procesador)', 'motivo' => null]);
+        $cancion->update(['estado' => PanalCancion::PROCESANDO, 'detalle' => 'Simulando (sin procesador)', 'fase' => 'generando', 'motivo' => null]);
         sleep(3);
 
         $disco = Storage::disk(config('panal-ritmico.disco'));
@@ -161,6 +168,7 @@ class ProcesarCancionPanal implements ShouldQueue
             'estado'       => PanalCancion::LISTO,
             'ruta_nivel'   => $cancion->carpeta() . '/nivel_normal.json',
             'detalle'      => null,
+            'fase'         => null,
             'procesada_at' => now(),
         ]);
     }

@@ -6,55 +6,55 @@
         .panal-fila{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--rule)}
         .panal-fila:last-child{border-bottom:0}
         .panal-datos{flex:1;min-width:14rem;display:flex;flex-direction:column}
-        .panal-acciones{display:flex;gap:.4rem}
+        .panal-acciones{display:flex;gap:.4rem;flex-wrap:wrap}
         .panal-estado{font-size:.85rem;padding:.1rem .6rem;border:1px solid var(--rule);border-radius:999px;white-space:nowrap}
         .panal-listo{color:var(--ok);border-color:var(--ok)}
         .panal-procesando,.panal-en_cola{color:var(--warn);border-color:var(--warn)}
         .panal-error{color:var(--bad);border-color:var(--bad)}
-        .panal-res{display:flex;gap:.7rem;align-items:center;width:100%;text-align:left;padding:.4rem 0;border:0;border-bottom:1px solid var(--rule);background:none;color:inherit;cursor:pointer}
-        .panal-res img{width:40px;height:40px;object-fit:cover;border-radius:4px}
+        .panal-portada{width:48px;height:48px;border-radius:6px;object-fit:cover;flex:none}
+        .panal-sin-portada{display:flex;align-items:center;justify-content:center;background:var(--rule);color:var(--muted);font-size:1.3rem}
+        .panal-prog{margin-top:.4rem}
+        .panal-barra{height:6px;border-radius:999px;background:var(--rule);overflow:hidden}
+        .panal-barra span{display:block;height:100%;background:var(--warn);transition:width .6s}
+        .panal-pasos{display:flex;gap:.9rem;list-style:none;margin:.35rem 0 .1rem;padding:0;font-size:.8rem;color:var(--muted)}
+        .panal-pasos .hecho{color:var(--ok)}
+        .panal-pasos .hecho::before{content:"✓ "}
+        .panal-pasos .actual{color:var(--warn);font-weight:700}
+        .panal-zona{display:block;border:2px dashed var(--rule);border-radius:8px;padding:1.4rem;text-align:center;cursor:pointer;color:var(--muted)}
+        .panal-zona.sobre{border-color:var(--accent);color:var(--accent)}
+        .panal-zona input{display:none}
+        .panal-sube{display:flex;gap:.8rem;flex-wrap:wrap;align-items:flex-start;padding:.7rem 0;border-bottom:1px solid var(--rule)}
+        .panal-sube .campos{flex:1;min-width:15rem;display:flex;flex-direction:column;gap:.35rem}
+        .panal-sube .dos{display:flex;gap:.4rem;flex-wrap:wrap}
+        .panal-sube .dos input{flex:1;min-width:9rem}
+        .panal-barra-sube{height:8px;border-radius:999px;background:var(--rule);overflow:hidden;margin-top:.6rem;display:none}
+        .panal-barra-sube span{display:block;height:100%;width:0;background:var(--accent)}
+        .panal-filtros{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem}
+        .panal-filtros input{flex:1;min-width:12rem}
     </style>
 
     <h1>Panal Rítmico</h1>
     <p class="help">
-        Sube una canción y se convierte en un nivel del juego de las gafas. Al terminar,
-        la verás aquí como «Listo». Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB).
+        Sube canciones y se convierten en niveles del juego de las gafas. Al terminar, las verás aquí como «Listo».
+        Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB cada una, hasta 10 a la vez).
     </p>
 
     <div class="panel">
-        <label for="panal-q">Buscar la canción (opcional)</label>
-        <div style="display:flex;gap:.5rem">
-            <input id="panal-q" type="search" maxlength="100" placeholder="Título o artista, para rellenar los datos" style="flex:1">
-            <button type="button" id="panal-buscar">Buscar</button>
-        </div>
-        <p class="help" style="margin:.4rem 0 0">
-            Busca en Spotify solo para completar el título y el artista. El audio no se descarga:
-            adjunta el archivo de la canción abajo.
-        </p>
-        <div id="panal-resultados" aria-live="polite"></div>
-    </div>
-
-    <div class="panel">
-        <form method="POST" action="{{ route('panal.store') }}" enctype="multipart/form-data">
-            @csrf
-            <label for="archivo">Archivo de la canción</label>
-            <input id="archivo" name="archivo" type="file" required
-                   accept="{{ '.' . implode(',.', $formatos) }}">
-            @error('archivo') <div class="msg error">{{ $message }}</div> @enderror
-
-            <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.6rem">
-                <div style="flex:1;min-width:14rem">
-                    <label for="titulo">Título (opcional)</label>
-                    <input id="titulo" name="titulo" type="text" maxlength="150" value="{{ old('titulo') }}"
-                           placeholder="Si lo dejas vacío, usa el nombre del archivo">
-                </div>
-                <div style="flex:1;min-width:14rem">
-                    <label for="artista">Artista (opcional)</label>
-                    <input id="artista" name="artista" type="text" maxlength="150" value="{{ old('artista') }}">
-                </div>
+        <label class="panal-zona" id="panal-zona" for="panal-archivos">
+            <strong>Arrastra aquí tus canciones</strong> o pulsa para elegirlas
+            <div class="help" style="margin:.3rem 0 0">
+                Buscamos sus datos en Spotify con el nombre del archivo; los puedes corregir antes de subir.
             </div>
-            <p style="margin:.8rem 0 0"><button type="submit">Subir canción</button></p>
-        </form>
+            <input id="panal-archivos" type="file" multiple accept="{{ '.' . implode(',.', $formatos) }}">
+        </label>
+        <div id="panal-errores" class="msg error" style="display:none" role="alert"></div>
+        <div id="panal-subidas"></div>
+        <div class="panal-barra-sube" id="panal-barra-sube"><span></span></div>
+        <p style="margin:.8rem 0 0;display:none" id="panal-enviar-caja">
+            <button type="button" id="panal-enviar">Subir canciones</button>
+            <span class="help" id="panal-enviar-estado"></span>
+        </p>
+        <div id="panal-ok" class="msg" style="display:none" role="status"></div>
     </div>
 
     <div class="panel">
@@ -67,75 +67,245 @@
         <p class="help">
             Las canciones listas de todas las personas. Son las que aparecen en las gafas para elegir y descargar.
         </p>
-        @forelse ($catalogo as $c)
-            <div class="panal-fila">
-                <div class="panal-datos">
-                    <strong>{{ $c->titulo }}</strong>
-                    <span class="help">
-                        {{ $c->artista ?: 'Sin artista' }}
-                        @if ($c->bpm) · {{ rtrim(rtrim(number_format($c->bpm, 1, ',', ''), '0'), ',') }} BPM @endif
-                        @if ($c->duracion()) · {{ $c->duracion() }} @endif
-                        · subida por {{ $c->user?->name ?? 'alguien' }}
-                    </span>
-                </div>
+        @if ($catalogo->isNotEmpty())
+            <div class="panal-filtros">
+                <input id="cat-q" type="search" placeholder="Buscar por título o artista" aria-label="Buscar en el catálogo">
+                <select id="cat-orden" aria-label="Ordenar el catálogo">
+                    <option value="fecha">Más recientes</option>
+                    <option value="titulo">Título (A–Z)</option>
+                    <option value="artista">Artista (A–Z)</option>
+                    <option value="bpm">BPM (de menor a mayor)</option>
+                </select>
             </div>
-        @empty
-            <p class="help" style="margin:0">Todavía no hay canciones listas.</p>
-        @endforelse
+        @endif
+        <div id="cat-lista">
+            @forelse ($catalogo as $c)
+                <div class="panal-fila cat-fila"
+                     data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}"
+                     data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}">
+                    @include('panal-ritmico._portada', ['c' => $c])
+                    <div class="panal-datos">
+                        <strong>{{ $c->titulo }}</strong>
+                        <span class="help">
+                            {{ $c->artista ?: 'Sin artista' }}
+                            @if ($c->bpm) · {{ rtrim(rtrim(number_format($c->bpm, 1, ',', ''), '0'), ',') }} BPM @endif
+                            @if ($c->duracion()) · {{ $c->duracion() }} @endif
+                            · subida por {{ $c->user?->name ?? 'alguien' }}
+                        </span>
+                    </div>
+                    <div class="panal-acciones">
+                        <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
+                    </div>
+                </div>
+            @empty
+                <p class="help" style="margin:0">Todavía no hay canciones listas.</p>
+            @endforelse
+            <p class="help" id="cat-vacio" style="display:none;margin:0">Ninguna canción coincide con la búsqueda.</p>
+        </div>
     </div>
 
     <script>
-        // Mientras haya canciones en cola o procesando, la lista se actualiza sola.
-        (function () {
-            var url = @json(route('panal.estado'));
-            function revisar() {
-                var actual = document.getElementById('panal-lista');
-                if (!actual || actual.dataset.pendientes !== '1') { return; }
-                fetch(url, {headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
-                    .then(function (r) { return r.ok ? r.text() : null; })
-                    .then(function (html) {
-                        if (html) { document.getElementById('panal-contenedor').innerHTML = html; }
-                    })
-                    .catch(function () {});
+    (function () {
+        var URL_BUSCAR = @json(route('panal.buscar'));
+        var URL_SUBIR = @json(route('panal.store'));
+        var URL_ESTADO = @json(route('panal.estado'));
+        var CSRF = @json(csrf_token());
+        var MAX = {{ (int) config('panal-ritmico.max_kb') }} * 1024;
+        var EXT = @json(array_values($formatos));
+        var $ = function (id) { return document.getElementById(id); };
+
+        // ---------- un solo reproductor para todos los botones «Escuchar» ----------
+        var audio = new Audio(), boton = null;
+        function reposo() { if (boton) { boton.textContent = '▶ Escuchar'; boton = null; } }
+        audio.addEventListener('ended', reposo);
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-audio]');
+            if (!b) { return; }
+            var mismo = boton === b;
+            audio.pause(); reposo();
+            if (mismo) { return; }
+            audio.src = b.dataset.audio; boton = b; b.textContent = '⏸ Pausar';
+            audio.play().catch(function () { reposo(); });
+        });
+
+        // ---------- subida de varias canciones ----------
+        var items = [], zona = $('panal-zona'), entrada = $('panal-archivos');
+
+        function limpiar(nombre) {
+            var n = nombre.replace(/\.[^.]+$/, '');
+            n = n.replace(/\[[^\]]*\]/g, ' ');
+            n = n.replace(/\((?:[^)]*(?:mp3j\.cc|official|lyric|audio|video|remaster|hd|hq)[^)]*)\)/gi, ' ');
+            n = n.replace(/\b(official (audio|video|music video)|lyrics?|remastered( \d{4})?|mp3j\.cc)\b/gi, ' ');
+            n = n.replace(/_+/g, ' ').replace(/^\d{1,3}[\s._-]+/, '').replace(/\s{2,}/g, ' ').trim();
+            return n || nombre;
+        }
+        function error(msg) { var e = $('panal-errores'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
+        function duracion(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+        function agregar(lista) {
+            error('');
+            Array.prototype.forEach.call(lista, function (f) {
+                var ext = (f.name.split('.').pop() || '').toLowerCase();
+                if (EXT.indexOf(ext) < 0) { error('«' + f.name + '»: formato no permitido. Usa ' + EXT.join(', ').toUpperCase() + '.'); return; }
+                if (f.size > MAX) { error('«' + f.name + '» pesa demasiado (máximo {{ $maxMb }} MB).'); return; }
+                if (items.length >= 10) { error('Máximo 10 canciones a la vez.'); return; }
+                var it = {file: f, titulo: limpiar(f.name), artista: '', portada: '', opciones: [], estado: 'Buscando en Spotify…'};
+                items.push(it);
+                cola.push(it);
+            });
+            dibujar(); sacarCola();
+        }
+
+        // Las búsquedas van de una en una para no pasar el límite de consultas.
+        var cola = [], buscando = false;
+        function sacarCola() {
+            if (buscando || !cola.length) { return; }
+            buscando = true;
+            var it = cola.shift();
+            buscar(it, it.titulo, true).then(function () { buscando = false; sacarCola(); });
+        }
+        function buscar(it, texto, automatico) {
+            it.estado = 'Buscando en Spotify…'; dibujar();
+            return fetch(URL_BUSCAR + '?q=' + encodeURIComponent(texto), {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+                .then(function (x) {
+                    if (!x.ok) { it.estado = 'No se pudo buscar en Spotify: escribe los datos a mano.'; return; }
+                    it.opciones = x.d.resultados.slice(0, 5);
+                    if (!it.opciones.length) { it.estado = 'No encontré esta canción en Spotify: escribe los datos a mano.'; return; }
+                    elegir(it, 0);
+                })
+                .catch(function () { it.estado = 'No se pudo buscar en Spotify: escribe los datos a mano.'; })
+                .then(dibujar);
+        }
+        function elegir(it, i) {
+            var o = it.opciones[i];
+            it.titulo = o.titulo; it.artista = o.artista; it.portada = o.portada || '';
+            it.seleccion = i;
+            it.estado = 'Datos tomados de Spotify (' + duracion(o.duracion) + '). Revísalos antes de subir.';
+        }
+
+        function dibujar() {
+            var cont = $('panal-subidas'); cont.textContent = '';
+            items.forEach(function (it, idx) {
+                var fila = document.createElement('div'); fila.className = 'panal-sube';
+                var pic;
+                if (it.portada) { pic = document.createElement('img'); pic.src = it.portada; pic.alt = ''; pic.referrerPolicy = 'no-referrer'; }
+                else { pic = document.createElement('div'); pic.textContent = '♪'; pic.setAttribute('aria-hidden', 'true'); }
+                pic.className = 'panal-portada' + (it.portada ? '' : ' panal-sin-portada');
+                var campos = document.createElement('div'); campos.className = 'campos';
+                var nombre = document.createElement('span'); nombre.className = 'help'; nombre.textContent = it.file.name;
+                var dos = document.createElement('div'); dos.className = 'dos';
+                var t = document.createElement('input'); t.value = it.titulo; t.maxLength = 150; t.placeholder = 'Título'; t.setAttribute('aria-label', 'Título');
+                t.addEventListener('input', function () { it.titulo = t.value; });
+                var a = document.createElement('input'); a.value = it.artista; a.maxLength = 150; a.placeholder = 'Artista'; a.setAttribute('aria-label', 'Artista');
+                a.addEventListener('input', function () { it.artista = a.value; });
+                dos.appendChild(t); dos.appendChild(a);
+                campos.appendChild(nombre); campos.appendChild(dos);
+                if (it.opciones.length > 1) {
+                    var sel = document.createElement('select'); sel.setAttribute('aria-label', 'Otras coincidencias en Spotify');
+                    it.opciones.forEach(function (o, i) {
+                        var op = document.createElement('option'); op.value = i; op.textContent = o.titulo + ' · ' + o.artista; if (i === it.seleccion) { op.selected = true; }
+                        sel.appendChild(op);
+                    });
+                    sel.addEventListener('change', function () { elegir(it, +sel.value); dibujar(); });
+                    campos.appendChild(sel);
+                }
+                var est = document.createElement('span'); est.className = 'help'; est.textContent = it.estado; campos.appendChild(est);
+                var acc = document.createElement('div'); acc.className = 'panal-acciones';
+                var otra = document.createElement('button'); otra.type = 'button'; otra.textContent = 'Buscar de nuevo';
+                otra.addEventListener('click', function () { buscar(it, (it.titulo + ' ' + it.artista).trim(), false); });
+                var oir = document.createElement('button'); oir.type = 'button'; oir.textContent = '▶ Escuchar';
+                oir.addEventListener('click', function () {
+                    var mismo = boton === oir; audio.pause(); reposo(); if (mismo) { return; }
+                    if (!it.url) { it.url = URL.createObjectURL(it.file); }
+                    audio.src = it.url; boton = oir; oir.textContent = '⏸ Pausar'; audio.play().catch(reposo);
+                });
+                var quitar = document.createElement('button'); quitar.type = 'button'; quitar.textContent = 'Quitar';
+                quitar.addEventListener('click', function () { items.splice(idx, 1); cola = cola.filter(function (x) { return x !== it; }); dibujar(); });
+                acc.appendChild(oir); acc.appendChild(otra); acc.appendChild(quitar);
+                fila.appendChild(pic); fila.appendChild(campos); fila.appendChild(acc);
+                cont.appendChild(fila);
+            });
+            $('panal-enviar-caja').style.display = items.length ? '' : 'none';
+            $('panal-enviar').textContent = items.length > 1 ? 'Subir ' + items.length + ' canciones' : 'Subir canción';
+        }
+
+        function subir() {
+            if (!items.length) { return; }
+            error(''); $('panal-ok').style.display = 'none';
+            var fd = new FormData();
+            items.forEach(function (it, i) {
+                fd.append('canciones[' + i + '][archivo]', it.file);
+                fd.append('canciones[' + i + '][titulo]', it.titulo);
+                fd.append('canciones[' + i + '][artista]', it.artista);
+                if (it.portada) { fd.append('canciones[' + i + '][portada]', it.portada); }
+            });
+            var xhr = new XMLHttpRequest(), barra = $('panal-barra-sube');
+            xhr.open('POST', URL_SUBIR);
+            xhr.setRequestHeader('Accept', 'application/json');
+            xhr.setRequestHeader('X-CSRF-TOKEN', CSRF);
+            xhr.upload.onprogress = function (e) {
+                if (e.lengthComputable) { barra.firstElementChild.style.width = Math.round(100 * e.loaded / e.total) + '%'; }
+            };
+            barra.style.display = 'block'; barra.firstElementChild.style.width = '0';
+            $('panal-enviar').disabled = true; $('panal-enviar-estado').textContent = 'Subiendo…';
+            xhr.onload = function () {
+                $('panal-enviar').disabled = false; $('panal-enviar-estado').textContent = ''; barra.style.display = 'none';
+                var d = {}; try { d = JSON.parse(xhr.responseText); } catch (e) {}
+                if (xhr.status === 201) {
+                    items = []; cola = []; dibujar(); entrada.value = '';
+                    var ok = $('panal-ok'); ok.textContent = d.mensaje; ok.style.display = '';
+                    refrescar(true);
+                } else if (xhr.status === 422 && d.errors) {
+                    error(Object.keys(d.errors).map(function (k) { return d.errors[k][0]; }).join(' '));
+                } else {
+                    error('No se pudo subir (error ' + xhr.status + '). Intenta de nuevo.');
+                }
+            };
+            xhr.onerror = function () {
+                $('panal-enviar').disabled = false; $('panal-enviar-estado').textContent = ''; barra.style.display = 'none';
+                error('Se cortó la conexión al subir. Intenta de nuevo.');
+            };
+            xhr.send(fd);
+        }
+
+        entrada.addEventListener('change', function () { agregar(entrada.files); entrada.value = ''; });
+        ['dragenter', 'dragover'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.add('sobre'); }); });
+        ['dragleave', 'drop'].forEach(function (ev) { zona.addEventListener(ev, function (e) { e.preventDefault(); zona.classList.remove('sobre'); }); });
+        zona.addEventListener('drop', function (e) { agregar(e.dataTransfer.files); });
+        $('panal-enviar').addEventListener('click', subir);
+
+        // ---------- «Tus canciones» se actualiza sola mientras haya pendientes ----------
+        function refrescar(forzar) {
+            var actual = $('panal-lista');
+            if (!forzar && (!actual || actual.dataset.pendientes !== '1')) { return; }
+            if (!audio.paused && !forzar) { return; } // no cortar lo que suena
+            fetch(URL_ESTADO, {headers: {'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (r) { return r.ok ? r.text() : null; })
+                .then(function (html) { if (html) { $('panal-contenedor').innerHTML = html; reposo(); } })
+                .catch(function () {});
+        }
+        setInterval(refrescar, 5000);
+
+        // ---------- catálogo: buscar y ordenar ----------
+        var cq = $('cat-q'), co = $('cat-orden');
+        if (cq && co) {
+            var lista = $('cat-lista'), filas = Array.prototype.slice.call(lista.querySelectorAll('.cat-fila'));
+            function aplicar() {
+                var q = cq.value.trim().toLowerCase(), o = co.value, visibles = 0;
+                filas.sort(function (a, b) {
+                    if (o === 'fecha') { return b.dataset.fecha - a.dataset.fecha; }
+                    if (o === 'bpm') { return a.dataset.bpm - b.dataset.bpm; }
+                    return a.dataset[o].localeCompare(b.dataset[o], 'es');
+                }).forEach(function (f) {
+                    var ver = !q || f.dataset.titulo.indexOf(q) >= 0 || f.dataset.artista.indexOf(q) >= 0;
+                    f.style.display = ver ? '' : 'none'; if (ver) { visibles++; }
+                    lista.insertBefore(f, $('cat-vacio'));
+                });
+                $('cat-vacio').style.display = visibles ? 'none' : '';
             }
-            setInterval(revisar, 5000);
-        })();
-    </script>
-    <script>
-        // Buscador de Spotify: al elegir un resultado se rellenan título y artista.
-        (function () {
-            var url = @json(route('panal.buscar'));
-            var q = document.getElementById('panal-q');
-            var caja = document.getElementById('panal-resultados');
-            function mostrar(msg) { caja.textContent = ''; var p = document.createElement('p'); p.className = 'help'; p.textContent = msg; caja.appendChild(p); }
-            function buscar() {
-                var texto = q.value.trim();
-                if (texto.length < 2) { return; }
-                mostrar('Buscando...');
-                fetch(url + '?q=' + encodeURIComponent(texto), {headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'}, credentials: 'same-origin'})
-                    .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
-                    .then(function (x) {
-                        if (!x.ok) { mostrar(x.d.mensaje || 'No se pudo buscar ahora.'); return; }
-                        if (!x.d.resultados.length) { mostrar('No encontré canciones con ese texto.'); return; }
-                        caja.textContent = '';
-                        x.d.resultados.forEach(function (c) {
-                            var b = document.createElement('button'); b.type = 'button'; b.className = 'panal-res';
-                            if (c.portada) { var i = document.createElement('img'); i.src = c.portada; i.alt = ''; b.appendChild(i); }
-                            var t = document.createElement('span'); t.textContent = c.titulo + ' · ' + c.artista + ' (' + Math.floor(c.duracion / 60) + ':' + ('0' + (c.duracion % 60)).slice(-2) + ')';
-                            b.appendChild(t);
-                            b.addEventListener('click', function () {
-                                document.getElementById('titulo').value = c.titulo;
-                                document.getElementById('artista').value = c.artista;
-                                mostrar('Listo: ahora adjunta el archivo de «' + c.titulo + '» y pulsa «Subir canción».');
-                                document.getElementById('archivo').focus();
-                            });
-                            caja.appendChild(b);
-                        });
-                    })
-                    .catch(function () { mostrar('No se pudo buscar ahora.'); });
-            }
-            document.getElementById('panal-buscar').addEventListener('click', buscar);
-            q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
-        })();
+            cq.addEventListener('input', aplicar); co.addEventListener('change', aplicar);
+        }
+    })();
     </script>
 @endsection

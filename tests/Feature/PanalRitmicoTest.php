@@ -299,4 +299,69 @@ class PanalRitmicoTest extends TestCase
     {
         $this->getJson(route('panal.buscar', ['q' => 'algo']))->assertUnauthorized();
     }
+
+    public function test_se_suben_varias_canciones_a_la_vez_con_portada_de_spotify(): void
+    {
+        Storage::fake(config('panal-ritmico.disco'));
+        Queue::fake();
+        $quien = User::factory()->create();
+
+        $this->actingAs($quien)->postJson('/panal-ritmico', ['canciones' => [
+            ['archivo' => UploadedFile::fake()->create('uno.mp3', 100, 'audio/mpeg'), 'titulo' => 'Uno', 'artista' => 'Banda', 'portada' => 'https://i.scdn.co/image/ab67616d00001e02abc123'],
+            ['archivo' => UploadedFile::fake()->create('dos.mp3', 100, 'audio/mpeg')],
+        ]])->assertCreated()->assertJsonPath('mensaje', '2 canciones entraron a la cola. Cuando estén listas aparecerán aquí.');
+
+        $this->assertSame(2, PanalCancion::where('user_id', $quien->id)->count());
+        $this->assertSame('https://i.scdn.co/image/ab67616d00001e02abc123', PanalCancion::where('titulo', 'Uno')->value('portada_url'));
+        $this->assertSame('dos', PanalCancion::where('archivo_nombre', 'dos.mp3')->value('titulo'));
+        Queue::assertPushed(ProcesarCancionPanal::class, 2);
+    }
+
+    public function test_la_portada_solo_puede_ser_de_spotify(): void
+    {
+        Storage::fake(config('panal-ritmico.disco'));
+        Queue::fake();
+
+        $this->actingAs(User::factory()->create())->postJson('/panal-ritmico', ['canciones' => [
+            ['archivo' => UploadedFile::fake()->create('x.mp3', 100, 'audio/mpeg'), 'portada' => 'https://malo.example/foto.png'],
+        ]])->assertStatus(422)->assertJsonValidationErrors('canciones.0.portada');
+
+        $this->assertSame(0, PanalCancion::count());
+    }
+
+    public function test_el_audio_lo_oye_su_dueno_y_cualquiera_cuando_esta_lista(): void
+    {
+        Storage::fake(config('panal-ritmico.disco'));
+        $dueno = User::factory()->create();
+        $otro = User::factory()->create();
+        Storage::disk(config('panal-ritmico.disco'))->put('panal-ritmico/1/x/original.mp3', 'audio');
+
+        $c = PanalCancion::create([
+            'user_id' => $dueno->id, 'titulo' => 'T', 'archivo_nombre' => 'a.mp3', 'tamano_bytes' => 5,
+            'ruta_audio' => 'panal-ritmico/1/x/original.mp3', 'estado' => PanalCancion::EN_COLA,
+        ]);
+
+        $this->actingAs($dueno)->get(route('panal.audio', $c))->assertOk();
+        $this->actingAs($otro)->get(route('panal.audio', $c))->assertNotFound(); // aún no está lista
+
+        $c->update(['estado' => PanalCancion::LISTO]);
+        $this->actingAs($otro)->get(route('panal.audio', $c))->assertOk();
+    }
+
+    public function test_el_progreso_sigue_el_paso_del_procesamiento(): void
+    {
+        $c = new PanalCancion(['estado' => PanalCancion::EN_COLA]);
+        $this->assertSame(0, $c->progreso()['paso']);
+
+        $c->estado = PanalCancion::PROCESANDO;
+        $c->fase = 'separando';
+        $this->assertSame(1, $c->progreso()['paso']);
+        $this->assertSame(50, $c->progreso()['porcentaje']);
+
+        $c->fase = 'generando';
+        $this->assertSame(2, $c->progreso()['paso']);
+
+        $c->estado = PanalCancion::LISTO;
+        $this->assertSame(100, $c->progreso()['porcentaje']);
+    }
 }

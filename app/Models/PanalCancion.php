@@ -19,7 +19,7 @@ class PanalCancion extends Model
     protected $fillable = [
         'user_id', 'titulo', 'artista', 'archivo_nombre', 'tamano_bytes',
         'ruta_audio', 'ruta_nivel', 'estado', 'motivo', 'procesada_at',
-        'procesador_id', 'detalle', 'bpm', 'duracion_seg',
+        'procesador_id', 'detalle', 'bpm', 'duracion_seg', 'portada_url', 'fase',
     ];
 
     protected function casts(): array
@@ -49,6 +49,30 @@ class PanalCancion extends Model
             self::PROCESANDO => 'Procesando',
             self::LISTO      => 'Listo',
             default          => 'Con error',
+        };
+    }
+
+    /**
+     * Cómo va: porcentaje y paso (0 al 3 en «En fila, Separando, Generando, Listo»).
+     *
+     * @return array{porcentaje:int, paso:int, texto:string}
+     */
+    public function progreso(): array
+    {
+        if ($this->estado === self::LISTO) {
+            return ['porcentaje' => 100, 'paso' => 3, 'texto' => 'Lista para jugar'];
+        }
+
+        if ($this->estado === self::EN_COLA) {
+            return ['porcentaje' => 8, 'paso' => 0, 'texto' => 'Esperando su turno en la fila'];
+        }
+
+        return match ($this->fase) {
+            'enviada'   => ['porcentaje' => 20, 'paso' => 0, 'texto' => 'Enviada al procesador'],
+            'espera'    => ['porcentaje' => 25, 'paso' => 0, 'texto' => 'Esperando turno en el procesador'],
+            'separando' => ['porcentaje' => 50, 'paso' => 1, 'texto' => 'Separando batería, bajo, guitarra y voz'],
+            'generando' => ['porcentaje' => 80, 'paso' => 2, 'texto' => 'Generando los niveles Normal y Difícil'],
+            default     => ['porcentaje' => 30, 'paso' => 0, 'texto' => $this->detalle ?: 'Procesando'],
         };
     }
 
