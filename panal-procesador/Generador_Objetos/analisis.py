@@ -20,6 +20,7 @@ from scipy.ndimage import uniform_filter1d
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 import ataques as A          # noqa: E402
+import percepcion as PE      # noqa: E402
 
 PISTAS = ("drums", "bass", "guitar", "vocals", "piano", "other")
 MELODIA = ("guitar", "vocals", "piano", "other")       # la línea que siguen las abejas, en este orden
@@ -27,6 +28,7 @@ PESO_PISTA = {"drums": 1.0, "bass": 0.55, "guitar": 1.0, "vocals": 0.9, "piano":
 JUNTAR = 0.030               # s: ataques más cercanos que esto se oyen como uno solo
 AUDIBLE_DB = -14.0           # un ataque de una pista cuenta si su pista está a menos de esto (dB) de la mezcla
 MIN_MEZCLA = 0.12            # ...y si en la MEZCLA también hay un cambio claro en ese instante
+CORREGIR_SI = 0.008          # s: si el ataque de la pista y el de la mezcla difieren más que esto, va donde se oye (mezcla)
 CARPETA_MODELOS = os.path.join(AQUI, "modelos_gh")
 REDUCCION_GH = {"normal": "medium", "dificil": "hard"}
 NOMBRE_PISTA = {"drums": "Batería", "bass": "Bajo", "guitar": "Guitarra", "vocals": "Voz", "piano": "Piano",
@@ -59,11 +61,46 @@ def nivel_db(y, t, largo=0.06):
     return 10 * np.log10(np.mean(seg * seg) + 1e-12)
 
 
+def _encaje(b, on, w, tol=0.025):
+    """Qué tanto caen los ataques en la rejilla de semicorcheas de estos beats (0 = como al azar, 1 = todos)."""
+    sub = (b[:-1, None] + np.diff(b)[:, None] * np.arange(4) / 4).ravel()
+    m = (on > b[0]) & (on < b[-1])
+    if not m.any():
+        return 0.0
+    d = np.abs(on[m][:, None] - sub[None, :]).min(1)
+    encaje = np.sum(w[m] * (d <= tol)) / (np.sum(w[m]) + 1e-9)
+    azar = min(0.99, 2 * tol / (np.median(np.diff(b)) / 4))
+    return float((encaje - azar) / (1 - azar))
+
+
 def beats_de(y):
     import librosa
     env = librosa.onset.onset_strength(y=y.astype(np.float32), sr=A.SR, hop_length=512)
-    _, b = librosa.beat.beat_track(onset_envelope=env, sr=A.SR, hop_length=512, units="time", tightness=120)
+    t0, b = librosa.beat.beat_track(onset_envelope=env, sr=A.SR, hop_length=512, units="time", tightness=120)
     b = np.asarray(b, float)
+    # v10: librosa se confunde con ritmos sincopados (dembow, clave): da 3/2 o 4/3 del tempo real.
+    # Se prueban esas proporciones (no las de octava: esas las decide librosa) y se cambia solo si los
+    # ataques caen claramente mejor en la rejilla de semicorcheas.
+    if len(b) >= 8:
+        on = librosa.onset.onset_detect(onset_envelope=env, sr=A.SR, hop_length=512, units="time")
+        w = env[librosa.time_to_frames(on, sr=A.SR, hop_length=512)]
+        mejor = (_encaje(b, on, w) + 0.2, None)
+        for r in (2 / 3, 3 / 4, 4 / 3, 3 / 2):
+            sb = float(np.squeeze(t0)) * r
+            if not 55 <= sb <= 215:
+                continue
+            _, bc = librosa.beat.beat_track(onset_envelope=env, sr=A.SR, hop_length=512, tightness=400, start_bpm=sb, units="time")
+            bc = np.asarray(bc, float)
+            if len(bc) < 8:
+                continue
+            oct_ = abs(np.log2(np.median(np.diff(bc)) / np.median(np.diff(b))))
+            if min(oct_ % 1, 1 - oct_ % 1) < 0.05:
+                continue                                       # misma lectura u octava: eso lo decide librosa
+            e = _encaje(bc, on, w)
+            if e > mejor[0]:
+                mejor = (e, bc)
+        if mejor[1] is not None:
+            b = mejor[1]
     if len(b) < 8:
         b = np.arange(0, len(y) / A.SR, 0.5)
     p0, p1 = np.median(np.diff(b[:9])), np.median(np.diff(b[-9:]))
@@ -116,6 +153,14 @@ def analizar(ruta, bpm_forzado=None, carpeta_pistas=None):
                 continue
             ataques.append(dict(t=float(t), pista=k, fuerza=float(d["fuerza"][i]), rel_db=float(rel),
                                 mezcla=en_mezcla, bandas=d["bandas"][i] / (d["bandas"][i].sum() + 1e-9)))
+    # v10: ¿se OYE en la mezcla? y ¿dónde se oye exactamente? (las pistas de Demucs traen restos y notas
+    # tapadas; el jugador oye la mezcla). Si la pista y la mezcla no coinciden, manda la mezcla.
+    perc = PE.Percepcion(y, A.SR)
+    for a in ataques:
+        sal, t_m = perc.ataque(a["t"])
+        a["perc"] = sal
+        if sal >= PE.CLARO and abs(t_m - a["t"]) > CORREGIR_SI:
+            a["t_pista"], a["t"] = a["t"], t_m
     ataques.sort(key=lambda a: a["t"])
     for a in ataques:
         if a["pista"] in ("guitar", "vocals", "piano", "other", "bass", "mezcla"):
@@ -157,7 +202,11 @@ def eventos(an):
         if grupo:
             peso = lambda x: x["fuerza"] * PESO_PISTA[x["pista"]] * (1 + x["mezcla"])
             p = max(grupo, key=peso)
-            evs.append(dict(t=p["t"], principal=p, partes=grupo, pistas={x["pista"] for x in grupo},
+            # v10: el instante es el de un ataque que se oiga claro en la mezcla (el principal si lo es;
+            # si no, el más claro del grupo: a menos de 30 ms se oyen como un solo sonido)
+            claro = p if p.get("perc", 0.0) >= PE.CLARO else max(grupo, key=lambda x: x.get("perc", 0.0))
+            evs.append(dict(t=claro["t"], principal=p, partes=grupo, pistas={x["pista"] for x in grupo},
+                            perc=claro.get("perc", 0.0),
                             importancia=max(peso(x) for x in grupo) + 0.15 * (len({x["pista"] for x in grupo}) - 1)))
         grupo = [a] if a is not None else []
     return evs

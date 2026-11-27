@@ -42,15 +42,17 @@ sys.path.insert(0, AQUI)
 import ataques as A                      # noqa: E402
 import analisis as AN                    # noqa: E402
 import reglas as R                       # noqa: E402
+import percepcion as PE                  # noqa: E402
 from analisis import analizar            # noqa: E402,F401  (lo usa el servidor: gen.analizar)
 
-VERSION = 9
+VERSION = 10
 SEGUIR = "auto"              # (compatibilidad con el servidor)
 # MODO "gh": entre los ataques reales, un modelo aprendido de charts hechos a mano elige los que un
 # charter de Guitar Hero convertiría en nota (necesita pistas separadas y la carpeta modelos_gh).
 # Sin pistas o sin modelos se usa "ritmo": fuerza con que se oye x tiempo del compás x instrumento.
 MODO = "gh"
 UMBRAL_GH = {"normal": 0.25, "dificil": 0.20}
+PISO_ADAPTATIVO = 0.5      # v10: con timbres desconocidos el umbral puede bajar, hasta esta fracción
 CLARO_MEZCLA, CLARO_FUERZA = 0.30, 0.20     # un sonido "claro": se nota en la mezcla y en su pista (espinas y sonidos libres)
 PRIORIDAD = {"guitar": 1.25, "vocals": 1.05, "piano": 0.95, "other": 0.85, "drums": 0.9, "bass": 0.6, "mezcla": 1.0}
 N_CARRILES = R.N_CARRILES
@@ -81,7 +83,10 @@ def preparar(an):
     # se puede poner un objeto solo donde hay un sonido claro: nada en silencios, y en pasajes muy
     # suaves solo si el ataque se nota de verdad en la mezcla
     activos = ~en_silencio & (energia > 0.08) & ((energia > 0.2) | (mezcla >= 0.25))
-    P = dict(evs=evs, est=est, T=T, energia=energia, activos=activos,
+    # v10: solo donde la MEZCLA tiene un ataque que se oye claro (no basta con la pista separada)
+    perc = np.array([e.get("perc", 0.0) for e in evs])
+    activos &= perc >= PE.CLARO
+    P = dict(evs=evs, est=est, T=T, energia=energia, activos=activos, perc=perc,
              imp=np.array([e["importancia"] for e in evs]),
              met=np.array([AN.posicion_metrica(an["beats"], e["t"])[2] for e in evs]),
              clase=AN.clases_sonido(evs), mezcla=mezcla)
@@ -183,6 +188,16 @@ def seleccionar(an, P, dif, s, umbral, t_bombas):
         m = (T >= w0) & (T < w0 + ventana)
         nivel_sec = float(np.clip(np.mean(energia[m]) if m.any() else 0, 0, 1))
         cupo[int(w0 // ventana)] = int(round(r["nps"] * ventana * (0.35 + 0.65 * nivel_sec)))
+    # v10: el modelo GH aprendió de charts de rock; con timbres que no conoce (jazz, reggaetón...) sus
+    # puntajes salen bajos y un umbral fijo deja el nivel vacío. Si no alcanza para llenar el cupo, se
+    # aceptan eventos por debajo del umbral, pero solo si en la mezcla se oyen MUY claros (un ataque
+    # dudoso con puntaje bajo suele ser sangrado de otra pista o una cuerda que crece despacio).
+    fijo = umbral
+    extra = P["activos"] & (P["perc"] >= PE.MUY_CLARO) & (s >= PISO_ADAPTATIVO * fijo)
+    objetivo = int(1.6 * sum(cupo.values()))
+    if (P["activos"] & (s >= fijo)).sum() < objetivo and extra.any():
+        sa = np.sort(s[extra])[::-1]
+        umbral = min(fijo, float(sa[min(objetivo, len(sa)) - 1]))
     usados = {}
     tiempos, elegidos = [], []
     for i in np.argsort(-s, kind="stable"):
@@ -190,7 +205,7 @@ def seleccionar(an, P, dif, s, umbral, t_bombas):
             break
         t = float(T[i])
         w = int(t // ventana)
-        if not P["activos"][i] or usados.get(w, 0) >= cupo.get(w, 0) or R.zona_bomba(t, t_bombas, r):
+        if not P["activos"][i] or (s[i] < fijo and not extra[i]) or usados.get(w, 0) >= cupo.get(w, 0) or R.zona_bomba(t, t_bombas, r):
             continue
         j = bisect.bisect_left(tiempos, t)
         if (j > 0 and t - tiempos[j - 1] < r["cualquier"] + R.MARGEN) or \

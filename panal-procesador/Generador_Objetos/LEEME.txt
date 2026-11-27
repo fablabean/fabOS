@@ -1,5 +1,5 @@
-PANAL RÍTMICO - GENERADOR DE OBJETOS (versión 9)
-=================================================
+PANAL RÍTMICO - GENERADOR DE OBJETOS (versión 10)
+==================================================
 
 Qué es
   El generador automático de objetos del juego: de una canción (MP3, WAV, OGG...) o de un chart ya
@@ -16,6 +16,38 @@ Prioridades (en este orden)
   3. Coherencia musical. Frases de la melodía, carriles que siguen la altura y compases repetidos
      que repiten su patrón.
   4. Variedad. Bonus, espinas y bombas, solo donde la música los justifica.
+
+Lo nuevo en la versión 10 (que cada abeja caiga en un sonido que se oye, sea el género que sea)
+  percepcion.py   Filtro de la MEZCLA: antes solo se miraba la pista separada, y Demucs deja sangrado
+                  (en una pista aparecen ataques de otra que en la canción no se notan). Ahora cada
+                  ataque tiene que subir claro en la mezcla: 24 bandas de 40 Hz a 10 kHz, cuánto sube
+                  en dB respecto a 12 ms antes, comparado con lo normal en esos 2 s. Si no sube claro,
+                  no puede ser abeja. Si el ataque de la mezcla está corrido > 8 ms del de la pista, la
+                  abeja se mueve al de la mezcla (es lo que oye el jugador).
+  analisis.py     El evento toma el instante de su ataque claro (antes, a veces, el de otro ataque del
+                  mismo grupo que no se oía). Tempo: librosa se confunde con ritmos sincopados (dembow,
+                  clave de salsa) y da 3/2 o 4/3 del tempo; ahora se prueban esas lecturas y se queda la
+                  que mejor encaja los ataques en semicorcheas.
+  generador_objetos.py  El modelo de Guitar Hero aprendió de rock: con timbres que no conoce (jazz,
+                  reggaetón, salsa) puntuaba todo bajo y dejaba niveles vacíos (jazz Normal: 0 abejas).
+                  Si con el umbral no se llena el cupo, entran eventos de puntaje más bajo, pero solo si
+                  se oyen muy claros en la mezcla (percepcion.MUY_CLARO) y con al menos la mitad del
+                  umbral (PISO_ADAPTATIVO).
+  herramientas/generos.py  8 canciones de prueba con la verdad exacta: rock, reggaetón, cumbia,
+                  electrónica, balada, jazz (swing), hip-hop (con crujido de vinilo) y salsa. Cada una
+                  con sus trampas: palm mute, 808 con glissando, güiro, sidechain, cuerdas de ataque
+                  lento, escobillas, sílabas rapeadas, clave. Con --sangrado y --reverb se hace más difícil.
+
+Resultados de la versión 10
+  Canciones de prueba (8 géneros, verdad exacta, abejas a <= 25 ms de una nota real):
+    normal (sangrado 4%, reverb 0.25)      Normal 100%     Difícil 99.8%
+    difícil (sangrado 15%, reverb 0.5)     Normal 99.8%    Difícil 99.5%
+    El tempo sale bien en los 8 géneros (la versión 9 fallaba reggaetón y salsa).
+  9 canciones reales con Demucs, juez aparte sobre la mezcla:
+    versión 9:  82.7-98% de las abejas sobre un sonido claro según la canción
+    versión 10: Normal 99.94% y Difícil 99.92% sobre un sonido claro, 0 abejas sin sonido
+                (8241 abejas; las 6 restantes caen en un sonido que se oye, pero suave)
+    y algo más de abejas que antes (Normal 3479, Difícil 4762), porque ya no se pierden por el tempo.
 
 Qué analiza (analisis.py)
   - Pistas separadas con Demucs: batería, bajo, guitarra, voz, piano y otros.
@@ -120,7 +152,9 @@ Cambios en Unity (Assets/Proyecto_PanalRitmico/Scripts)
   Juez.cs           una bomba al centro se esquiva hacia cualquier lado; dos bombas se juzgan una
                     sola vez.
 
-Comprobación (herramientas/evaluar.py)
+Comprobación (herramientas/evaluar.py y herramientas/generos.py)
+  python herramientas/generos.py banco_generos [--sangrado 0.15 --reverb 0.5]
+    cada carpeta trae mezcla.wav, pistas/*.wav y verdad.json (cada golpe y nota, y los sonidos falsos)
   python herramientas/evaluar.py --crear 8 --banco banco_prueba
   Con 8 canciones de prueba de verdad conocida (swing, tempo en vivo, reverberación, sangrado):
     sincronía: 95% de los objetos a <= 2.7 ms de su sonido, el peor a 4.1 ms, 0 objetos sin sonido
@@ -131,8 +165,8 @@ Comprobación (herramientas/evaluar.py)
   0 abejas sobre notas falsas, mismas cifras de sincronía.
 
 Lo que falta probar
-  - Canciones reales separadas con Demucs: aquí se probó con pistas sintéticas y con una canción real
-    sin separar. Los umbrales del modelo son los que se validaron en la versión 8.
+  - La latencia del audio en el Quest (Conductor.calibracionMs = 0): las abejas están en el sonido
+    del archivo; si el visor suma retraso de salida, se notaría igual en todas.
   - Las bombas por carril dentro del visor (los scripts de Unity no se han compilado ni jugado).
   - El "1" del compás es aproximado (puede quedar corrido medio compás) y se asume 4/4. Solo afecta
     cómo se agrupan los compases repetidos, no la sincronía.
