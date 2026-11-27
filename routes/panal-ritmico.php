@@ -29,5 +29,7 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
         ->middleware('throttle:30,60')->name('regenerar');
     Route::post('/{cancion}/reintentar', [PanalRitmicoController::class, 'reintentar'])
         ->middleware('throttle:20,60')->name('reintentar');
+    Route::patch('/{cancion}', [PanalRitmicoController::class, 'actualizar'])
+        ->middleware('throttle:60,60')->name('actualizar');
     Route::delete('/{cancion}', [PanalRitmicoController::class, 'destroy'])->name('destroy');
 });

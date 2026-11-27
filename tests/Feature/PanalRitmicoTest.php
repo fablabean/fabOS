@@ -464,4 +464,58 @@ class PanalRitmicoTest extends TestCase
         $this->actingAs($consultor)->post('/panal-ritmico/regenerar-todas')->assertNotFound();
         $this->assertSame(PanalCancion::LISTO, $cancion->fresh()->estado);
     }
+
+    public function test_un_administrador_edita_titulo_artista_y_portada_de_una_cancion_cargada(): void
+    {
+        Queue::fake();
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['estado' => PanalCancion::LISTO]);
+        $otro = $this->persona('otro@test.co', User::ROL_SUPERADMIN);
+
+        $this->actingAs($otro)->patchJson('/panal-ritmico/' . $cancion->id, [
+            'titulo' => '  Welcome to the Jungle ',
+            'artista' => "Guns N' Roses",
+            'portada' => 'https://i.scdn.co/image/ab67616d00001e02abc123',
+        ])->assertOk()->assertJsonStructure(['mensaje']);
+
+        $cancion->refresh();
+        $this->assertSame('Welcome to the Jungle', $cancion->titulo);
+        $this->assertSame("Guns N' Roses", $cancion->artista);
+        $this->assertSame('https://i.scdn.co/image/ab67616d00001e02abc123', $cancion->portada_url);
+        $this->assertSame(PanalCancion::LISTO, $cancion->estado);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_editar_sin_portada_en_la_peticion_la_conserva_y_vacia_la_quita(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['portada_url' => 'https://i.scdn.co/image/abc']);
+        $admin = $this->persona('otro@test.co');
+
+        $this->actingAs($admin)->patchJson('/panal-ritmico/' . $cancion->id, ['titulo' => 'Nuevo'])->assertOk();
+        $this->assertSame('https://i.scdn.co/image/abc', $cancion->fresh()->portada_url);
+
+        $this->actingAs($admin)->patchJson('/panal-ritmico/' . $cancion->id, ['titulo' => 'Nuevo', 'portada' => ''])->assertOk();
+        $this->assertNull($cancion->fresh()->portada_url);
+    }
+
+    public function test_editar_valida_el_titulo_y_que_la_portada_sea_de_spotify(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $admin = $this->persona('otro@test.co');
+
+        $this->actingAs($admin)->patchJson('/panal-ritmico/' . $cancion->id, ['titulo' => ''])->assertStatus(422)->assertJsonValidationErrors('titulo');
+        $this->actingAs($admin)->patchJson('/panal-ritmico/' . $cancion->id, ['titulo' => 'X', 'portada' => 'https://malo.example/x.jpg'])
+            ->assertStatus(422)->assertJsonValidationErrors('portada');
+        $this->assertSame('Prueba', $cancion->fresh()->titulo);
+    }
+
+    public function test_quien_no_es_administrador_no_puede_editar(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $consultor = $this->persona('c@test.co', User::ROL_CONSULTOR);
+
+        $this->actingAs($consultor)->patchJson('/panal-ritmico/' . $cancion->id, ['titulo' => 'Hackeada'])->assertNotFound();
+        $this->assertSame('Prueba', $cancion->fresh()->titulo);
+    }
 }

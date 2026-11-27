@@ -120,6 +120,32 @@
     </div>
     </div>
 
+    {{-- Editar una canción ya cargada. Está fuera de la lista porque la lista se redibuja sola cada 5 s. --}}
+    <dialog id="panal-editar" aria-labelledby="ed-titulo-h">
+        <form method="dialog" id="ed-form" style="display:flex;flex-direction:column;gap:.6rem;min-width:min(30rem,85vw)">
+            <h2 id="ed-titulo-h" style="margin:0">Editar canción</h2>
+            <div style="display:flex;gap:.75rem;align-items:center">
+                <span id="ed-portada" class="panal-portada panal-sin-portada" aria-hidden="true">♪</span>
+                <button type="button" id="ed-quitar">Quitar portada</button>
+            </div>
+            <label>Título <input id="ed-titulo" maxlength="150" required></label>
+            <label>Artista <input id="ed-artista" maxlength="150"></label>
+            <div class="panal-manual">
+                <div class="dos">
+                    <input id="ed-q" type="search" placeholder="Buscar en Spotify para cambiar datos y portada" aria-label="Buscar en Spotify">
+                    <button type="button" id="ed-buscar">Buscar</button>
+                </div>
+                <span class="help" id="ed-msg"></span>
+                <div id="ed-res"></div>
+            </div>
+            <span class="help" id="ed-error" style="color:var(--bad)"></span>
+            <div class="panal-acciones">
+                <button type="button" id="ed-cancelar">Cancelar</button>
+                <button type="submit" id="ed-guardar">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
     <script>
     (function () {
         var URL_BUSCAR = @json(route('panal.buscar'));
@@ -382,6 +408,74 @@
                 .catch(function () {});
         }
         setInterval(refrescar, 5000);
+
+        // ---------- editar una canción ya cargada ----------
+        var ed = {url: '', portada: ''};
+        function edPortada() {
+            var c = $('ed-portada'), nuevo;
+            if (ed.portada) { nuevo = document.createElement('img'); nuevo.src = ed.portada; nuevo.alt = ''; nuevo.referrerPolicy = 'no-referrer'; nuevo.className = 'panal-portada'; }
+            else { nuevo = document.createElement('span'); nuevo.textContent = '♪'; nuevo.className = 'panal-portada panal-sin-portada'; nuevo.setAttribute('aria-hidden', 'true'); }
+            nuevo.id = 'ed-portada'; c.replaceWith(nuevo);
+        }
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-editar]');
+            if (!b) { return; }
+            ed.url = b.dataset.editar; ed.portada = b.dataset.portada || '';
+            $('ed-titulo').value = b.dataset.titulo || ''; $('ed-artista').value = b.dataset.artista || '';
+            $('ed-q').value = ((b.dataset.titulo || '') + ' ' + (b.dataset.artista || '')).trim();
+            $('ed-msg').textContent = ''; $('ed-res').textContent = ''; $('ed-error').textContent = '';
+            edPortada(); $('panal-editar').showModal();
+        });
+        $('ed-cancelar').addEventListener('click', function () { $('panal-editar').close(); });
+        $('ed-quitar').addEventListener('click', function () { ed.portada = ''; edPortada(); });
+        function edBuscar() {
+            var q = $('ed-q').value.trim();
+            if (q.length < 2) { $('ed-msg').textContent = 'Escribe al menos 2 letras.'; return; }
+            $('ed-msg').textContent = 'Buscando…'; $('ed-res').textContent = '';
+            fetch(URL_BUSCAR + '?q=' + encodeURIComponent(q), {headers: {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'}, credentials: 'same-origin'})
+                .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+                .then(function (x) {
+                    if (!x.ok) { $('ed-msg').textContent = x.d.mensaje || 'No se pudo buscar en Spotify.'; return; }
+                    var lista = x.d.resultados.slice(0, 10);
+                    $('ed-msg').textContent = lista.length ? 'Toca la canción correcta:' : 'Sin resultados. Prueba con otras palabras.';
+                    lista.forEach(function (o) {
+                        var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'panal-resultado';
+                        var im;
+                        if (o.portada) { im = document.createElement('img'); im.src = o.portada; im.alt = ''; im.referrerPolicy = 'no-referrer'; } else { im = document.createElement('span'); im.textContent = '♪'; }
+                        im.className = 'panal-portada panal-mini';
+                        var tx = document.createElement('span'); tx.textContent = o.titulo + ' · ' + o.artista + (o.explicita ? ' · explícita' : '');
+                        bt.appendChild(im); bt.appendChild(tx);
+                        bt.addEventListener('click', function () {
+                            $('ed-titulo').value = o.titulo; $('ed-artista').value = o.artista; ed.portada = o.portada || '';
+                            edPortada(); $('ed-res').textContent = ''; $('ed-msg').textContent = 'Datos de Spotify puestos. Revisa y guarda.';
+                        });
+                        $('ed-res').appendChild(bt);
+                    });
+                })
+                .catch(function () { $('ed-msg').textContent = 'No se pudo buscar en Spotify.'; });
+        }
+        $('ed-buscar').addEventListener('click', edBuscar);
+        $('ed-q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); edBuscar(); } });
+        $('ed-form').addEventListener('submit', function (e) {
+            e.preventDefault();
+            var titulo = $('ed-titulo').value.trim();
+            if (!titulo) { $('ed-error').textContent = 'Escribe el título de la canción.'; return; }
+            $('ed-guardar').disabled = true; $('ed-error').textContent = '';
+            fetch(ed.url, {
+                method: 'PATCH', credentials: 'same-origin',
+                headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'X-Requested-With': 'XMLHttpRequest'},
+                body: JSON.stringify({titulo: titulo, artista: $('ed-artista').value.trim(), portada: ed.portada})
+            }).then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+              .then(function (x) {
+                  if (!x.ok) {
+                      var m = x.d && x.d.errors ? Object.keys(x.d.errors).map(function (k) { return x.d.errors[k][0]; }).join(' ') : (x.d && x.d.message) || 'No se pudo guardar.';
+                      $('ed-error').textContent = m; return;
+                  }
+                  $('panal-editar').close(); refrescar(true);
+              })
+              .catch(function () { $('ed-error').textContent = 'No se pudo guardar. Intenta de nuevo.'; })
+              .then(function () { $('ed-guardar').disabled = false; });
+        });
 
         // ---------- «Canciones»: buscar, filtrar por estado y ordenar ----------
         // Se vuelve a aplicar cada vez que la lista se redibuja (se actualiza sola).

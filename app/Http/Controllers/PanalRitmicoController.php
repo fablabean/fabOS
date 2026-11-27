@@ -170,6 +170,35 @@ class PanalRitmicoController extends Controller
         return response()->file($disco->path($cancion->ruta_audio));
     }
 
+    /** Corrige el título, el artista o la portada de una canción ya cargada (no toca su nivel). */
+    public function actualizar(Request $request, PanalCancion $cancion)
+    {
+        $datos = $request->validate([
+            'titulo'  => ['required', 'string', 'max:150'],
+            'artista' => ['nullable', 'string', 'max:150'],
+            'portada' => ['nullable', 'string', 'max:500', 'regex:#^https://i\.scdn\.co/image/[A-Za-z0-9]+$#'],
+        ], [
+            'titulo.required' => 'Escribe el título de la canción.',
+            'titulo.max'      => 'El título es demasiado largo (máximo 150 letras).',
+            'artista.max'     => 'El artista es demasiado largo (máximo 150 letras).',
+            'portada.regex'   => 'Esa portada no es de Spotify.',
+        ]);
+
+        $cambios = [
+            'titulo'  => trim($datos['titulo']),
+            'artista' => filled($datos['artista'] ?? null) ? trim($datos['artista']) : null,
+        ];
+
+        // La portada solo cambia si viene en la petición (vacía = quitarla).
+        if ($request->has('portada')) {
+            $cambios['portada_url'] = filled($datos['portada'] ?? null) ? $datos['portada'] : null;
+        }
+
+        $cancion->update($cambios);
+
+        return response()->json(['mensaje' => '«' . $cancion->titulo . '» se actualizó.']);
+    }
+
     /**
      * Vuelve a generar el nivel de una canción que ya estaba lista, con la versión
      * actual del generador. Mientras tanto no se ofrece en el juego; si algo falla
