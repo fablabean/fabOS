@@ -43,6 +43,13 @@
                         <button type="submit">Reintentar</button>
                     </form>
                 @endif
+                @if ($c->estado === \App\Models\PanalCancion::LISTO)
+                    <form method="POST" action="{{ route('panal.regenerar', $c) }}"
+                          onsubmit="return confirm('¿Volver a generar el nivel? Mientras se procesa (unos minutos) no estará disponible en el juego.')">
+                        @csrf
+                        <button type="submit">↻ Regenerar</button>
+                    </form>
+                @endif
                 <form method="POST" action="{{ route('panal.destroy', $c) }}"
                       onsubmit="return confirm('¿Borrar esta canción? También se borra su nivel.')">
                     @csrf

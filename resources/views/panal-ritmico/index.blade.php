@@ -89,6 +89,14 @@
         <p class="help">
             Todo lo que ha subido el equipo. Las que están en «Listo» ya se pueden elegir y descargar desde el juego. Cualquier administrador puede escuchar, reintentar las que fallaron y borrar las que ya no sirvan.
         </p>
+        @if ($canciones->contains(fn ($c) => $c->estado === \App\Models\PanalCancion::LISTO))
+            <form method="POST" action="{{ route('panal.regenerar.todas') }}" style="margin:0 0 .75rem"
+                  onsubmit="return confirm('¿Volver a generar el nivel de TODAS las canciones listas? Se procesan de una en una y cada una deja de estar disponible en el juego mientras tanto.')">
+                @csrf
+                <button type="submit">↻ Regenerar todas las listas</button>
+                <span class="help">Úsalo cuando se actualice el generador de niveles.</span>
+            </form>
+        @endif
         <div class="panal-filtros">
             <input id="cat-q" type="search" placeholder="Buscar por título o artista" aria-label="Buscar canciones">
             <select id="cat-artista" aria-label="Filtrar por artista">

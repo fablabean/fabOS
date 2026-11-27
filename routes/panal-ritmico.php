@@ -22,6 +22,11 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
     Route::get('/estado', [PanalRitmicoController::class, 'estado'])->name('estado');
     // El audio, para escucharla antes de elegirla.
     Route::get('/{cancion}/audio', [PanalRitmicoController::class, 'audio'])->name('audio');
+    // Volver a generar los niveles con el generador actual (una canción o todas las listas).
+    Route::post('/regenerar-todas', [PanalRitmicoController::class, 'regenerarTodas'])
+        ->middleware('throttle:3,60')->name('regenerar.todas');
+    Route::post('/{cancion}/regenerar', [PanalRitmicoController::class, 'regenerar'])
+        ->middleware('throttle:30,60')->name('regenerar');
     Route::post('/{cancion}/reintentar', [PanalRitmicoController::class, 'reintentar'])
         ->middleware('throttle:20,60')->name('reintentar');
     Route::delete('/{cancion}', [PanalRitmicoController::class, 'destroy'])->name('destroy');

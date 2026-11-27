@@ -170,6 +170,37 @@ class PanalRitmicoController extends Controller
         return response()->file($disco->path($cancion->ruta_audio));
     }
 
+    /**
+     * Vuelve a generar el nivel de una canción que ya estaba lista, con la versión
+     * actual del generador. Mientras tanto no se ofrece en el juego; si algo falla
+     * queda con error y se puede reintentar (los niveles anteriores siguen en disco
+     * hasta que lleguen los nuevos).
+     */
+    public function regenerar(Request $request, PanalCancion $cancion)
+    {
+        $this->volverAProcesar($cancion);
+
+        return redirect()->to(route('panal.index') . '#canciones');
+    }
+
+    /** Lo mismo para todas las que están listas: para cuando cambia el generador. */
+    public function regenerarTodas(Request $request)
+    {
+        PanalCancion::where('estado', PanalCancion::LISTO)->get()->each(fn (PanalCancion $c) => $this->volverAProcesar($c));
+
+        return redirect()->to(route('panal.index') . '#canciones');
+    }
+
+    private function volverAProcesar(PanalCancion $cancion): void
+    {
+        if ($cancion->estado !== PanalCancion::LISTO) {
+            return;
+        }
+
+        $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null, 'detalle' => null, 'fase' => null, 'procesador_id' => null]);
+        ProcesarCancionPanal::dispatch($cancion);
+    }
+
     public function reintentar(Request $request, PanalCancion $cancion)
     {
         if ($cancion->estado === PanalCancion::ERROR) {

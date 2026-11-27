@@ -421,4 +421,47 @@ class PanalRitmicoTest extends TestCase
         $this->assertStringNotContainsString('Cancion número 2', $r->json('recientes'));
         $this->assertStringContainsString('Cancion número 1', $r->json('todas'));
     }
+
+    public function test_regenerar_vuelve_a_poner_en_cola_una_cancion_lista(): void
+    {
+        Queue::fake();
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['estado' => PanalCancion::LISTO, 'procesador_id' => 'viejo', 'bpm' => 120]);
+        $admin = $this->persona('otro@test.co', User::ROL_SUPERADMIN);
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $cancion->id . '/regenerar')->assertRedirect(route('panal.index') . '#canciones');
+
+        $cancion->refresh();
+        $this->assertSame(PanalCancion::EN_COLA, $cancion->estado);
+        $this->assertNull($cancion->procesador_id);
+        Queue::assertPushed(ProcesarCancionPanal::class, 1);
+    }
+
+    public function test_regenerar_ignora_las_que_no_estan_listas_y_regenerar_todas_toma_solo_las_listas(): void
+    {
+        Queue::fake();
+        $enCola = $this->cancionConAudio();
+        $lista = $this->cancionConAudio();
+        $lista->update(['estado' => PanalCancion::LISTO]);
+        $admin = $this->persona('otro@test.co');
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $enCola->id . '/regenerar');
+        Queue::assertNothingPushed();
+
+        $this->actingAs($admin)->post('/panal-ritmico/regenerar-todas')->assertRedirect(route('panal.index') . '#canciones');
+        $this->assertSame(PanalCancion::EN_COLA, $lista->fresh()->estado);
+        Queue::assertPushed(ProcesarCancionPanal::class, 1);
+    }
+
+    public function test_quien_no_es_administrador_no_puede_regenerar(): void
+    {
+        Queue::fake();
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['estado' => PanalCancion::LISTO]);
+        $consultor = $this->persona('c@test.co', User::ROL_CONSULTOR);
+
+        $this->actingAs($consultor)->post('/panal-ritmico/' . $cancion->id . '/regenerar')->assertNotFound();
+        $this->actingAs($consultor)->post('/panal-ritmico/regenerar-todas')->assertNotFound();
+        $this->assertSame(PanalCancion::LISTO, $cancion->fresh()->estado);
+    }
 }
