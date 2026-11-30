@@ -23,12 +23,17 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 
 class AssetsTable
 {
     public static function configure(Table $table): Table
     {
         return $table
+            // Las fotos de Activo IA, sin la huella: son mil números por foto.
+            ->modifyQueryUsing(fn (Builder $query) => $query->with([
+                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta']),
+            ]))
             /*
              * Agrupada por area y PLEGADA de entrada: ochenta y dos filas
              * seguidas no se leen, y casi siempre se viene a por las de un
@@ -96,7 +101,10 @@ class AssetsTable
                     ->square()
                     ->height(38)
                     ->extraImgAttributes(['style' => 'border-radius:.35rem;object-fit:cover'])
-                    ->getStateUsing(fn (Asset $record) => $record->photoUrl()),
+                    ->getStateUsing(fn (Asset $record) => $record->photoUrl() ?? $record->fotoDeReconocimientoUrl())
+                    ->tooltip(fn (Asset $record) => blank($record->photo_path) && $record->fotoDeReconocimientoUrl()
+                        ? 'Foto tomada en Activo IA; no se ve en la vitrina'
+                        : null),
 
                 TextColumn::make('name')
                     ->label('Equipo')

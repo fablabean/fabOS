@@ -276,4 +276,22 @@ class Supply extends Model
     {
         return $this->morphMany(FotoDeInventario::class, 'registro')->latest('id');
     }
+
+    /**
+     * La foto de reconocimiento más reciente que siga en el servidor.
+     *
+     * Solo para las listas del panel: es una foto de trabajo y su enlace va
+     * firmado y pide sesión. La tienda y la vitrina no la usan, así que
+     * enseñarla aquí no la publica.
+     */
+    public function fotoDeReconocimientoUrl(): ?string
+    {
+        foreach ($this->fotosDeInventario as $foto) {
+            if ($enlace = $foto->enlace()) {
+                return url($enlace);
+            }
+        }
+
+        return null;
+    }
 }

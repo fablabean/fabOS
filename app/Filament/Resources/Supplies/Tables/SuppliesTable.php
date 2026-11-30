@@ -23,6 +23,10 @@ class SuppliesTable
     public static function configure(Table $table): Table
     {
         return $table
+            // Las fotos de Activo IA, sin la huella: son mil números por foto.
+            ->modifyQueryUsing(fn (Builder $query) => $query->with([
+                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta']),
+            ]))
             ->defaultSort('name')
             ->columns([
                 /*
@@ -38,19 +42,23 @@ class SuppliesTable
                  * y la columna parece rota. Recortar pierde los bordes y a
                  * cambio todas las filas miden lo mismo.
                  *
-                 * Enseña la foto real o, si no hay, la ilustracion: es la
-                 * misma regla que usa la tienda, y aqui sirve ademas para ver
-                 * de un vistazo que fichas siguen sin foto de verdad.
+                 * Enseña la foto de la ficha; si no hay, la que se confirmó en
+                 * Activo IA, que es del objeto de verdad; y si tampoco, la
+                 * ilustracion. La de Activo IA solo se ve aqui en el panel: la
+                 * tienda sigue con la foto de la ficha o la ilustracion.
                  */
                 ImageColumn::make('imagen')
                     ->label('')
                     ->square()
                     ->height(44)
                     ->extraImgAttributes(['style' => 'border-radius:.35rem;object-fit:cover'])
-                    ->state(fn (Supply $r) => $r->imagen()['url'] ?? null)
-                    ->tooltip(fn (Supply $r) => $r->tieneIlustracion()
-                        ? 'Imagen de referencia generada; todavía sin foto real'
-                        : null)
+                    ->state(fn (Supply $r) => $r->fotoUrl() ?? $r->fotoDeReconocimientoUrl() ?? $r->imagen()['url'] ?? null)
+                    ->tooltip(fn (Supply $r) => match (true) {
+                        filled($r->photo_path) => null,
+                        $r->fotoDeReconocimientoUrl() !== null => 'Foto tomada en Activo IA; no se ve en la tienda',
+                        $r->tieneIlustracion() => 'Imagen de referencia generada; todavía sin foto real',
+                        default => null,
+                    })
                     ->placeholder('—'),
 
                 TextColumn::make('name')

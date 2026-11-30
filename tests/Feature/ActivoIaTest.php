@@ -2455,4 +2455,42 @@ class ActivoIaTest extends TestCase
         $tabla->callTableAction('quitar', $foto);
         $this->assertSame(0, \App\Models\FotoDeInventario::count());
     }
+
+    public function test_la_foto_de_activo_ia_se_ve_en_las_listas_sin_publicarse(): void
+    {
+        $thinner = Supply::create(['name' => 'Thinner', 'unit' => 'unidad', 'stock' => 1, 'area_id' => $this->area->id, 'ilustracion_path' => 'ilus/t.png']);
+        $robot = Asset::create(['name' => 'Robot', 'kind' => 'fijo', 'area_id' => $this->area->id, 'status' => 'operativo']);
+
+        foreach ([$thinner, $robot] as $n => $registro) {
+            Storage::disk('local')->put("activo-ia/2026-11/r{$n}.mini.jpg", 'mini');
+            // La más reciente perdió su archivo: se enseña la anterior.
+            foreach (["r{$n}", "perdida{$n}"] as $nombre) {
+                \App\Models\FotoDeInventario::create([
+                    'registro_type' => $registro::class, 'registro_id' => $registro->id,
+                    'ruta' => "activo-ia/2026-11/{$nombre}.jpg", 'huella' => [0.1],
+                ]);
+            }
+        }
+
+        Livewire::test(\App\Filament\Resources\Supplies\Pages\ListSupplies::class)
+            ->assertSee('/activo-ia/foto/activo-ia/2026-11/r0.mini.jpg', false);
+        Livewire::test(\App\Filament\Resources\Assets\Pages\ListAssets::class)
+            ->assertSee('/activo-ia/foto/activo-ia/2026-11/r1.mini.jpg', false);
+
+        // El enlace abre con sesión.
+        $url = $thinner->fotoDeReconocimientoUrl();
+        $this->get($url)->assertOk();
+
+        // La tienda no la usa, y la foto de la ficha manda.
+        $this->assertNull($thinner->fresh()->photo_path);
+        $this->assertTrue($thinner->imagen()['esIlustracion']);
+        $thinner->update(['photo_path' => 'insumos/propia.jpg']);
+        Livewire::test(\App\Filament\Resources\Supplies\Pages\ListSupplies::class)
+            ->assertSee('insumos/propia.jpg', false)
+            ->assertDontSee('r0.mini.jpg', false);
+
+        // Y sin sesión el enlace no la entrega.
+        auth()->logout();
+        $this->assertNotSame(200, $this->get($url)->status());
+    }
 }
