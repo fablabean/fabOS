@@ -90,6 +90,19 @@ return [
             'after_commit' => false,
         ],
 
+        // Impresión y escaneo: la multifuncional hace una cosa a la vez, y un
+        // escaneo de varias hojas a 600 ppp tarda minutos. Su propia cola y su
+        // propio trabajador (worker-impresora), de UN proceso: así los
+        // trabajos salen en orden y nunca dos a la vez contra la impresora.
+        'redis-impresora' => [
+            'driver' => 'redis',
+            'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
+            'queue' => 'impresora',
+            'retry_after' => 900,
+            'block_for' => null,
+            'after_commit' => false,
+        ],
+
         'deferred' => [
             'driver' => 'deferred',
         ],

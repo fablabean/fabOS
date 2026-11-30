@@ -283,6 +283,28 @@ return [
     ],
 
     /*
+     * Impresión y escaneo: la multifuncional del laboratorio (HP Deskjet 4640),
+     * por Wi-Fi en la misma red que el servidor. fabOS le habla directo:
+     * imprime por IPP, escanea por eSCL y lee su estado por LEDM. Sin drivers.
+     *
+     * La IP va en el .env y no aquí: es de la red del laboratorio. Conviene
+     * fijarla en el router (reserva DHCP) para que no cambie.
+     */
+    'impresora' => [
+        'activa' => (bool) env('IMPRESORA_ACTIVA', false),
+        'ip' => env('IMPRESORA_IP'),
+        'nombre' => env('IMPRESORA_NOMBRE', 'HP Deskjet 4640'),
+        // Tamaño máximo de lo que se sube para imprimir, en MB.
+        'max_mb' => (int) env('IMPRESORA_MAX_MB', 25),
+        // Segundos sin avance antes de dar un trabajo por perdido.
+        'tiempo_limite' => (int) env('IMPRESORA_TIEMPO_LIMITE', 300),
+        // Horas que se guardan los escaneos para que su dueño los descargue.
+        // Después se borran: el laboratorio no se queda con los documentos
+        // de nadie. En el registro del equipo queda solo quién, cuándo y cuántas hojas.
+        'horas_archivos' => max(1, (int) env('IMPRESORA_HORAS_ARCHIVOS', 24)),
+    ],
+
+    /*
      * Presentaciones en vivo: módulos que siguen al profesor (la agenda) y
      * dejan votar a quien los tiene abiertos. Cada sala dice qué preguntas
      * tiene y cuántas opciones lleva cada una; los textos van en el HTML.
