@@ -20,6 +20,7 @@ final class Eligibility
      */
     public const POR_PRESENCIA  = 'presencia';    // la familia exige compañía
     public const POR_APROBACION = 'aprobacion';   // se excedió la autonomía
+    public const POR_CERTIFAB   = 'sin_certifab'; // no lo tiene, pero el equipo admite pedirlo
 
     /**
      * @param  array<int,string>  $faltantes  qué le falta a la persona

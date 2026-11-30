@@ -289,10 +289,16 @@ class AssetForm
                                 0 => 'No, nunca',
                             ])
                             ->placeholder('Lo que diga la regla')
+                            ->live()
                             ->visible(fn ($get) => $get('is_reservable'))
                             ->helperText(fn ($get) => in_array($get('kind'), Asset::DE_PRESTAMO, true)
                                 ? 'Por la regla, una herramienta no lo exige (se cambia en Finanzas → Cobros). Ponlo en «sí» para lo que se presta pero no se le entrega a cualquiera.'
                                 : 'Por la regla, una máquina lo exige siempre.'),
+
+                        Toggle::make('sin_certifab_con_aprobacion')
+                            ->label('Sin certifab, se puede pedir con aprobación')
+                            ->helperText('Quien no tiene el certifab no queda bloqueado: su reserva entra como solicitud a la bandeja, y al aprobarla se elige quién lo acompaña. Quien sí lo tiene reserva como siempre.')
+                            ->visible(fn ($get) => $get('is_reservable') && (string) $get('exige_certifab') !== '0'),
 
                         Select::make('pool_key')
                             ->label('Grupo de unidades equivalentes')

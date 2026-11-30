@@ -207,7 +207,9 @@ class BookingService
                 // Solo falta el visto bueno del responsable: no bloquea nada aún.
                 $estado = 'solicitada';
                 $modo = 'con_aprobacion';
-                $motivo = 'Excede la autonomía del certifab: requiere visto bueno.';
+                $motivo = $veredicto->causa === Eligibility::POR_CERTIFAB
+                    ? 'Sin certifab: requiere aprobación y acompañamiento del laboratorio.'
+                    : 'Excede la autonomía del certifab: requiere visto bueno.';
             }
         }
 

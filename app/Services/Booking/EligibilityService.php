@@ -113,6 +113,33 @@ class EligibilityService
         if (! $certifab && $asset->exigeCertifab()) {
             $familia = $asset->riskFamily;
 
+            /*
+             * El robot: casi nadie llega con el certifab, y negarle la reserva
+             * solo manda la conversación a un chat. Si el equipo lo admite, se
+             * pide igual y pasa por la bandeja; quien aprueba elige quién
+             * acompaña. Los límites del equipo siguen valiendo.
+             */
+            if ($asset->sin_certifab_con_aprobacion) {
+                if ($minutos !== null && $minutos < $asset->min_minutes) {
+                    return Eligibility::noHabilitado(
+                        'La reserva mínima de este equipo es de ' . $asset->min_minutes . ' minutos.',
+                    );
+                }
+
+                if ($minutos !== null && $minutos > $asset->max_minutes) {
+                    return Eligibility::noHabilitado(
+                        'El máximo para este equipo es de ' . $this->horas($asset->max_minutes) . '.',
+                    );
+                }
+
+                return Eligibility::conAcompanante(
+                    'Aún no tienes el certifab de ' . ($familia?->name ?? $asset->name)
+                    . ': puedes pedirlo igual y el laboratorio aprueba la reserva y te acompaña.',
+                    Eligibility::POR_CERTIFAB,
+                    $asset->max_minutes,
+                );
+            }
+
             return Eligibility::noHabilitado(
                 'Todavía no tienes el certifab de ' . ($familia?->name ?? $asset->name) . '.',
                 array_values(array_filter([
