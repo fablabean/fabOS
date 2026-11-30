@@ -52,6 +52,12 @@ class FotosDeReconocimientoRelationManager extends RelationManager
                 ViewColumn::make('ruta')
                     ->label('Foto')
                     ->view('filament.tablas.foto-de-reconocimiento'),
+                TextColumn::make('respaldo')
+                    ->label('Para qué')
+                    ->formatStateUsing(fn (bool $state) => $state ? 'Solo para verla' : 'Reconocerlo')
+                    ->tooltip(fn (FotoDeInventario $record) => $record->respaldo
+                        ? 'No se usa para reconocerlo. Para eso, tómale una de cerca en Activo IA y elige «Es este».'
+                        : null),
                 TextColumn::make('created_at')
                     ->label('Confirmada')
                     ->dateTime('d/m/Y H:i'),

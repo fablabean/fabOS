@@ -18,11 +18,11 @@ class FotoDeInventario extends Model
 {
     protected $table = 'fotos_de_inventario';
 
-    protected $fillable = ['registro_type', 'registro_id', 'ruta', 'huella', 'modelo_huella', 'user_id'];
+    protected $fillable = ['registro_type', 'registro_id', 'ruta', 'huella', 'modelo_huella', 'respaldo', 'user_id'];
 
     protected function casts(): array
     {
-        return ['huella' => 'array'];
+        return ['huella' => 'array', 'respaldo' => 'boolean'];
     }
 
     /** El enlace firmado y relativo a la miniatura; null si ya no está el archivo. */
