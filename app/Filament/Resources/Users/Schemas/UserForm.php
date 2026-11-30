@@ -89,6 +89,13 @@ class UserForm
                             ->preload()
                             ->helperText('Determina tarifas, cupos, saldo de bienvenida y beneficio semanal.'),
 
+                        TextInput::make('distincion')
+                            ->label('Distinción')
+                            ->maxLength(80)
+                            ->datalist(['Fundador', 'Consejo Superior', 'Rectoría', 'Vicerrectoría', 'Decanatura', 'Aliado estratégico'])
+                            ->placeholder('Ninguna')
+                            ->helperText('Para reconocerla donde aparezca: sale con ★ junto a su nombre. No cambia tarifas ni cupos (eso es la categoría).'),
+
                         Toggle::make('category_confirmed')
                             ->label('Categoría confirmada')
                             ->helperText('Márcala cuando verifiques que es estudiante, docente o colaborador.'),

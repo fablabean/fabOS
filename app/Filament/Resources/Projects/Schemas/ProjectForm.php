@@ -216,6 +216,10 @@ class ProjectForm
                             ->options(fn () => \App\Filament\Componentes\SelectorDePersona::personas())
                             ->searchable()
                             ->helperText('Si no está, se crea con el botón de al lado: toma los datos de contacto de arriba.')
+                            ->live()
+                            // Quien tiene una distinción se reconoce de un vistazo.
+                            ->hint(fn ($state) => ($d = \App\Models\User::find($state)?->distincion) ? '★ ' . $d : null)
+                            ->hintColor('warning')
                             ->createOptionForm(\App\Filament\Componentes\NuevaPersona::formulario())
                             ->createOptionModalHeading('Nueva persona')
                             ->createOptionAction(fn (\Filament\Actions\Action $action) => $action->fillForm(fn ($get): array => array_filter([
@@ -242,7 +246,25 @@ class ProjectForm
                             ->options(Project::ETAPAS)
                             ->default('idea')
                             ->required()
-                            ->helperText('Se mueve desde el listado, que comprueba las compuertas. Cambiarla aquí también le avisa por correo a quien pidió y queda en la conversación.'),
+                            ->live()
+                            // La casilla de abajo nace oculta y sin valor: al cambiar la etapa arranca prendida.
+                            ->afterStateUpdated(fn ($set) => $set('avisar_cambio_de_etapa', true))
+                            ->helperText('Se mueve desde el listado, que comprueba las compuertas. El cambio queda en la conversación.'),
+
+                        /*
+                         * Cambiar la etapa aquí avisa por correo, salvo que se
+                         * apague: a veces es mejor escribirle uno mismo, en la
+                         * conversación, algo más personal que el correo de
+                         * siempre. La constancia queda igual.
+                         */
+                        Toggle::make('avisar_cambio_de_etapa')
+                            ->label('Avisarle por correo a quien pidió')
+                            ->default(true)
+                            ->dehydrated(false)
+                            ->visible(fn ($get, ?Project $record) => $record !== null && $get('stage') !== $record->stage)
+                            ->helperText(fn ($get) => ($d = \App\Models\User::find($get('requested_by'))?->distincion)
+                                ? '★ ' . $d . ': quizá prefieras escribirle tú en la conversación. Apagado, no sale el correo automático.'
+                                : 'Apagado, no sale el correo automático: le escribes tú en la conversación si quieres.'),
 
                         Select::make('status')
                             ->label('Estado')

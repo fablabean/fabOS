@@ -1053,6 +1053,9 @@ class Project extends Model
      */
     public bool $etapaYaAvisada = false;
 
+    /** Si al cambiar la etapa desde la ficha se quiso avisar por correo (la casilla del formulario). */
+    public bool $avisarCambioDeEtapa = true;
+
     protected static function booted(): void
     {
         static::creating(function (self $proyecto) {
@@ -1071,6 +1074,7 @@ class Project extends Model
                 $proyecto,
                 (string) $proyecto->getOriginal('stage'),
                 auth()->user(),
+                $proyecto->avisarCambioDeEtapa,
             );
         });
 

@@ -183,6 +183,46 @@ class BackofficeProyectosTest extends TestCase
         $this->assertSame($ana->id, Project::where('name', 'Maqueta Metro')->sole()->requested_by);
     }
 
+    /** Cambiar la etapa en la ficha puede no mandar el correo: se le escribe a mano en la conversación. */
+    public function test_cambiar_la_etapa_en_la_ficha_sin_avisar_por_correo(): void
+    {
+        $admin = $this->conRol(User::ROL_ADMINISTRADOR);
+        $this->entra($admin);
+        $herbert = User::create(['name' => 'Herbert', 'email' => 'herbert@test.co', 'status' => 'activo', 'distincion' => 'Fundador']);
+        $p = $this->proyecto($admin);
+        $p->update(['requested_by' => $herbert->id, 'contact_email' => 'herbert@test.co']);
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->assertFormFieldHidden('avisar_cambio_de_etapa')
+            ->fillForm(['stage' => 'brief'])
+            ->assertFormFieldVisible('avisar_cambio_de_etapa')
+            ->fillForm(['avisar_cambio_de_etapa' => false])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('brief', $p->fresh()->stage);
+        $constancia = $p->comments()->latest('id')->value('body');
+        $this->assertStringContainsString('No se envió aviso por correo', $constancia);
+        $this->assertSame(0, \App\Models\NotificationLog::where('to', 'herbert@test.co')->count());
+
+        // Con la casilla prendida (por defecto), el correo sale como siempre.
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['stage' => 'contrato'])
+            ->assertFormSet(['avisar_cambio_de_etapa' => true])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertStringNotContainsString('No se envió aviso por correo', $p->comments()->latest('id')->value('body'));
+    }
+
+    /** La distinción sale junto al nombre en los selectores, sin cambiar la categoría. */
+    public function test_la_distincion_se_ve_junto_al_nombre(): void
+    {
+        $u = User::create(['name' => 'Herbert', 'email' => 'h2@test.co', 'status' => 'activo', 'distincion' => 'Fundador']);
+        $this->assertSame('Herbert · ★ Fundador', $u->fresh()->etiquetaConCargo());
+        $this->assertStringContainsString('★ Fundador', \App\Filament\Componentes\SelectorDePersona::personas()[$u->id]);
+    }
+
     /** Gerencia manda proyectos, y no es ni correo ni iniciativa propia. */
     public function test_gerencia_es_un_origen_valido(): void
     {
