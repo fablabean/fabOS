@@ -170,6 +170,14 @@ class PanalRitmicoController extends Controller
         return response()->file($disco->path($cancion->ruta_audio));
     }
 
+    /** Oculta una canción del juego (sigue en la página) o la vuelve a mostrar. */
+    public function visibilidad(Request $request, PanalCancion $cancion)
+    {
+        $cancion->update(['oculta' => $request->boolean('oculta')]);
+
+        return redirect()->to(route('panal.index') . '#canciones');
+    }
+
     /** Corrige el título, el artista o la portada de una canción ya cargada (no toca su nivel). */
     public function actualizar(Request $request, PanalCancion $cancion)
     {

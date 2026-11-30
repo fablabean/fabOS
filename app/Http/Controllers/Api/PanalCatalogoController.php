@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * El catálogo de canciones del Panal Rítmico, para las gafas.
  *
- * Todas las canciones listas, de cualquier persona: las gafas ven el catálogo
+ * Todas las canciones listas y no ocultas, de cualquier persona: las gafas ven el catálogo
  * completo y cada quien elige. Responde con la forma del servidor de canciones
  * del PC (campos `id`, `titulo`, `estado`, `bpm`, `duracion`), que es la que ya
  * entiende CatalogoCanciones.cs del juego.
@@ -25,6 +25,7 @@ class PanalCatalogoController extends Controller
     {
         return response()->json(
             PanalCancion::where('estado', PanalCancion::LISTO)
+                ->where('oculta', false)
                 ->latest()
                 ->get()
                 ->map(fn (PanalCancion $c) => [
@@ -62,6 +63,7 @@ class PanalCatalogoController extends Controller
         $c = PanalCancion::find($id);
         abort_if($c === null, 404, 'Canción no encontrada.');
         abort_unless($c->estado === PanalCancion::LISTO, 409, 'La canción todavía no está lista.');
+        abort_if($c->oculta, 404, 'Canción no encontrada.');
 
         return $c;
     }

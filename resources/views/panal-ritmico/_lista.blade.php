@@ -8,7 +8,7 @@
         @php $p = $c->progreso(); @endphp
         <div class="panal-fila cancion-fila"
              data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}" data-artista-nombre="{{ $c->artista }}"
-             data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}">
+             data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}" data-oculta="{{ $c->oculta ? 1 : 0 }}">
             @include('panal-ritmico._portada', ['c' => $c])
             <div class="panal-datos">
                 <strong>{{ $c->titulo }}</strong>
@@ -34,7 +34,7 @@
                     <span class="help" style="color:var(--bad)">{{ $c->motivo }}</span>
                 @endif
             </div>
-            <span class="panal-estado panal-{{ $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
+            <span class="panal-estado panal-{{ $c->oculta && $c->estado === \App\Models\PanalCancion::LISTO ? 'oculta' : $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
             <div class="panal-acciones">
                 <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
                 <button type="button" data-editar="{{ route('panal.actualizar', $c) }}" data-titulo="{{ $c->titulo }}"
@@ -46,6 +46,11 @@
                     </form>
                 @endif
                 @if ($c->estado === \App\Models\PanalCancion::LISTO)
+                    <form method="POST" action="{{ route('panal.visibilidad', $c) }}">
+                        @csrf
+                        <input type="hidden" name="oculta" value="{{ $c->oculta ? 0 : 1 }}">
+                        <button type="submit" title="{{ $c->oculta ? 'Vuelve a aparecer en el juego' : 'Deja de aparecer en el juego, sin borrarla' }}">{{ $c->oculta ? '👁 Mostrar' : '🚫 Ocultar' }}</button>
+                    </form>
                     <form method="POST" action="{{ route('panal.regenerar', $c) }}"
                           onsubmit="return confirm('¿Volver a generar el nivel? Mientras se procesa (unos minutos) no estará disponible en el juego.')">
                         @csrf

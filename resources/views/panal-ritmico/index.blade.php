@@ -11,6 +11,7 @@
         .panal-listo{color:var(--ok);border-color:var(--ok)}
         .panal-procesando,.panal-en_cola{color:var(--warn);border-color:var(--warn)}
         .panal-error{color:var(--bad);border-color:var(--bad)}
+        .panal-oculta{color:var(--muted);border-color:var(--muted)}
         .panal-portada{width:48px;height:48px;border-radius:6px;object-fit:cover;flex:none}
         .panal-sin-portada{display:flex;align-items:center;justify-content:center;background:var(--rule);color:var(--muted);font-size:1.3rem}
         .panal-prog{margin-top:.4rem}
@@ -93,7 +94,7 @@
     <div class="panel">
         <h2 style="margin-top:0">Canciones</h2>
         <p class="help">
-            Todo lo que ha subido el equipo. Las que están en «Listo» ya se pueden elegir y descargar desde el juego. Cualquier administrador puede escuchar, reintentar las que fallaron y borrar las que ya no sirvan.
+            Todo lo que ha subido el equipo. Las que están en «Listo» ya se pueden elegir y descargar desde el juego; las «Ocultas» siguen aquí pero el juego no las muestra. Cualquier administrador puede escuchar, reintentar las que fallaron y borrar las que ya no sirvan.
         </p>
         @if ($canciones->contains(fn ($c) => $c->estado === \App\Models\PanalCancion::LISTO))
             <form method="POST" action="{{ route('panal.regenerar.todas') }}" style="margin:0 0 .75rem"
@@ -112,6 +113,7 @@
                 <option value="todas">Todas</option>
                 <option value="listo">Listas</option>
                 <option value="proceso">En proceso</option>
+                <option value="oculta">Ocultas</option>
                 <option value="error">Con error</option>
             </select>
             <select id="cat-orden" aria-label="Ordenar las canciones">
@@ -509,7 +511,7 @@
                 if (o === 'bpm') { return a.dataset.bpm - b.dataset.bpm; }
                 return a.dataset[o].localeCompare(b.dataset[o], 'es');
             }).forEach(function (f) {
-                var e = f.dataset.estado, deEstado = est === 'todas' || (est === 'proceso' ? (e === 'en_cola' || e === 'procesando') : e === est);
+                var e = f.dataset.estado, deEstado = est === 'todas' || (est === 'proceso' ? (e === 'en_cola' || e === 'procesando') : est === 'oculta' ? f.dataset.oculta === '1' : est === 'listo' ? (e === 'listo' && f.dataset.oculta !== '1') : e === est);
                 var deArtista = !art || (art === '\u0000sin' ? f.dataset.artista === '' : f.dataset.artista === art);
                 var ver = deEstado && deArtista && (!q || f.dataset.titulo.indexOf(q) >= 0 || f.dataset.artista.indexOf(q) >= 0);
                 f.style.display = ver ? '' : 'none'; if (ver) { visibles++; }

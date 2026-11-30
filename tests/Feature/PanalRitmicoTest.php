@@ -520,4 +520,39 @@ class PanalRitmicoTest extends TestCase
         $this->actingAs($consultor)->patchJson('/panal-ritmico/' . $cancion->id, ['titulo' => 'Hackeada'])->assertNotFound();
         $this->assertSame('Prueba', $cancion->fresh()->titulo);
     }
+
+    public function test_una_cancion_oculta_no_se_ofrece_ni_se_descarga_en_el_juego_pero_sigue_en_la_pagina(): void
+    {
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $cabecera = ['Authorization' => 'Bearer clave-de-las-gafas'];
+        $visible = $this->listaParaGafas('Visible', $this->persona('uno@test.co'));
+        $oculta = $this->listaParaGafas('Escondida', $this->persona('dos@test.co'));
+        $admin = $this->persona('admin@test.co');
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $oculta->id . '/visibilidad', ['oculta' => 1])
+            ->assertRedirect(route('panal.index') . '#canciones');
+        $this->assertTrue($oculta->fresh()->oculta);
+
+        $lista = $this->getJson('/api/panal/canciones', $cabecera)->assertOk()->json();
+        $this->assertCount(1, $lista);
+        $this->assertSame((string) $visible->id, $lista[0]['id']);
+        $this->get('/api/panal/canciones/' . $oculta->id . '/nivel/normal', $cabecera)->assertNotFound();
+        $this->get('/api/panal/canciones/' . $oculta->id . '/audio', $cabecera)->assertNotFound();
+
+        $this->actingAs($admin)->get('/panal-ritmico')->assertOk()->assertSee('Escondida')->assertSee('Oculta');
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $oculta->id . '/visibilidad', ['oculta' => 0]);
+        $this->assertFalse($oculta->fresh()->oculta);
+        $this->assertCount(2, $this->getJson('/api/panal/canciones', $cabecera)->json());
+    }
+
+    public function test_quien_no_es_administrador_no_puede_ocultar(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['estado' => PanalCancion::LISTO]);
+        $consultor = $this->persona('c@test.co', User::ROL_CONSULTOR);
+
+        $this->actingAs($consultor)->post('/panal-ritmico/' . $cancion->id . '/visibilidad', ['oculta' => 1])->assertNotFound();
+        $this->assertFalse($cancion->fresh()->oculta);
+    }
 }
