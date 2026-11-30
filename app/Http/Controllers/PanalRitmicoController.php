@@ -10,6 +10,7 @@ use App\Services\PanalRitmico\ProcesadorException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Panal Rítmico: subir una canción y ver en qué va su nivel.
@@ -111,6 +112,23 @@ class PanalRitmicoController extends Controller
             );
         }
 
+        // El mismo archivo exacto no se acepta dos veces (para volver a procesar una canción está «Regenerar»).
+        $vistas = [];
+        foreach ($items as &$item) {
+            $nombre = $item['archivo']->getClientOriginalName();
+            $item['huella'] = sha1_file($item['archivo']->getRealPath());
+
+            if (isset($vistas[$item['huella']])) {
+                throw ValidationException::withMessages(['archivo' => '«' . $nombre . '» está repetida en esta subida: es el mismo archivo.']);
+            }
+            $vistas[$item['huella']] = true;
+
+            if ($ya = PanalCancion::where('huella', $item['huella'])->first()) {
+                throw ValidationException::withMessages(['archivo' => '«' . $nombre . '» ya está subida como «' . $ya->titulo . '». Si quieres volver a procesarla, usa «Regenerar».']);
+            }
+        }
+        unset($item);
+
         $creadas = array_map(fn (array $item) => $this->guardar($request, $item), $items);
 
         $mensaje = count($creadas) === 1
@@ -145,6 +163,7 @@ class PanalRitmicoController extends Controller
                 : Str::limit(pathinfo($nombre, PATHINFO_FILENAME), 150, ''),
             'artista'        => filled($item['artista'] ?? null) ? trim($item['artista']) : null,
             'portada_url'    => filled($item['portada'] ?? null) ? $item['portada'] : null,
+            'huella'         => $item['huella'] ?? null,
             'archivo_nombre' => Str::limit($nombre, 250, ''),
             'tamano_bytes'   => $archivo->getSize(),
             'ruta_audio'     => $ruta,
@@ -234,7 +253,8 @@ class PanalRitmicoController extends Controller
             return;
         }
 
-        $cancion->update(['estado' => PanalCancion::EN_COLA, 'motivo' => null, 'detalle' => null, 'fase' => null, 'procesador_id' => null]);
+        // `regenerando`: el juego sigue ofreciendo la canción con sus niveles de ahora hasta que lleguen los nuevos.
+        $cancion->update(['estado' => PanalCancion::EN_COLA, 'regenerando' => true, 'motivo' => null, 'detalle' => null, 'fase' => null, 'procesador_id' => null]);
         ProcesarCancionPanal::dispatch($cancion);
     }
 

@@ -24,7 +24,7 @@ class PanalCatalogoController extends Controller
     public function index()
     {
         return response()->json(
-            PanalCancion::where('estado', PanalCancion::LISTO)
+            PanalCancion::where(fn ($q) => $q->where('estado', PanalCancion::LISTO)->orWhere('regenerando', true))
                 ->where('oculta', false)
                 ->latest()
                 ->get()
@@ -62,7 +62,8 @@ class PanalCatalogoController extends Controller
 
         $c = PanalCancion::find($id);
         abort_if($c === null, 404, 'Canción no encontrada.');
-        abort_unless($c->estado === PanalCancion::LISTO, 409, 'La canción todavía no está lista.');
+        // Regenerándose, la canción sigue disponible con los niveles anteriores.
+        abort_unless($c->estado === PanalCancion::LISTO || $c->regenerando, 409, 'La canción todavía no está lista.');
         abort_if($c->oculta, 404, 'Canción no encontrada.');
 
         return $c;

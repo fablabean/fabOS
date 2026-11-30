@@ -279,6 +279,31 @@
             it.estado = 'Datos tomados de Spotify (' + duracion(o.duracion) + '). Revísalos antes de subir.';
         }
 
+        // ---------- canciones repetidas: mismo título y artista que una ya cargada (o que otra de esta subida) ----------
+        function norm(t) {
+            return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+                .replace(/\s-\s.*(remaster|version|versión|live|mono|stereo).*$/i, ' ')
+                .replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+        function repetida(it) {
+            var t = norm(it.titulo), a = norm(it.artista);
+            if (t === '') { return null; }
+            var mismo = function (t2, a2) { return t2 === t && (a === '' || a2 === '' || a2 === a); };
+            var filas = document.querySelectorAll('#panal-todas .cancion-fila');
+            for (var i = 0; i < filas.length; i++) {
+                var f = filas[i], nombre = f.querySelector('strong');
+                if (mismo(norm(nombre ? nombre.textContent : f.dataset.titulo), norm(f.dataset.artistaNombre))) {
+                    return '«' + (nombre ? nombre.textContent : f.dataset.titulo) + '»' + (f.dataset.artistaNombre ? ' de ' + f.dataset.artistaNombre : '');
+                }
+            }
+            for (var j = 0; j < items.length; j++) {
+                if (items[j] === it) { break; }
+                if (mismo(norm(items[j].titulo), norm(items[j].artista))) { return 'otra canción de esta misma subida'; }
+            }
+            return null;
+        }
+
         function dibujar() {
             var cont = $('panal-subidas'); cont.textContent = '';
             items.forEach(function (it, idx) {
@@ -306,6 +331,11 @@
                     campos.appendChild(sel);
                 }
                 var est = document.createElement('span'); est.className = 'help'; est.textContent = it.estado; campos.appendChild(est);
+                var rep = repetida(it);
+                if (rep) {
+                    var av = document.createElement('span'); av.className = 'help'; av.style.color = 'var(--warn)';
+                    av.textContent = '⚠ Parece repetida: ya existe ' + rep + '. Revisa antes de subirla.'; campos.appendChild(av);
+                }
                 if (it.manual) {
                     var caja = document.createElement('div'); caja.className = 'panal-manual';
                     var fila2 = document.createElement('div'); fila2.className = 'dos';
@@ -354,6 +384,8 @@
 
         function subir() {
             if (!items.length) { return; }
+            var repes = items.filter(function (it) { return repetida(it); }).length;
+            if (repes && !confirm(repes === 1 ? 'Una de las canciones parece repetida. ¿Subirla de todos modos?' : repes + ' canciones parecen repetidas. ¿Subirlas de todos modos?')) { return; }
             error(''); $('panal-ok').style.display = 'none';
             var fd = new FormData();
             items.forEach(function (it, i) {

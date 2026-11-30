@@ -19,13 +19,14 @@ class PanalCancion extends Model
     protected $fillable = [
         'user_id', 'titulo', 'artista', 'archivo_nombre', 'tamano_bytes',
         'ruta_audio', 'ruta_nivel', 'estado', 'motivo', 'procesada_at',
-        'procesador_id', 'detalle', 'bpm', 'duracion_seg', 'portada_url', 'fase', 'oculta',
+        'procesador_id', 'detalle', 'bpm', 'duracion_seg', 'portada_url', 'fase', 'oculta', 'regenerando', 'huella',
     ];
 
     protected function casts(): array
     {
         return [
             'oculta'       => 'boolean',
+            'regenerando'  => 'boolean',
             'procesada_at' => UtcDateTime::class,
             'created_at'   => UtcDateTime::class,
             'updated_at'   => UtcDateTime::class,
@@ -43,16 +44,20 @@ class PanalCancion extends Model
         return in_array($this->estado, [self::EN_COLA, self::PROCESANDO], true);
     }
 
-    /** Lista y a la vista del juego: lista y no oculta. */
+    /** A la vista del juego: lista (o regenerándose, con sus niveles anteriores) y no oculta. */
     public function visibleEnJuego(): bool
     {
-        return $this->estado === self::LISTO && ! $this->oculta;
+        return ($this->estado === self::LISTO || $this->regenerando) && ! $this->oculta;
     }
 
     public function etiquetaDeEstado(): string
     {
         if ($this->oculta && $this->estado === self::LISTO) {
             return 'Oculta';
+        }
+
+        if ($this->regenerando && $this->pendiente()) {
+            return 'Regenerando';
         }
 
         return match ($this->estado) {

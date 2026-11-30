@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
 use App\Models\User;
+use App\Services\PanalRitmico\ErroresAmigables;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -225,7 +226,8 @@ class PanalRitmicoTest extends TestCase
 
         $cancion->refresh();
         $this->assertSame(PanalCancion::ERROR, $cancion->estado);
-        $this->assertStringContainsString('archivo corrupto', $cancion->motivo);
+        $this->assertStringContainsString('No se pudo leer el audio', $cancion->motivo);
+        $this->assertStringContainsString('archivo corrupto', (string) $cancion->detalle);
     }
 
     private function listaParaGafas(string $titulo, ?User $de = null, string $estado = PanalCancion::LISTO): PanalCancion
@@ -349,7 +351,7 @@ class PanalRitmicoTest extends TestCase
 
         $this->actingAs($quien)->postJson('/panal-ritmico', ['canciones' => [
             ['archivo' => UploadedFile::fake()->create('uno.mp3', 100, 'audio/mpeg'), 'titulo' => 'Uno', 'artista' => 'Banda', 'portada' => 'https://i.scdn.co/image/ab67616d00001e02abc123'],
-            ['archivo' => UploadedFile::fake()->create('dos.mp3', 100, 'audio/mpeg')],
+            ['archivo' => UploadedFile::fake()->create('dos.mp3', 101, 'audio/mpeg')],
         ]])->assertCreated()->assertJsonPath('mensaje', '2 canciones entraron a la cola. Cuando estén listas aparecerán aquí.');
 
         $this->assertSame(2, PanalCancion::where('user_id', $quien->id)->count());
@@ -554,5 +556,101 @@ class PanalRitmicoTest extends TestCase
 
         $this->actingAs($consultor)->post('/panal-ritmico/' . $cancion->id . '/visibilidad', ['oculta' => 1])->assertNotFound();
         $this->assertFalse($cancion->fresh()->oculta);
+    }
+
+    private function conProcesador(): void
+    {
+        config([
+            'panal-ritmico.simulado' => false,
+            'panal-ritmico.procesador_url' => 'http://procesador.test',
+            'panal-ritmico.procesador_token' => 'secreto',
+        ]);
+    }
+
+    public function test_regenerar_deja_la_cancion_en_el_juego_con_los_niveles_anteriores_hasta_que_lleguen_los_nuevos(): void
+    {
+        Queue::fake();
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $cabecera = ['Authorization' => 'Bearer clave-de-las-gafas'];
+        $cancion = $this->listaParaGafas('Sigue', $this->persona('uno@test.co'));
+        $admin = $this->persona('admin@test.co');
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $cancion->id . '/regenerar');
+
+        $cancion->refresh();
+        $this->assertSame(PanalCancion::EN_COLA, $cancion->estado);
+        $this->assertTrue($cancion->regenerando);
+        $this->assertSame('Regenerando', $cancion->etiquetaDeEstado());
+        // El juego la sigue ofreciendo y descargando.
+        $this->assertCount(1, $this->getJson('/api/panal/canciones', $cabecera)->json());
+        $this->get('/api/panal/canciones/' . $cancion->id . '/nivel/normal', $cabecera)->assertOk();
+        // Y si está oculta, sigue oculta.
+        $cancion->update(['oculta' => true]);
+        $this->assertCount(0, $this->getJson('/api/panal/canciones', $cabecera)->json());
+    }
+
+    public function test_si_la_regeneracion_falla_vuelve_a_listo_con_aviso_y_sin_perder_los_niveles(): void
+    {
+        $this->conProcesador();
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['estado' => PanalCancion::EN_COLA, 'regenerando' => true, 'procesador_id' => 'abcdef012345']);
+        Http::fake(['procesador.test/canciones/abcdef012345' => Http::response(['estado' => 'error', 'mensaje' => 'CUDA out of memory'])]);
+
+        $this->pasada($cancion);
+
+        $cancion->refresh();
+        $this->assertSame(PanalCancion::LISTO, $cancion->estado);
+        $this->assertFalse($cancion->regenerando);
+        $this->assertStringContainsString('El juego sigue usando la versión anterior', $cancion->motivo);
+        $this->assertStringContainsString('memoria', $cancion->motivo);
+    }
+
+    public function test_si_la_regeneracion_sale_bien_deja_de_regenerar(): void
+    {
+        $this->conProcesador();
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['estado' => PanalCancion::PROCESANDO, 'regenerando' => true, 'procesador_id' => 'abcdef012345']);
+        Http::fake([
+            'procesador.test/canciones/abcdef012345' => Http::sequence()->push(['estado' => 'listo', 'bpm' => 100, 'duracion' => 60])->whenEmpty(Http::response(['borrada' => 'x'])),
+            'procesador.test/canciones/abcdef012345/nivel/*' => Http::response(['notas' => []]),
+            'procesador.test/canciones/abcdef012345/audio' => Http::response('OGG'),
+        ]);
+
+        $this->pasada($cancion);
+
+        $this->assertSame(PanalCancion::LISTO, $cancion->fresh()->estado);
+        $this->assertFalse($cancion->fresh()->regenerando);
+    }
+
+    public function test_los_errores_se_traducen_a_algo_que_se_entiende(): void
+    {
+        $this->assertStringContainsString('memoria', ErroresAmigables::deTexto('CUDA out of memory. Tried to allocate'));
+        $this->assertStringContainsString('No se pudo leer el audio', ErroresAmigables::deTexto('ffmpeg: Invalid data found when processing input'));
+        $this->assertStringContainsString('tardó demasiado', ErroresAmigables::deTexto('timed out'));
+        $this->assertStringContainsString('no pudo con esta canción', ErroresAmigables::deTexto('algo raro'));
+        $this->assertStringContainsString('apagado', ErroresAmigables::deExcepcion(new \Illuminate\Http\Client\ConnectionException('cURL error 7')));
+    }
+
+    public function test_el_mismo_archivo_no_se_acepta_dos_veces(): void
+    {
+        Queue::fake();
+        $ana = $this->persona();
+        $contenido = str_repeat('a', 2048);
+
+        $subir = fn (string $nombre) => $this->actingAs($ana)->postJson('/panal-ritmico', [
+            'canciones' => [['archivo' => UploadedFile::fake()->createWithContent($nombre, $contenido), 'titulo' => 'Una']],
+        ]);
+
+        $subir('a.mp3')->assertCreated();
+        $subir('copia.mp3')->assertStatus(422)->assertJsonValidationErrors('archivo');
+        $this->assertSame(1, PanalCancion::count());
+
+        // Dos iguales en la misma subida: no entra ninguna.
+        PanalCancion::query()->delete();
+        $this->actingAs($ana)->postJson('/panal-ritmico', ['canciones' => [
+            ['archivo' => UploadedFile::fake()->createWithContent('x.mp3', 'otro contenido distinto')],
+            ['archivo' => UploadedFile::fake()->createWithContent('y.mp3', 'otro contenido distinto')],
+        ]])->assertStatus(422);
+        $this->assertSame(0, PanalCancion::count());
     }
 }

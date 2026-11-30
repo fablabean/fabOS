@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\PanalCancion;
+use App\Services\PanalRitmico\ErroresAmigables;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use App\Services\PanalRitmico\ProcesadorException;
 use Illuminate\Bus\Queueable;
@@ -80,8 +81,32 @@ class ProcesarCancionPanal implements ShouldQueue
                 : $this->avanzar($cancion, $procesador);
         } catch (ProcesadorException $e) {
             // Repetirlo no lo arregla: se le dice a la persona y no se reintenta.
-            $cancion->update(['estado' => PanalCancion::ERROR, 'motivo' => $e->getMessage(), 'detalle' => null, 'fase' => null]);
+            $this->fallar($cancion, $e->getMessage(), $e->tecnico);
         }
+    }
+
+    /**
+     * Si era una regeneración, la canción vuelve a «Listo» con sus niveles anteriores
+     * (nunca dejó de estar en el juego) y se avisa; si no, queda con error.
+     */
+    private function fallar(PanalCancion $cancion, string $motivo, ?string $tecnico = null): void
+    {
+        $tecnico = $tecnico !== null ? mb_substr($tecnico, 0, 250) : null;
+
+        if ($cancion->regenerando) {
+            $cancion->update([
+                'estado'        => PanalCancion::LISTO,
+                'regenerando'   => false,
+                'motivo'        => 'No se pudo regenerar. El juego sigue usando la versión anterior. ' . $motivo,
+                'detalle'       => $tecnico,
+                'fase'          => null,
+                'procesador_id' => null,
+            ]);
+
+            return;
+        }
+
+        $cancion->update(['estado' => PanalCancion::ERROR, 'motivo' => $motivo, 'detalle' => $tecnico, 'fase' => null]);
     }
 
     private function avanzar(PanalCancion $cancion, ProcesadorDeCanciones $procesador): void
@@ -105,7 +130,10 @@ class ProcesarCancionPanal implements ShouldQueue
         $remoto = $procesador->estado($cancion->procesador_id);
 
         match ($remoto['estado'] ?? '') {
-            'error' => throw new ProcesadorException((string) ($remoto['mensaje'] ?? 'El procesador no pudo con esta canción.')),
+            'error' => throw new ProcesadorException(
+                ErroresAmigables::deTexto((string) ($remoto['mensaje'] ?? '')),
+                (string) ($remoto['mensaje'] ?? ''),
+            ),
             'listo' => $this->terminar($cancion, $procesador, $remoto),
             default => $this->seguirEsperando($cancion, $remoto),
         };
@@ -144,6 +172,7 @@ class ProcesarCancionPanal implements ShouldQueue
             'detalle'      => null,
             'fase'         => null,
             'motivo'       => null,
+            'regenerando'  => false,
             'procesada_at' => now(),
         ]);
 
@@ -169,6 +198,7 @@ class ProcesarCancionPanal implements ShouldQueue
             'ruta_nivel'   => $cancion->carpeta() . '/nivel_normal.json',
             'detalle'      => null,
             'fase'         => null,
+            'regenerando'  => false,
             'procesada_at' => now(),
         ]);
     }
@@ -180,10 +210,8 @@ class ProcesarCancionPanal implements ShouldQueue
             'error' => $e->getMessage(),
         ]);
 
-        $this->cancion->fresh()?->update([
-            'estado'  => PanalCancion::ERROR,
-            'motivo'  => 'El procesador no respondió. Intenta de nuevo en un rato.',
-            'detalle' => null,
-        ]);
+        if ($cancion = $this->cancion->fresh()) {
+            $this->fallar($cancion, ErroresAmigables::deExcepcion($e), $e->getMessage());
+        }
     }
 }

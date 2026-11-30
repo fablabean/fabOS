@@ -27,11 +27,14 @@
                                 <li class="{{ $i < $p['paso'] ? 'hecho' : ($i === $p['paso'] ? 'actual' : '') }}">{{ $nombre }}</li>
                             @endforeach
                         </ol>
-                        <span class="help">{{ $p['texto'] }}… Suele tardar unos 2 o 3 minutos.</span>
+                        <span class="help">{{ $p['texto'] }}… Suele tardar unos 2 o 3 minutos.{{ $c->regenerando ? ' El juego sigue usando la versión anterior.' : '' }}</span>
                     </div>
                 @endif
-                @if ($c->estado === \App\Models\PanalCancion::ERROR && $c->motivo)
-                    <span class="help" style="color:var(--bad)">{{ $c->motivo }}</span>
+                @if ($c->motivo && in_array($c->estado, [\App\Models\PanalCancion::ERROR, \App\Models\PanalCancion::LISTO], true))
+                    <span class="help" style="color:{{ $c->estado === \App\Models\PanalCancion::ERROR ? 'var(--bad)' : 'var(--warn)' }}">{{ $c->motivo }}</span>
+                    @if ($c->detalle)
+                        <details class="help"><summary>Detalle técnico</summary><code style="white-space:pre-wrap">{{ $c->detalle }}</code></details>
+                    @endif
                 @endif
             </div>
             <span class="panal-estado panal-{{ $c->oculta && $c->estado === \App\Models\PanalCancion::LISTO ? 'oculta' : $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
