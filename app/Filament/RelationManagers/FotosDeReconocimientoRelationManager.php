@@ -12,7 +12,6 @@ use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 
 /**
@@ -39,14 +38,7 @@ class FotosDeReconocimientoRelationManager extends RelationManager
     /** El enlace firmado y relativo, como los que arma Activo IA. */
     public static function enlace(FotoDeInventario $foto): ?string
     {
-        $mini = preg_replace('/\.jpg$/', '.mini.jpg', $foto->ruta);
-        $ruta = Storage::disk('local')->exists($mini) ? $mini : $foto->ruta;
-
-        if (! Storage::disk('local')->exists($ruta)) {
-            return null;
-        }
-
-        return URL::temporarySignedRoute('activo-ia.foto', now()->addDay(), ['ruta' => $ruta], absolute: false);
+        return $foto->enlace();
     }
 
     public function table(Table $table): Table

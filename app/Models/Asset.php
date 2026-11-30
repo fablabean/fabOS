@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /** Activo fijo o herramienta: unidad individualizada con historial (§7). */
 class Asset extends Model
 {
+    use Concerns\ConFotoDelPanel;
     use SoftDeletes;
 
     /**
