@@ -29,6 +29,10 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
         ->middleware('throttle:30,60')->name('regenerar');
     Route::post('/{cancion}/reintentar', [PanalRitmicoController::class, 'reintentar'])
         ->middleware('throttle:20,60')->name('reintentar');
+    // Portada propia: la imagen que sube el equipo (si no, se usa la de Spotify).
+    Route::get('/{cancion}/portada', [PanalRitmicoController::class, 'portada'])->name('portada');
+    Route::post('/{cancion}/portada', [PanalRitmicoController::class, 'subirPortada'])
+        ->middleware('throttle:30,60')->name('portada.subir');
     Route::post('/{cancion}/visibilidad', [PanalRitmicoController::class, 'visibilidad'])
         ->middleware('throttle:60,60')->name('visibilidad');
     Route::patch('/{cancion}', [PanalRitmicoController::class, 'actualizar'])

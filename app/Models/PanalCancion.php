@@ -19,7 +19,7 @@ class PanalCancion extends Model
     protected $fillable = [
         'user_id', 'titulo', 'artista', 'archivo_nombre', 'tamano_bytes',
         'ruta_audio', 'ruta_nivel', 'estado', 'motivo', 'procesada_at',
-        'procesador_id', 'detalle', 'bpm', 'duracion_seg', 'portada_url', 'fase', 'oculta', 'regenerando', 'huella',
+        'procesador_id', 'detalle', 'bpm', 'duracion_seg', 'portada_url', 'portada_ruta', 'fase', 'oculta', 'regenerando', 'huella',
     ];
 
     protected function casts(): array
@@ -42,6 +42,16 @@ class PanalCancion extends Model
     public function pendiente(): bool
     {
         return in_array($this->estado, [self::EN_COLA, self::PROCESANDO], true);
+    }
+
+    /** La portada que se muestra: la propia (si el equipo subió una) o la de Spotify. */
+    public function portadaSrc(): ?string
+    {
+        if (filled($this->portada_ruta)) {
+            return route('panal.portada', ['cancion' => $this->id, 'v' => $this->updated_at?->getTimestamp()]);
+        }
+
+        return $this->portada_url ?: null;
     }
 
     /** A la vista del juego: lista (o regenerándose, con sus niveles anteriores) y no oculta. */

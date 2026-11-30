@@ -134,7 +134,9 @@
             <h2 id="ed-titulo-h" style="margin:0">Editar canción</h2>
             <div style="display:flex;gap:.75rem;align-items:center">
                 <span id="ed-portada" class="panal-portada panal-sin-portada" aria-hidden="true">♪</span>
+                <button type="button" id="ed-subir">📷 Subir mi imagen</button>
                 <button type="button" id="ed-quitar">Quitar portada</button>
+                <input type="file" id="ed-archivo" accept="image/jpeg,image/png,image/webp" hidden>
             </div>
             <label>Título <input id="ed-titulo" maxlength="150" required></label>
             <label>Artista <input id="ed-artista" maxlength="150"></label>
@@ -272,9 +274,27 @@
         function elegirManual(it, o) {
             it.opciones = [o]; elegir(it, 0); it.manual = false; dibujar();
         }
+        // Portada propia (una imagen del equipo): manda sobre la de Spotify.
+        var TIPOS_IMG = ['image/jpeg', 'image/png', 'image/webp'], MAX_IMG = 2 * 1024 * 1024;
+        function imagenValida(f) {
+            if (TIPOS_IMG.indexOf(f.type) < 0) { return 'La portada propia debe ser JPG, PNG o WebP.'; }
+            if (f.size > MAX_IMG) { return 'La portada propia pesa demasiado (máximo 2 MB).'; }
+            return '';
+        }
+        function quitarImagen(it) { if (it.imagenUrl) { URL.revokeObjectURL(it.imagenUrl); } it.imagen = null; it.imagenUrl = ''; }
+        function elegirImagen(it) {
+            var inp = document.createElement('input'); inp.type = 'file'; inp.accept = TIPOS_IMG.join(',');
+            inp.addEventListener('change', function () {
+                var f = inp.files[0]; if (!f) { return; }
+                var m = imagenValida(f); if (m) { error(m); return; }
+                error(''); quitarImagen(it); it.imagen = f; it.imagenUrl = URL.createObjectURL(f); dibujar();
+            });
+            inp.click();
+        }
         function elegir(it, i) {
             var o = it.opciones[i];
             it.titulo = o.titulo; it.artista = o.artista; it.portada = o.portada || '';
+            quitarImagen(it);
             it.seleccion = i;
             it.estado = 'Datos tomados de Spotify (' + duracion(o.duracion) + '). Revísalos antes de subir.';
         }
@@ -309,9 +329,10 @@
             items.forEach(function (it, idx) {
                 var fila = document.createElement('div'); fila.className = 'panal-sube';
                 var pic;
-                if (it.portada) { pic = document.createElement('img'); pic.src = it.portada; pic.alt = ''; pic.referrerPolicy = 'no-referrer'; }
+                var fuente = it.imagenUrl || it.portada;
+                if (fuente) { pic = document.createElement('img'); pic.src = fuente; pic.alt = ''; pic.referrerPolicy = 'no-referrer'; }
                 else { pic = document.createElement('div'); pic.textContent = '♪'; pic.setAttribute('aria-hidden', 'true'); }
-                pic.className = 'panal-portada' + (it.portada ? '' : ' panal-sin-portada');
+                pic.className = 'panal-portada' + (fuente ? '' : ' panal-sin-portada');
                 var campos = document.createElement('div'); campos.className = 'campos';
                 var nombre = document.createElement('span'); nombre.className = 'help'; nombre.textContent = it.file.name;
                 var dos = document.createElement('div'); dos.className = 'dos';
@@ -372,9 +393,11 @@
                     if (!it.url) { it.url = URL.createObjectURL(it.file); }
                     audio.src = it.url; boton = oir; oir.textContent = '⏸ Pausar'; audio.play().catch(reposo);
                 });
+                var mia = document.createElement('button'); mia.type = 'button'; mia.textContent = it.imagen ? '📷 Cambiar mi portada' : '📷 Mi portada';
+                mia.addEventListener('click', function () { elegirImagen(it); });
                 var quitar = document.createElement('button'); quitar.type = 'button'; quitar.textContent = 'Quitar';
                 quitar.addEventListener('click', function () { items.splice(idx, 1); cola = cola.filter(function (x) { return x !== it; }); dibujar(); });
-                acc.appendChild(oir); acc.appendChild(otra); acc.appendChild(quitar);
+                acc.appendChild(oir); acc.appendChild(mia); acc.appendChild(otra); acc.appendChild(quitar);
                 fila.appendChild(pic); fila.appendChild(campos); fila.appendChild(acc);
                 cont.appendChild(fila);
             });
@@ -393,6 +416,7 @@
                 fd.append('canciones[' + i + '][titulo]', it.titulo);
                 fd.append('canciones[' + i + '][artista]', it.artista);
                 if (it.portada) { fd.append('canciones[' + i + '][portada]', it.portada); }
+                if (it.imagen) { fd.append('canciones[' + i + '][imagen]', it.imagen); }
             });
             var xhr = new XMLHttpRequest(), barra = $('panal-barra-sube');
             xhr.open('POST', URL_SUBIR);
@@ -450,10 +474,10 @@
         setInterval(refrescar, 5000);
 
         // ---------- editar una canción ya cargada ----------
-        var ed = {url: '', portada: ''};
+        var ed = {url: '', portada: '', propia: '', subir: '', archivo: null, archivoUrl: '', quitarPropia: false};
         function edPortada() {
-            var c = $('ed-portada'), nuevo;
-            if (ed.portada) { nuevo = document.createElement('img'); nuevo.src = ed.portada; nuevo.alt = ''; nuevo.referrerPolicy = 'no-referrer'; nuevo.className = 'panal-portada'; }
+            var c = $('ed-portada'), nuevo, fuente = ed.archivoUrl || (ed.propia && !ed.quitarPropia ? ed.propia : ed.portada);
+            if (fuente) { nuevo = document.createElement('img'); nuevo.src = fuente; nuevo.alt = ''; nuevo.referrerPolicy = 'no-referrer'; nuevo.className = 'panal-portada'; }
             else { nuevo = document.createElement('span'); nuevo.textContent = '♪'; nuevo.className = 'panal-portada panal-sin-portada'; nuevo.setAttribute('aria-hidden', 'true'); }
             nuevo.id = 'ed-portada'; c.replaceWith(nuevo);
         }
@@ -461,13 +485,21 @@
             var b = e.target.closest('[data-editar]');
             if (!b) { return; }
             ed.url = b.dataset.editar; ed.portada = b.dataset.portada || '';
+            ed.propia = b.dataset.propia || ''; ed.subir = b.dataset.subirPortada || ''; ed.quitarPropia = false; edLimpiarArchivo();
             $('ed-titulo').value = b.dataset.titulo || ''; $('ed-artista').value = b.dataset.artista || '';
             $('ed-q').value = ((b.dataset.titulo || '') + ' ' + (b.dataset.artista || '')).trim();
             $('ed-msg').textContent = ''; $('ed-res').textContent = ''; $('ed-error').textContent = '';
             edPortada(); $('panal-editar').showModal();
         });
         $('ed-cancelar').addEventListener('click', function () { $('panal-editar').close(); });
-        $('ed-quitar').addEventListener('click', function () { ed.portada = ''; edPortada(); });
+        function edLimpiarArchivo() { if (ed.archivoUrl) { URL.revokeObjectURL(ed.archivoUrl); } ed.archivo = null; ed.archivoUrl = ''; $('ed-archivo').value = ''; }
+        $('ed-quitar').addEventListener('click', function () { edLimpiarArchivo(); ed.portada = ''; ed.quitarPropia = true; edPortada(); });
+        $('ed-subir').addEventListener('click', function () { $('ed-archivo').click(); });
+        $('ed-archivo').addEventListener('change', function () {
+            var f = this.files[0]; if (!f) { return; }
+            var m = imagenValida(f); if (m) { $('ed-error').textContent = m; this.value = ''; return; }
+            $('ed-error').textContent = ''; edLimpiarArchivo(); ed.archivo = f; ed.archivoUrl = URL.createObjectURL(f); ed.quitarPropia = false; edPortada();
+        });
         function edBuscar() {
             var q = $('ed-q').value.trim();
             if (q.length < 2) { $('ed-msg').textContent = 'Escribe al menos 2 letras.'; return; }
@@ -487,6 +519,7 @@
                         bt.appendChild(im); bt.appendChild(tx);
                         bt.addEventListener('click', function () {
                             $('ed-titulo').value = o.titulo; $('ed-artista').value = o.artista; ed.portada = o.portada || '';
+                            edLimpiarArchivo(); ed.quitarPropia = true;
                             edPortada(); $('ed-res').textContent = ''; $('ed-msg').textContent = 'Datos de Spotify puestos. Revisa y guarda.';
                         });
                         $('ed-res').appendChild(bt);
@@ -504,14 +537,22 @@
             fetch(ed.url, {
                 method: 'PATCH', credentials: 'same-origin',
                 headers: {'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'X-Requested-With': 'XMLHttpRequest'},
-                body: JSON.stringify({titulo: titulo, artista: $('ed-artista').value.trim(), portada: ed.portada})
+                body: JSON.stringify({titulo: titulo, artista: $('ed-artista').value.trim(), portada: ed.portada, quitar_propia: ed.quitarPropia && !ed.archivo})
             }).then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); })
+              .then(function (x) {
+                  if (!x.ok) { return x; }
+                  if (!ed.archivo) { return x; }
+                  var fd = new FormData(); fd.append('imagen', ed.archivo);
+                  return fetch(ed.subir, {method: 'POST', credentials: 'same-origin', body: fd,
+                      headers: {'Accept': 'application/json', 'X-CSRF-TOKEN': CSRF, 'X-Requested-With': 'XMLHttpRequest'}})
+                      .then(function (r) { return r.json().then(function (d) { return {ok: r.ok, d: d}; }); });
+              })
               .then(function (x) {
                   if (!x.ok) {
                       var m = x.d && x.d.errors ? Object.keys(x.d.errors).map(function (k) { return x.d.errors[k][0]; }).join(' ') : (x.d && x.d.message) || 'No se pudo guardar.';
                       $('ed-error').textContent = m; return;
                   }
-                  $('panal-editar').close(); refrescar(true);
+                  edLimpiarArchivo(); $('panal-editar').close(); refrescar(true);
               })
               .catch(function () { $('ed-error').textContent = 'No se pudo guardar. Intenta de nuevo.'; })
               .then(function () { $('ed-guardar').disabled = false; });

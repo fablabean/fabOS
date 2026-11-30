@@ -653,4 +653,79 @@ class PanalRitmicoTest extends TestCase
         ]])->assertStatus(422);
         $this->assertSame(0, PanalCancion::count());
     }
+
+    public function test_se_puede_subir_una_portada_propia_y_manda_sobre_la_de_spotify(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['portada_url' => 'https://i.scdn.co/image/abc']);
+        $admin = $this->persona('otro@test.co', User::ROL_SUPERADMIN);
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $cancion->id . '/portada', [
+            'imagen' => UploadedFile::fake()->image('mia.png', 900, 500),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $cancion->refresh();
+        $this->assertSame('panal-ritmico/1/x/portada.jpg', $cancion->portada_ruta);
+        Storage::disk('local')->assertExists($cancion->portada_ruta);
+        $this->assertSame('https://i.scdn.co/image/abc', $cancion->portada_url); // la de Spotify se conserva
+        $this->assertStringContainsString('/portada', $cancion->portadaSrc());
+        [$ancho, $alto] = getimagesizefromstring(Storage::disk('local')->get($cancion->portada_ruta));
+        $this->assertSame([400, 400], [$ancho, $alto]);
+
+        $this->actingAs($admin)->get('/panal-ritmico/' . $cancion->id . '/portada')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->actingAs($admin)->get('/panal-ritmico')->assertOk()->assertSee('/panal-ritmico/' . $cancion->id . '/portada', false);
+    }
+
+    public function test_quitar_la_portada_propia_devuelve_la_de_spotify(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $cancion->update(['portada_url' => 'https://i.scdn.co/image/abc']);
+        $admin = $this->persona('otro@test.co');
+        $this->actingAs($admin)->post('/panal-ritmico/' . $cancion->id . '/portada', ['imagen' => UploadedFile::fake()->image('mia.jpg', 300, 300)], ['Accept' => 'application/json']);
+        $ruta = $cancion->fresh()->portada_ruta;
+
+        $this->actingAs($admin)->patchJson('/panal-ritmico/' . $cancion->id, [
+            'titulo' => 'Prueba', 'portada' => 'https://i.scdn.co/image/abc', 'quitar_propia' => true,
+        ])->assertOk();
+
+        $cancion->refresh();
+        $this->assertNull($cancion->portada_ruta);
+        Storage::disk('local')->assertMissing($ruta);
+        $this->assertSame('https://i.scdn.co/image/abc', $cancion->portadaSrc());
+        $this->actingAs($admin)->get('/panal-ritmico/' . $cancion->id . '/portada')->assertNotFound();
+    }
+
+    public function test_la_portada_propia_solo_acepta_imagenes_livianas_y_solo_administradores(): void
+    {
+        $cancion = $this->cancionConAudio();
+        $admin = $this->persona('otro@test.co');
+        $cabecera = ['Accept' => 'application/json'];
+
+        $this->actingAs($admin)->post('/panal-ritmico/' . $cancion->id . '/portada', ['imagen' => UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')], $cabecera)
+            ->assertStatus(422)->assertJsonValidationErrors('imagen');
+        $this->actingAs($admin)->post('/panal-ritmico/' . $cancion->id . '/portada', ['imagen' => UploadedFile::fake()->image('grande.jpg', 100, 100)->size(3000)], $cabecera)
+            ->assertStatus(422)->assertJsonValidationErrors('imagen');
+        $this->assertNull($cancion->fresh()->portada_ruta);
+
+        $consultor = $this->persona('c@test.co', User::ROL_CONSULTOR);
+        $this->actingAs($consultor)->post('/panal-ritmico/' . $cancion->id . '/portada', ['imagen' => UploadedFile::fake()->image('a.jpg')], $cabecera)->assertNotFound();
+    }
+
+    public function test_al_subir_una_cancion_se_puede_poner_su_propia_portada(): void
+    {
+        Queue::fake();
+        $ana = $this->persona();
+
+        $this->actingAs($ana)->postJson('/panal-ritmico', ['canciones' => [[
+            'archivo' => UploadedFile::fake()->createWithContent('propia.mp3', 'audio de la propia'),
+            'titulo' => 'Propia',
+            'portada' => 'https://i.scdn.co/image/abc',
+            'imagen' => UploadedFile::fake()->image('p.webp', 500, 500),
+        ]]])->assertCreated();
+
+        $c = PanalCancion::firstOrFail();
+        $this->assertNotNull($c->portada_ruta);
+        Storage::disk('local')->assertExists($c->portada_ruta);
+        $this->assertSame('https://i.scdn.co/image/abc', $c->portada_url);
+    }
 }

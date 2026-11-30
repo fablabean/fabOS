@@ -41,7 +41,8 @@
             <div class="panal-acciones">
                 <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
                 <button type="button" data-editar="{{ route('panal.actualizar', $c) }}" data-titulo="{{ $c->titulo }}"
-                        data-artista="{{ $c->artista }}" data-portada="{{ $c->portada_url }}" aria-label="Editar {{ $c->titulo }}">✎ Editar</button>
+                        data-artista="{{ $c->artista }}" data-portada="{{ $c->portada_url }}" data-propia="{{ $c->portada_ruta ? $c->portadaSrc() : '' }}"
+                        data-subir-portada="{{ route('panal.portada.subir', $c) }}" aria-label="Editar {{ $c->titulo }}">✎ Editar</button>
                 @if ($c->estado === \App\Models\PanalCancion::ERROR)
                     <form method="POST" action="{{ route('panal.reintentar', $c) }}">
                         @csrf

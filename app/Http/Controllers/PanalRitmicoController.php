@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
 use App\Services\PanalRitmico\BuscadorSpotify;
+use App\Services\PanalRitmico\PortadaPropia;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
 use App\Services\PanalRitmico\ProcesadorException;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -80,10 +82,14 @@ class PanalRitmicoController extends Controller
             "$campo.archivo.max"        => 'La canción pesa demasiado: el máximo es ' . intdiv($max, 1024) . ' MB.',
             "$campo.archivo.extensions" => 'Ese formato no sirve. Usa ' . strtoupper(implode(', ', $formatos)) . '.',
             "$campo.portada.regex"      => 'Esa portada no es de Spotify.',
+            "$campo.imagen.image"       => 'La portada propia tiene que ser una imagen.',
+            "$campo.imagen.mimes"       => 'La portada propia debe ser JPG, PNG o WebP.',
+            "$campo.imagen.max"         => 'La portada propia pesa demasiado (máximo 2 MB).',
         ];
         $archivo = ['required', 'file', 'max:' . $max, 'extensions:' . implode(',', $formatos)];
         // La portada solo puede ser una imagen de Spotify: no se acepta cualquier dirección.
         $portada = ['nullable', 'string', 'max:500', 'regex:#^https://i\.scdn\.co/image/[A-Za-z0-9]+$#'];
+        $imagen = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'];
 
         if ($request->hasFile('archivo')) {
             $datos = $request->validate([
@@ -91,13 +97,17 @@ class PanalRitmicoController extends Controller
                 'titulo'  => ['nullable', 'string', 'max:150'],
                 'artista' => ['nullable', 'string', 'max:150'],
                 'portada' => $portada,
+                'imagen'  => $imagen,
             ], [
                 'archivo.required'   => 'Elige el archivo de la canción.',
                 'archivo.max'        => 'La canción pesa demasiado: el máximo es ' . intdiv($max, 1024) . ' MB.',
                 'archivo.extensions' => 'Ese formato no sirve. Usa ' . strtoupper(implode(', ', $formatos)) . '.',
                 'portada.regex'      => 'Esa portada no es de Spotify.',
+                'imagen.image'       => 'La portada propia tiene que ser una imagen.',
+                'imagen.mimes'       => 'La portada propia debe ser JPG, PNG o WebP.',
+                'imagen.max'         => 'La portada propia pesa demasiado (máximo 2 MB).',
             ]);
-            $items = [['archivo' => $request->file('archivo')] + $datos];
+            $items = [['archivo' => $request->file('archivo'), 'imagen' => $request->file('imagen')] + $datos];
         } else {
             $datos = $request->validate([
                 'canciones'            => ['required', 'array', 'min:1', 'max:10'],
@@ -105,9 +115,10 @@ class PanalRitmicoController extends Controller
                 'canciones.*.titulo'   => ['nullable', 'string', 'max:150'],
                 'canciones.*.artista'  => ['nullable', 'string', 'max:150'],
                 'canciones.*.portada'  => $portada,
+                'canciones.*.imagen'   => $imagen,
             ], $mensajeDe('canciones.*') + ['canciones.required' => 'Elige el archivo de la canción.']);
             $items = array_map(
-                fn ($i) => ['archivo' => $request->file("canciones.$i.archivo")] + $datos['canciones'][$i],
+                fn ($i) => ['archivo' => $request->file("canciones.$i.archivo"), 'imagen' => $request->file("canciones.$i.imagen")] + $datos['canciones'][$i],
                 array_keys($datos['canciones']),
             );
         }
@@ -170,6 +181,10 @@ class PanalRitmicoController extends Controller
             'estado'         => PanalCancion::EN_COLA,
         ]);
 
+        if (($item['imagen'] ?? null) instanceof UploadedFile) {
+            $cancion->update(['portada_ruta' => PortadaPropia::guardar($item['imagen'], $cancion->carpeta())]);
+        }
+
         ProcesarCancionPanal::dispatch($cancion);
 
         return $cancion;
@@ -204,6 +219,7 @@ class PanalRitmicoController extends Controller
             'titulo'  => ['required', 'string', 'max:150'],
             'artista' => ['nullable', 'string', 'max:150'],
             'portada' => ['nullable', 'string', 'max:500', 'regex:#^https://i\.scdn\.co/image/[A-Za-z0-9]+$#'],
+            'quitar_propia' => ['nullable', 'boolean'],
         ], [
             'titulo.required' => 'Escribe el título de la canción.',
             'titulo.max'      => 'El título es demasiado largo (máximo 150 letras).',
@@ -221,9 +237,43 @@ class PanalRitmicoController extends Controller
             $cambios['portada_url'] = filled($datos['portada'] ?? null) ? $datos['portada'] : null;
         }
 
+        // Quitar la portada propia: vuelve la de Spotify (si hay).
+        if ($request->boolean('quitar_propia') && filled($cancion->portada_ruta)) {
+            PortadaPropia::borrar($cancion->portada_ruta);
+            $cambios['portada_ruta'] = null;
+        }
+
         $cancion->update($cambios);
 
         return response()->json(['mensaje' => '«' . $cancion->titulo . '» se actualizó.']);
+    }
+
+    /** Sube (o reemplaza) la portada propia de una canción. */
+    public function subirPortada(Request $request, PanalCancion $cancion)
+    {
+        $request->validate(['imagen' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']], [
+            'imagen.required' => 'Elige una imagen.',
+            'imagen.image'    => 'La portada propia tiene que ser una imagen.',
+            'imagen.mimes'    => 'La portada propia debe ser JPG, PNG o WebP.',
+            'imagen.max'      => 'La portada propia pesa demasiado (máximo 2 MB).',
+        ]);
+
+        $cancion->update(['portada_ruta' => PortadaPropia::guardar($request->file('imagen'), $cancion->carpeta(), $cancion->portada_ruta)]);
+
+        return response()->json(['mensaje' => 'La portada de «' . $cancion->titulo . '» se actualizó.']);
+    }
+
+    /** La portada propia, para mostrarla en la página (solo administradores). */
+    public function portada(PanalCancion $cancion)
+    {
+        $disco = Storage::disk(config('panal-ritmico.disco'));
+
+        abort_unless(filled($cancion->portada_ruta) && $disco->exists($cancion->portada_ruta), 404);
+
+        return $disco->response($cancion->portada_ruta, null, [
+            'Cache-Control'          => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /**
