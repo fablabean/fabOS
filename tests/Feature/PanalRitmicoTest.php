@@ -350,8 +350,8 @@ class PanalRitmicoTest extends TestCase
         $quien = $this->persona(uniqid() . '@test.co');
 
         $this->actingAs($quien)->postJson('/panal-ritmico', ['canciones' => [
-            ['archivo' => UploadedFile::fake()->create('uno.mp3', 100, 'audio/mpeg'), 'titulo' => 'Uno', 'artista' => 'Banda', 'portada' => 'https://i.scdn.co/image/ab67616d00001e02abc123'],
-            ['archivo' => UploadedFile::fake()->create('dos.mp3', 101, 'audio/mpeg')],
+            ['archivo' => UploadedFile::fake()->createWithContent('uno.mp3', 'contenido de la primera'), 'titulo' => 'Uno', 'artista' => 'Banda', 'portada' => 'https://i.scdn.co/image/ab67616d00001e02abc123'],
+            ['archivo' => UploadedFile::fake()->createWithContent('dos.mp3', 'contenido de la segunda')],
         ]])->assertCreated()->assertJsonPath('mensaje', '2 canciones entraron a la cola. Cuando estén listas aparecerán aquí.');
 
         $this->assertSame(2, PanalCancion::where('user_id', $quien->id)->count());
