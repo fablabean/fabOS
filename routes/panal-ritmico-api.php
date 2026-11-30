@@ -17,5 +17,6 @@ Route::prefix('panal')->name('api.panal.')->middleware(['throttle:120,1', Autent
     Route::get('/canciones', [PanalCatalogoController::class, 'index'])->name('canciones');
     Route::get('/canciones/{cancion}/nivel/{dificultad}', [PanalCatalogoController::class, 'nivel'])
         ->where('dificultad', 'normal|dificil')->name('nivel');
+    Route::get('/canciones/{cancion}/portada', [PanalCatalogoController::class, 'portada'])->name('portada');
     Route::get('/canciones/{cancion}/audio', [PanalCatalogoController::class, 'audio'])->name('audio');
 });

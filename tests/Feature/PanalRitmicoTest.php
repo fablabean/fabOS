@@ -728,4 +728,44 @@ class PanalRitmicoTest extends TestCase
         Storage::disk('local')->assertExists($c->portada_ruta);
         $this->assertSame('https://i.scdn.co/image/abc', $c->portada_url);
     }
+
+    public function test_el_catalogo_de_las_gafas_trae_titulo_artista_y_portada_por_separado(): void
+    {
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $cabecera = ['Authorization' => 'Bearer clave-de-las-gafas'];
+        $sin = $this->listaParaGafas('Sin portada', $this->persona('uno@test.co'));
+        $con = $this->listaParaGafas('Con portada', $this->persona('dos@test.co'));
+        $con->update(['portada_url' => 'https://i.scdn.co/image/abc123']);
+
+        $lista = collect($this->getJson('/api/panal/canciones', $cabecera)->assertOk()->json())->keyBy('id');
+
+        $this->assertSame('Banda - Con portada', $lista[(string) $con->id]['titulo']); // compatible con lo de antes
+        $this->assertSame('Con portada', $lista[(string) $con->id]['cancion']);
+        $this->assertSame('Banda', $lista[(string) $con->id]['artista']);
+        $this->assertStringContainsString('/api/panal/canciones/' . $con->id . '/portada', $lista[(string) $con->id]['portada']);
+        $this->assertSame('', $lista[(string) $sin->id]['portada']);
+    }
+
+    public function test_las_gafas_descargan_la_portada_propia_o_la_de_spotify_con_la_clave(): void
+    {
+        config(['panal-ritmico.visor_token' => 'clave-de-las-gafas']);
+        $cabecera = ['Authorization' => 'Bearer clave-de-las-gafas'];
+        $propia = $this->listaParaGafas('Propia', $this->persona('uno@test.co'));
+        Storage::disk('local')->put(dirname($propia->ruta_audio) . '/portada.jpg', 'JPEGDATA');
+        $propia->update(['portada_ruta' => dirname($propia->ruta_audio) . '/portada.jpg']);
+        $spotify = $this->listaParaGafas('De Spotify', $this->persona('dos@test.co'));
+        $spotify->update(['portada_url' => 'https://i.scdn.co/image/abc123']);
+        $ninguna = $this->listaParaGafas('Ninguna', $this->persona('tres@test.co'));
+        Http::fake(['i.scdn.co/*' => Http::response('IMAGENSPOTIFY', 200, ['Content-Type' => 'image/jpeg'])]);
+
+        $this->get('/api/panal/canciones/' . $propia->id . '/portada')->assertUnauthorized();
+        $this->get('/api/panal/canciones/' . $propia->id . '/portada', $cabecera)->assertOk();
+        $this->get('/api/panal/canciones/' . $spotify->id . '/portada', $cabecera)->assertOk();
+        $this->get('/api/panal/canciones/' . $spotify->id . '/portada', $cabecera)->assertOk(); // la segunda sale de la copia guardada
+        Http::assertSentCount(1);
+        $this->get('/api/panal/canciones/' . $ninguna->id . '/portada', $cabecera)->assertNotFound();
+
+        $propia->update(['oculta' => true]);
+        $this->get('/api/panal/canciones/' . $propia->id . '/portada', $cabecera)->assertNotFound();
+    }
 }
