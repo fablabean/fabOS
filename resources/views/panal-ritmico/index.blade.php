@@ -36,9 +36,15 @@
         .panal-tab small{margin-left:.3rem;color:var(--muted);font-weight:400}
         .panal-filtros{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.6rem}
         .panal-filtros input{flex:1;min-width:12rem}
-    .panal-manual{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem;padding:.5rem;border:1px solid #d9d9d9;border-radius:8px}
-.panal-resultado{display:flex;align-items:center;gap:.5rem;text-align:left;width:100%;padding:.25rem .4rem}
-.panal-mini{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;object-fit:cover}
+        .panal-manual{display:flex;flex-direction:column;gap:.4rem;margin-top:.4rem;padding:.5rem;border:1px solid var(--rule);border-radius:8px}
+        .panal-manual .dos{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center}
+        .panal-manual .dos input{flex:1;min-width:10rem}
+        .panal-resultado{display:flex;align-items:center;gap:.5rem;text-align:left;width:100%;padding:.25rem .4rem}
+        .panal-mini{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;object-fit:cover}
+        #panal-editar{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:10px;padding:1.2rem;max-width:min(34rem,92vw);max-height:90vh;overflow:auto}
+        #panal-editar::backdrop{background:rgba(0,0,0,.55)}
+        #panal-editar .panal-acciones{justify-content:flex-end}
+        #ed-res{display:flex;flex-direction:column;gap:.3rem;max-height:14rem;overflow:auto}
 </style>
 
     <h1>Panal Rítmico</h1>
