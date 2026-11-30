@@ -116,6 +116,29 @@ class User extends Authenticatable implements FilamentUser, \Filament\Models\Con
             && $this->hasAnyRole(array_keys(\App\Support\Roles::todos()));
     }
 
+    /**
+     * Quién puede mandar a imprimir y escanear en la multifuncional del lab.
+     *
+     * Estudiantes y colaboradores con la cuenta activa, y el equipo. Se
+     * pregunta en el servidor en cada petición, no solo para pintar el botón:
+     * una cuenta que se desactiva deja de poder usarla en ese mismo momento.
+     */
+    public function puedeUsarLaImpresora(): bool
+    {
+        if ($this->status !== 'activo') {
+            return false;
+        }
+
+        if ($this->hasAnyRole(\App\Support\Roles::delEquipo())) {
+            return true;
+        }
+
+        $categoria = $this->category;
+
+        return $categoria !== null
+            && ($categoria->esDeEstudiante() || $categoria->slug === 'colaborador');
+    }
+
     /** Quien puede mirar el banco de contenido: lo dice la matriz, como todo. */
     public function puedeVerElContenido(): bool
     {

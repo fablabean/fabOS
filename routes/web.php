@@ -482,6 +482,15 @@ Route::middleware('auth')->group(function () {
     // Panel de la persona: certifabs, reservas y carne.
     Route::get('/mi-cuenta', [AccountController::class, 'show'])->name('home');
 
+    // Impresión y escaneo en la multifuncional del laboratorio. La misma pieza
+    // que en el panel; la descarga, solo para el dueño de la solicitud.
+    Route::get('/impresion', [\App\Http\Controllers\ImpresionController::class, 'index'])
+        ->name('impresion');
+    Route::get('/impresion/{trabajo}/descargar/{indice}', [\App\Http\Controllers\ImpresionController::class, 'descargar'])
+        ->whereNumber('indice')
+        ->middleware('throttle:60,1')
+        ->name('impresion.descargar');
+
     // Lo del disco privado que el panel enseña como vista previa (§11).
     // Con sesion del backoffice, y solo de los directorios de proyectos.
     //

@@ -626,6 +626,17 @@
     @endif
     </section>
 
+    <section class="bloque" data-bloque="impresion">
+    {{-- ------------------------------------------- impresión y escaneo --}}
+    @if ($usuario->puedeUsarLaImpresora())
+        <h2><x-icono nombre="impresora"/>Impresión y escaneo</h2>
+        <div class="panel" style="padding:1rem 1.1rem">
+            <p style="margin:0 0 .6rem">Escanea en la multifuncional del laboratorio y descarga el resultado en PDF, JPG o PNG.</p>
+            <a href="{{ route('impresion') }}">Ir a Impresión y escaneo →</a>
+        </div>
+    @endif
+    </section>
+
     <section class="bloque" data-bloque="proyectos">
     {{-- --------------------------------------------------- proyectos --}}
     @if ($proyectos->isNotEmpty())

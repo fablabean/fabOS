@@ -59,6 +59,10 @@ Schedule::command('fabos:respaldar')->dailyAt('03:00');
 // anterior, y nada más.
 Schedule::command('fabos:limpiar-analitica')->dailyAt('03:30');
 
+// Los escaneos y documentos de impresión se borran al cumplir su plazo
+// (IMPRESORA_HORAS_ARCHIVOS): el laboratorio no se queda con ellos.
+Schedule::command('fabos:limpiar-impresion')->hourly()->withoutOverlapping();
+
 /*
  * La dotación mensual por categoría ya no existe (§12). La reemplazaron el
  * beneficio semanal de arriba —hasta 8 cada lunes, sin acumular— y el saldo
