@@ -133,6 +133,27 @@ class ProjectForm
                             ->rows(2)
                             ->columnSpanFull(),
 
+                        /*
+                         * El avance, a mano o por las tareas. Vacío manda el
+                         * cálculo, y se muestra al lado para comparar.
+                         */
+                        TextInput::make('avance_manual')
+                            ->label('Avance del proyecto')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->suffix('%')
+                            ->placeholder(fn (?Project $record) => 'Automático: ' . ($record?->avanceDeTareas() ?? 0) . '%')
+                            ->helperText(function (?Project $record) {
+                                $n = $record?->tasks()->count() ?? 0;
+                                $calculo = $n
+                                    ? 'Por las tareas va en ' . $record->avanceDeTareas() . '% (' . $n . ' tarea' . ($n === 1 ? '' : 's') . ').'
+                                    : 'Todavía no hay tareas para calcularlo.';
+
+                                return $calculo . ' Escribe un número para fijarlo a mano; déjalo vacío para que se calcule solo.';
+                            }),
+
                         \App\Filament\Componentes\ArchivoPrivado::previsualizar(FileUpload::make('reference_image_path'))
                             ->label('Imagen de referencia')
                             ->image()

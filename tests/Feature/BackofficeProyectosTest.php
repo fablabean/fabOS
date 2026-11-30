@@ -215,6 +215,40 @@ class BackofficeProyectosTest extends TestCase
         $this->assertStringNotContainsString('No se envió aviso por correo', $p->comments()->latest('id')->value('body'));
     }
 
+    /** El avance se fija a mano en la ficha; vacío vuelve a calcularse con las tareas. */
+    public function test_el_avance_se_fija_a_mano_o_sale_de_las_tareas(): void
+    {
+        $admin = $this->conRol(User::ROL_ADMINISTRADOR);
+        $this->entra($admin);
+        $p = $this->proyecto($admin);
+        $p->tasks()->create(['title' => 'Carcasa', 'status' => 'pendiente', 'progress' => 40]);
+        $p->tasks()->create(['title' => 'Pantallas', 'status' => 'hecha', 'progress' => 0]);
+
+        $this->assertSame(70, $p->fresh()->avance());
+        $this->assertFalse($p->fresh()->avanceEsManual());
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['avance_manual' => 80])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $p = $p->fresh();
+        $this->assertSame(80, $p->avance());
+        $this->assertSame(70, $p->avanceDeTareas());
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['avance_manual' => 120])
+            ->call('save')
+            ->assertHasFormErrors(['avance_manual']);
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['avance_manual' => null])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(70, $p->fresh()->avance());
+    }
+
     /** La distinción sale junto al nombre en los selectores, sin cambiar la categoría. */
     public function test_la_distincion_se_ve_junto_al_nombre(): void
     {

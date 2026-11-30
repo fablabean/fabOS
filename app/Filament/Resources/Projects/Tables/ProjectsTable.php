@@ -186,7 +186,8 @@ class ProjectsTable
                     ->label('Avance')
                     ->alignEnd()
                     ->state(fn (Project $r) => $r->avance() . '%')
-                    ->description(fn (Project $r) => $r->tasks()->count() . ' tareas'),
+                    ->description(fn (Project $r) => $r->avanceEsManual() ? 'fijado a mano' : $r->tasks()->count() . ' tareas')
+                    ->tooltip(fn (Project $r) => $r->avanceEsManual() ? 'Por las tareas: ' . $r->avanceDeTareas() . '%' : null),
 
                 /*
                  * Cuando entro, y cuanto lleva.
