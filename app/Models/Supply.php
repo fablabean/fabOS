@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 class Supply extends Model
 {
+    use Concerns\ConFotoDelPanel;
+
     protected $fillable = [
         'area_id', 'category_id', 'location_id', 'name', 'kind', 'sku', 'unit',
         'largo_cm', 'ancho_cm', 'description',
@@ -275,23 +277,5 @@ class Supply extends Model
     public function fotosDeInventario(): MorphMany
     {
         return $this->morphMany(FotoDeInventario::class, 'registro')->latest('id');
-    }
-
-    /**
-     * La foto de reconocimiento más reciente que siga en el servidor.
-     *
-     * Solo para las listas del panel: es una foto de trabajo y su enlace va
-     * firmado y pide sesión. La tienda y la vitrina no la usan, así que
-     * enseñarla aquí no la publica.
-     */
-    public function fotoDeReconocimientoUrl(): ?string
-    {
-        foreach ($this->fotosDeInventario as $foto) {
-            if ($enlace = $foto->enlace()) {
-                return url($enlace);
-            }
-        }
-
-        return null;
     }
 }

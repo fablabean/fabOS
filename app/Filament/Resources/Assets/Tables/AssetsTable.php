@@ -32,7 +32,7 @@ class AssetsTable
         return $table
             // Las fotos de Activo IA, sin la huella: son mil números por foto.
             ->modifyQueryUsing(fn (Builder $query) => $query->with([
-                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta']),
+                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta', 'created_at']),
             ]))
             /*
              * Agrupada por area y PLEGADA de entrada: ochenta y dos filas
@@ -101,8 +101,8 @@ class AssetsTable
                     ->square()
                     ->height(38)
                     ->extraImgAttributes(['style' => 'border-radius:.35rem;object-fit:cover'])
-                    ->getStateUsing(fn (Asset $record) => $record->photoUrl() ?? $record->fotoDeReconocimientoUrl())
-                    ->tooltip(fn (Asset $record) => blank($record->photo_path) && $record->fotoDeReconocimientoUrl()
+                    ->getStateUsing(fn (Asset $record) => $record->fotoDelPanel()['url'] ?? null)
+                    ->tooltip(fn (Asset $record) => ($record->fotoDelPanel()['deActivoIa'] ?? false)
                         ? 'Foto tomada en Activo IA; no se ve en la vitrina'
                         : null),
 

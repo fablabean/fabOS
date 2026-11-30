@@ -25,7 +25,7 @@ class SuppliesTable
         return $table
             // Las fotos de Activo IA, sin la huella: son mil números por foto.
             ->modifyQueryUsing(fn (Builder $query) => $query->with([
-                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta']),
+                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta', 'created_at']),
             ]))
             ->defaultSort('name')
             ->columns([
@@ -42,20 +42,19 @@ class SuppliesTable
                  * y la columna parece rota. Recortar pierde los bordes y a
                  * cambio todas las filas miden lo mismo.
                  *
-                 * Enseña la foto de la ficha; si no hay, la que se confirmó en
-                 * Activo IA, que es del objeto de verdad; y si tampoco, la
-                 * ilustracion. La de Activo IA solo se ve aqui en el panel: la
-                 * tienda sigue con la foto de la ficha o la ilustracion.
+                 * Enseña la foto más nueva, la de la ficha o la que se confirmó
+                 * en Activo IA; y si no hay ninguna, la ilustracion. La de
+                 * Activo IA solo se ve aqui en el panel: la tienda sigue con la
+                 * foto de la ficha o la ilustracion.
                  */
                 ImageColumn::make('imagen')
                     ->label('')
                     ->square()
                     ->height(44)
                     ->extraImgAttributes(['style' => 'border-radius:.35rem;object-fit:cover'])
-                    ->state(fn (Supply $r) => $r->fotoUrl() ?? $r->fotoDeReconocimientoUrl() ?? $r->imagen()['url'] ?? null)
+                    ->state(fn (Supply $r) => $r->fotoDelPanel()['url'] ?? $r->imagen()['url'] ?? null)
                     ->tooltip(fn (Supply $r) => match (true) {
-                        filled($r->photo_path) => null,
-                        $r->fotoDeReconocimientoUrl() !== null => 'Foto tomada en Activo IA; no se ve en la tienda',
+                        $r->fotoDelPanel()['deActivoIa'] ?? false => 'Foto tomada en Activo IA; no se ve en la tienda',
                         $r->tieneIlustracion() => 'Imagen de referencia generada; todavía sin foto real',
                         default => null,
                     })
