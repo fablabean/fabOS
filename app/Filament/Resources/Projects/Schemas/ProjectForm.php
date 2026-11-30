@@ -205,10 +205,25 @@ class ProjectForm
                             ->maxLength(120)
                             ->visible(fn ($get) => $get('client_person_kind') === 'juridica'),
 
+                        /*
+                         * Si no tiene cuenta, se crea aquí mismo, como en
+                         * reservas: el modal llega con el nombre, el correo y
+                         * el teléfono que ya se escribieron arriba. Con un
+                         * correo que ya existe se reutiliza esa cuenta.
+                         */
                         Select::make('requested_by')
                             ->label('Si ya tiene cuenta')
                             ->options(fn () => \App\Filament\Componentes\SelectorDePersona::personas())
-                            ->searchable(),
+                            ->searchable()
+                            ->helperText('Si no está, se crea con el botón de al lado: toma los datos de contacto de arriba.')
+                            ->createOptionForm(\App\Filament\Componentes\NuevaPersona::formulario())
+                            ->createOptionModalHeading('Nueva persona')
+                            ->createOptionAction(fn (\Filament\Actions\Action $action) => $action->fillForm(fn ($get): array => array_filter([
+                                'name'  => $get('contact_name'),
+                                'email' => $get('contact_email'),
+                                'phone' => $get('contact_phone'),
+                            ])))
+                            ->createOptionUsing(fn (array $data): int => \App\Filament\Componentes\NuevaPersona::crear($data)->id),
                     ]),
 
                 Section::make('Quién responde')

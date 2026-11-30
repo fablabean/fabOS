@@ -157,6 +157,32 @@ class BackofficeProyectosTest extends TestCase
         $this->assertSame('idea', $p->stage);
     }
 
+    /** Quien pide sin cuenta se crea desde el proyecto, con los datos de contacto ya escritos. */
+    public function test_quien_pide_se_crea_desde_el_proyecto(): void
+    {
+        $admin = $this->conRol(User::ROL_ADMINISTRADOR);
+        $this->entra($admin);
+        $categoria = \App\Models\UserCategory::create(['slug' => 'externo', 'name' => 'Externo', 'can_reserve' => false, 'rate_factor' => 1]);
+
+        $pagina = Livewire::test(\App\Filament\Resources\Projects\Pages\CreateProject::class)
+            ->fillForm(['name' => 'Maqueta Metro', 'source' => 'correo', 'contact_name' => 'Ana Ruiz', 'contact_email' => 'Ana.Ruiz@empresa.co'])
+            ->mountAction(TestAction::make('createOption')->schemaComponent('requested_by', schema: 'form'))
+            ->assertSchemaStateSet(['name' => 'Ana Ruiz', 'email' => 'Ana.Ruiz@empresa.co'])
+            ->callMountedAction()
+            ->assertHasActionErrors(['user_category_id']);
+
+        $pagina->callAction(TestAction::make('createOption')->schemaComponent('requested_by', schema: 'form'), [
+            'name' => 'Ana Ruiz', 'email' => 'Ana.Ruiz@empresa.co', 'user_category_id' => $categoria->id,
+        ])->assertHasNoActionErrors();
+
+        $ana = User::where('email', 'ana.ruiz@empresa.co')->sole();
+        $pagina->assertSet('data.requested_by', $ana->id)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($ana->id, Project::where('name', 'Maqueta Metro')->sole()->requested_by);
+    }
+
     /** Gerencia manda proyectos, y no es ni correo ni iniciativa propia. */
     public function test_gerencia_es_un_origen_valido(): void
     {
