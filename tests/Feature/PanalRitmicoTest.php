@@ -137,7 +137,7 @@ class PanalRitmicoTest extends TestCase
         Storage::disk('local')->put('panal-ritmico/1/x/original.mp3', 'audio');
 
         return PanalCancion::create([
-            'user_id' => $this->persona()->id,
+            'user_id' => (User::where('email', 'ana@test.co')->first() ?? $this->persona())->id,
             'titulo' => 'Prueba',
             'archivo_nombre' => 'prueba.mp3',
             'tamano_bytes' => 5,
@@ -300,7 +300,7 @@ class PanalRitmicoTest extends TestCase
             ->assertSee('subida por');
     }
 
-    public function test_el_buscador_devuelve_datos_y_portada_sin_las_explicitas(): void
+    public function test_el_buscador_devuelve_datos_y_portada_y_marca_las_explicitas(): void
     {
         config(['panal-ritmico.spotify_cliente' => 'id', 'panal-ritmico.spotify_secreto' => 'secreto']);
         \Illuminate\Support\Facades\Cache::forget('panal.spotify.acceso');
@@ -317,8 +317,10 @@ class PanalRitmicoTest extends TestCase
         $this->actingAs($this->persona(uniqid() . '@test.co'))
             ->getJson(route('panal.buscar', ['q' => 'master']))
             ->assertOk()
-            ->assertJsonCount(1, 'resultados')
+            ->assertJsonCount(2, 'resultados')
             ->assertJsonPath('resultados.0.titulo', 'Master of Puppets')
+            ->assertJsonPath('resultados.0.explicita', false)
+            ->assertJsonPath('resultados.1.explicita', true)
             ->assertJsonPath('resultados.0.artista', 'Metallica')
             ->assertJsonPath('resultados.0.duracion', 515)
             ->assertJsonPath('resultados.0.portada', 'https://i.scdn.co/image/media');
