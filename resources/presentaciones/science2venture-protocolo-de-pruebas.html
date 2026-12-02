@@ -398,6 +398,54 @@ p{margin:0}
 .formato .s{font-family:var(--f-mono);font-size:12px;color:var(--amber)}
 .formato b{font-size:16px}
 
+/* Estaciones */
+.estaciones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.estaciones{grid-template-columns:minmax(0,1fr)}}
+.est{border:1px solid var(--line);border-top:5px solid var(--wood);background:var(--card);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.est[data-est=mixto]{border-top-color:var(--amber)} .est[data-est=intangible]{border-top-color:var(--virtual)}
+.est ul{margin:0;padding-left:18px;display:grid;gap:2px;font-size:15px;color:var(--ink-soft)}
+.est ul b{color:var(--ink)}
+.guia{display:flex;gap:8px;align-items:center}
+.guia span{font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft)}
+.guia input{flex:1;min-width:0;font-family:var(--f-display);font-weight:700;font-size:20px;text-transform:uppercase;background:transparent;color:var(--ink);border:0;border-bottom:1px dashed var(--line);padding:2px 4px}
+.guia input:focus-visible{outline:2px solid var(--s2v);outline-offset:1px}
+.eq{display:flex;flex-wrap:wrap;gap:6px;min-height:34px;align-content:flex-start}
+.eq button{font-family:var(--f-mono);font-size:12px;background:var(--mat-deep);color:var(--ink);border:1px solid var(--line);padding:5px 9px;cursor:pointer}
+.eq button:hover{border-color:var(--s2v)}
+.eq button.sel{border-color:var(--s2v);color:var(--s2v)}
+.eq .cuenta-eq{font-family:var(--f-mono);font-size:11px;color:var(--ink-soft);width:100%}
+.reparto{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.puertas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.puertas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.puertas > div{border:1px solid var(--line);background:var(--card);padding:14px;display:grid;gap:4px;align-content:start}
+.puertas .q{font-family:var(--f-mono);font-size:12px;color:var(--s2v)}
+.puertas h3{font-size:22px}
+.puertas p{font-size:14px;color:var(--ink-soft)}
+.qr.dos{display:flex;gap:16px;flex-wrap:wrap}
+.qr.dos > div{display:grid;gap:6px;justify-items:start}
+.recetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.recetas{grid-template-columns:minmax(0,1fr)}}
+.recetas .col{display:grid;gap:8px;align-content:start;padding:12px;border:1px solid transparent}
+.recetas .tag{justify-self:start}
+.recetas .col.sel{border-color:var(--s2v);background:rgba(70,195,197,.06)}
+.rec{border-left:3px solid var(--line);padding:4px 0 4px 12px;display:grid;gap:2px}
+.col[data-est=tangible] .rec{border-left-color:var(--wood)} .col[data-est=mixto] .rec{border-left-color:var(--amber)} .col[data-est=intangible] .rec{border-left-color:var(--virtual)}
+.rec b{font-family:var(--f-display);font-size:21px;text-transform:uppercase;line-height:1.05}
+.rec .eqp{font-family:var(--f-mono);font-size:11.5px;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+.rec p{font-size:14.5px;color:var(--ink-soft)}
+.cuenta .fase{font-family:var(--f-mono);font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber)}
+.areas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:900px){.areas{grid-template-columns:minmax(0,1fr)}}
+.area{border:1px solid var(--line);border-top:5px solid var(--wood);background:var(--card);padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.area.mixto{border-top-color:var(--amber)} .area.intangible{border-top-color:var(--virtual)}
+.area.sel{outline:2px solid var(--s2v)}
+.area ul{margin:0;padding-left:18px;display:grid;gap:2px;font-size:15px;color:var(--ink-soft)}
+.area ul b{color:var(--ink)}
+.area p{font-size:14.5px;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+.form .sub{font-size:22px;color:var(--amber);margin-top:8px}
+.afirma{border:1px solid var(--s2v);padding:10px 14px;display:grid;gap:4px}
+.afirma #fAfirma{font-family:var(--f-display);font-weight:700;font-size:24px;text-transform:uppercase;color:var(--s2v);line-height:1.1}
+
 /* Cierre */
 .cierre-pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 @media (max-width:860px){.cierre-pasos{grid-template-columns:minmax(0,1fr)}}
@@ -555,13 +603,14 @@ a{color:var(--s2v)}
     <div class="plan3">
       <div class="i"><span class="label">Intro</span><span class="big t-wood">15</span><p>La pregunta que les van a hacer y los proyectos en la sala.</p></div>
       <div class="t"><span class="label">Teoría</span><span class="big t-virtual">45</span><p>Qué es validar, qué se prueba primero, cómo se arma un protocolo, cuántas veces hay que repetir y qué evidencia comercial vale.</p></div>
-      <div class="p"><span class="label">Práctica</span><span class="big t-amber">55</span><p>En mesa: el supuesto más riesgoso, el protocolo en una página, otro equipo trata de romperlo, y tres equipos lo presentan.</p></div>
+      <div class="p"><span class="label">Práctica</span><span class="big t-amber">55</span><p>Por estaciones, tangible, mixta e intangible: piden en fablabean.com lo que necesitan, corren una prueba relámpago con un guía y cuentan lo que midieron.</p></div>
     </div>
     <span class="label">Cada equipo sale con</span>
     <div class="salen">
       <span><svg class="ic"><use href="#i-hoja"/></svg>Su protocolo v1, en una página</span>
       <span><svg class="ic"><use href="#i-semaforo"/></svg>El criterio de éxito decidido antes de probar</span>
-      <span><svg class="ic"><use href="#i-calendario"/></svg>La fecha de su primera prueba en el FabLab</span>
+      <span><svg class="ic"><use href="#i-gauge"/></svg>Un dato medido hoy en el FabLab</span>
+      <span><svg class="ic"><use href="#i-calendario"/></svg>Su siguiente prueba, ya pedida en fablabean.com</span>
     </div>
   </div>
 </section>
@@ -795,15 +844,18 @@ a{color:var(--s2v)}
 <section class="slide" id="laboratorio" data-b="t">
   <div class="inner">
     <div class="coord"><span></span><b>SU BANCO DE PRUEBAS</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
-    <h2>El FabLab <span class="cut">como banco de pruebas</span></h2>
-    <p class="lead">No vienen a ver máquinas. Vienen a que su prueba sea repetible, barata y rápida de iterar. Para <b class="t-s2v" data-p="n"></b>: <span data-p="lab"></span>.</p>
-    <div class="banco">
-      <div class="piece"><svg class="ic"><use href="#i-cubo"/></svg><h3>Soportes a medida</h3><p>Plantillas, soportes y fixtures en impresión 3D o láser para que cada repetición se monte igual. Es lo que hace repetible una prueba.</p></div>
-      <div class="piece"><svg class="ic"><use href="#i-ciclo"/></svg><h3>Versiones en horas</h3><p>v1, v2 y v3 en la misma semana. Un ámbar no espera a un proveedor: se ajusta y se repite.</p></div>
-      <div class="piece"><svg class="ic"><use href="#i-chip"/></svg><h3>Medir y registrar</h3><p>Banco de electrónica, sensores y registro de datos para sacar números, no impresiones.</p></div>
-      <div class="piece"><svg class="ic"><use href="#i-engrane"/></svg><h3>Un taller real</h3><p>CNC, láser, sierras y máquinas de verdad: un contexto industrial para probar seguridad y uso.</p></div>
-      <div class="piece"><svg class="ic"><use href="#i-visor"/></svg><h3>Entornos simulados</h3><p>Realidad virtual para probar con usuarios una experiencia o un espacio antes de construirlo.</p></div>
-      <div class="piece"><svg class="ic"><use href="#i-charla"/></svg><h3>Asesoría para diseñar la prueba</h3><p>Una cita en fablabean.com para revisar el protocolo, elegir material y planear el montaje.</p></div>
+    <h2>El FabLab, <span class="cut">en tres áreas de prueba</span></h2>
+    <p class="lead">No vienen a ver máquinas: vienen a que su prueba sea repetible, barata y rápida de repetir. Cada área responde a un tipo de pregunta. Para <b class="t-s2v" data-p="n"></b>, la estación es <b data-p="estN"></b>.</p>
+    <div class="areas">
+      <div class="area tangible"><span class="tag t-wood">Tangible · lo que se toca</span><h3>¿Aguanta, encaja, se arma?</h3>
+        <ul><li><b>Impresión 3D</b>: 13 de filamento y 3 de resina</li><li><b>Láser CO₂</b>: madera, MDF, acrílico, cartón</li><li><b>Láser de fibra</b>: marca metal</li><li>CNC, Cricut y taller</li></ul>
+        <p>Ajustes y tolerancias, maquetas a escala, cargas y caídas, empaques, marcado trazable, soportes para que cada prueba se monte igual.</p></div>
+      <div class="area mixto"><span class="tag t-amber">Mixto · lo que se mueve</span><h3>¿Mide, detecta, responde?</h3>
+        <ul><li><b>Robots</b>: Unitree Go2 y G1 EDU</li><li><b>Electrónica</b>: sensores, microcontroladores, soldadura</li><li>Medición y registro de datos</li></ul>
+        <p>Repetibilidad de sensores, falsos positivos y negativos, consumo de energía, interacción entre personas y máquinas.</p></div>
+      <div class="area intangible"><span class="tag t-virtual">Intangible · lo que se vive</span><h3>¿Lo entienden, lo usan, lo quieren?</h3>
+        <ul><li><b>Realidad virtual</b>: 12 visores Meta Quest</li><li><b>Gamificación</b>: retos con QR</li><li><b>Software</b>: apps, prototipos y la plataforma del laboratorio</li></ul>
+        <p>Pruebas de uso, recorridos antes de construir, comprensión de la propuesta, pruebas de humo comerciales.</p></div>
     </div>
     <div class="no-hace"><span class="label">Lo que no hacemos, y está bien saberlo</span><p>Ensayos normativos con certificado: los hace un laboratorio acreditado (ONAC en Colombia). Pruebas con pacientes: requieren comité de ética. Nuestro protocolo sirve para decidir si vale la pena pagar por esos ensayos, y para llegar a ellos con la tarea hecha.</p></div>
   </div>
@@ -814,63 +866,138 @@ a{color:var(--s2v)}
 <section class="slide" id="practica" data-b="p">
   <div class="inner">
     <div class="coord"><span></span><b>MANOS A LA OBRA</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
-    <h2>Cuatro rondas, <span class="cut">un protocolo</span></h2>
-    <div class="mesas">
-      <div><span class="t">10 min</span><h3>1 · El riesgo</h3><p>Tres supuestos y el que más miedo da.</p></div>
-      <div><span class="t">18 min</span><h3>2 · La ficha</h3><p>El protocolo en una página, en el celular o en papel.</p></div>
-      <div><span class="t">10 min</span><h3>3 · Abogado del diablo</h3><p>Otro equipo trata de romperlo.</p></div>
-      <div><span class="t">10 min</span><h3>4 · Al frente</h3><p>Tres equipos lo presentan en dos minutos.</p></div>
+    <h2>Tres estaciones, <span class="cut">una prueba de verdad</span></h2>
+    <p class="lead">Nada de llenar formatos en la silla. Cada equipo va a la estación que responde su supuesto más riesgoso, pide lo que necesita como cualquier usuario del FabLab y se va con un dato medido.</p>
+    <div class="estaciones" id="estaciones">
+      <div class="est" data-est="tangible">
+        <span class="tag t-wood">Tangible · lo que se toca</span>
+        <ul><li><b>Impresión 3D</b> de filamento y resina</li><li><b>Láser CO₂</b>: corta y graba madera, MDF, acrílico, cartón</li><li><b>Láser de fibra</b>: marca metal y plástico</li></ul>
+        <label class="guia"><span>Guía</span><input data-guia="tangible" placeholder="Quien guía"></label>
+        <div class="eq" aria-label="Equipos en Tangible"></div>
+      </div>
+      <div class="est" data-est="mixto">
+        <span class="tag t-amber">Mixto · lo que se mueve</span>
+        <ul><li><b>Robots</b>: Unitree Go2 y G1 EDU</li><li><b>Electrónica</b>: sensores, microcontroladores, medición y soldadura</li></ul>
+        <label class="guia"><span>Guía</span><input data-guia="mixto" placeholder="Quien guía"></label>
+        <div class="eq" aria-label="Equipos en Mixto"></div>
+      </div>
+      <div class="est" data-est="intangible">
+        <span class="tag t-virtual">Intangible · lo que se vive</span>
+        <ul><li><b>Realidad virtual</b>: 12 visores Meta Quest</li><li><b>Gamificación</b>: retos con QR</li><li><b>Software</b>: prototipos, apps y pruebas de uso</li></ul>
+        <label class="guia"><span>Guía</span><input data-guia="intangible" placeholder="Quien guía"></label>
+        <div class="eq" aria-label="Equipos en Intangible"></div>
+      </div>
     </div>
-    <div class="qr">
-      <div class="cod" id="qr" aria-label="Código QR para abrir esta presentación en el celular"></div>
-      <div style="display:grid;gap:6px"><span class="label">Abran esto en el celular</span><span class="url" id="qrUrl"></span><p class="soft" style="font-size:15px">La ficha queda guardada en su teléfono y se puede descargar o imprimir al final.</p></div>
+    <div class="reparto no-print">
+      <button class="btn solid" type="button" data-todos="">Según su proyecto</button>
+      <button class="btn" type="button" data-todos="tangible">Todos a Tangible</button>
+      <button class="btn" type="button" data-todos="mixto">Todos a Mixto</button>
+      <button class="btn" type="button" data-todos="intangible">Todos a Intangible</button>
+      <span class="mono soft">Toquen un equipo para pasarlo a la siguiente estación.</span>
+    </div>
+    <div class="mesas">
+      <div><span class="t">7 min</span><h3>1 · Pedirlo</h3><p>La hipótesis en una línea y el pedido hecho en fablabean.com.</p></div>
+      <div><span class="t">30 min</span><h3>2 · Probarlo</h3><p>Prueba relámpago en la estación, con el guía.</p></div>
+      <div><span class="t">10 min</span><h3>3 · Contarlo</h3><p>Un equipo por estación: lo que midieron en cuatro frases.</p></div>
+      <div><span class="t">5 min</span><h3>4 · Lo siguiente</h3><p>La próxima prueba, ya pedida.</p></div>
     </div>
   </div>
 </section>
 
-<section class="slide" id="ronda1" data-b="p">
+<section class="slide" id="pedido" data-b="p">
   <div class="inner">
-    <div class="coord"><span></span><b>RONDA 1 · EL RIESGO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <div class="coord"><span></span><b>RONDA 1 · PEDIRLO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
     <div class="ronda">
-      <div style="display:grid;gap:20px">
-        <h2>¿Qué tiene que <span class="cut">ser verdad?</span></h2>
+      <div style="display:grid;gap:16px">
+        <h2>Pídanlo <span class="cut">como cualquier usuario</span></h2>
         <ol class="pasos">
-          <li><div><b>Escriban tres supuestos</b><span>Uno técnico, uno de uso y uno comercial. «Creemos que…»</span></div></li>
-          <li><div><b>Ubíquenlos en el mapa</b><span>¿Qué tan grave si es falso? ¿Cuánta evidencia tienen hoy?</span></div></li>
-          <li><div><b>Escojan uno</b><span>El de la esquina naranja. Ese es el que van a probar.</span></div></li>
+          <li><div><b>La hipótesis en una línea</b><span>«Creemos que ___. Lo sabremos cuando ___ llegue a ___ en ___ intentos.»</span></div></li>
+          <li><div><b>Entren a fablabean.com</b><span>Con el carné digital Ean o con un código que llega al correo.</span></div></li>
+          <li><div><b>Escriban lo que quieren probar</b><span>La guía de reservas les dice por cuál puerta entrar.</span></div></li>
+          <li><div><b>Hagan el pedido</b><span>El guía de la estación lo aprueba en vivo: así ven el camino completo.</span></div></li>
         </ol>
       </div>
-      <div class="cuenta" data-cuenta="10"><span class="reloj">10:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+      <div style="display:grid;gap:18px">
+        <div class="cuenta" data-cuenta="7"><span class="reloj">7:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+        <div class="qr dos">
+          <div><div class="cod" data-qr="https://fablabean.com" aria-label="Código QR de fablabean.com"></div><span class="label">fablabean.com</span></div>
+          <div><div class="cod" data-qr="ficha" aria-label="Código QR de la ficha"></div><span class="label">La ficha del equipo</span></div>
+        </div>
+      </div>
     </div>
+    <div class="puertas">
+      <div><span class="q">«Yo lo hago»</span><h3>Hago mi pieza</h3><p>Una máquina por un rato. Sin certifab, va con alguien del equipo al lado.</p></div>
+      <div><span class="q">«Necesito con qué»</span><h3>Herramientas</h3><p>Kits de electrónica, sensores, visores, cámaras.</p></div>
+      <div><span class="q">«Necesito dónde»</span><h3>Un espacio</h3><p>Una mesa o una zona para montar la prueba.</p></div>
+      <div><span class="q">«No sé cómo»</span><h3>Asesoría</h3><p>Diseñar el montaje con quien conoce el equipo.</p></div>
+    </div>
+    <div class="take"><span class="label">El pedido de <span data-p="n"></span> · estación <span data-p="estN"></span></span><p data-p="pedido"></p></div>
+    <p class="mono soft">Los robots también se pueden pedir sin certifab: la reserva pasa por la aprobación del laboratorio.</p>
+  </div>
+</section>
+
+<section class="slide" id="prueba" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>RONDA 2 · PRUEBA RELÁMPAGO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <div class="ronda">
+      <div style="display:grid;gap:12px">
+        <h2>Treinta minutos, <span class="cut">un dato medido</span></h2>
+        <p class="lead">Mínimo 10 intentos o 5 personas. Anoten cada intento, también los que fallan. Un resultado rojo también cuenta como avance.</p>
+      </div>
+      <div class="cuenta" data-cuenta="30" data-fases="Montar:5,Probar:20,Anotar:5"><div style="display:grid;gap:6px"><span class="reloj">30:00</span><span class="fase"></span></div><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+    </div>
+    <div class="recetas" id="recetas">
+      <div class="col" data-est="tangible">
+        <span class="tag t-wood">Tangible</span>
+        <div class="rec"><b>Ajuste y tolerancias</b><span class="eqp">Impresión 3D</span><p>La pieza en tres holguras (0,2 · 0,3 · 0,4 mm). ¿Cuál encaja, cierra o sella 10 de 10 veces?</p></div>
+        <div class="rec"><b>Maqueta que se carga</b><span class="eqp">Láser CO₂</span><p>A escala, en cartón o MDF, en minutos. Cargarla por escalones, dejarla caer, abrirla: ¿dónde cede?</p></div>
+        <div class="rec"><b>Marca que se lee</b><span class="eqp">Láser de fibra</span><p>Lote o QR marcado en metal o plástico. ¿Se sigue leyendo después de 20 pasadas de lija?</p></div>
+      </div>
+      <div class="col" data-est="mixto">
+        <span class="tag t-amber">Mixto</span>
+        <div class="rec"><b>¿El sensor repite?</b><span class="eqp">Electrónica</span><p>30 lecturas seguidas de lo mismo. ¿Cuánto varían? Ese número es la repetibilidad.</p></div>
+        <div class="rec"><b>¿Detecta lo que debe?</b><span class="eqp">Electrónica y cámara</span><p>20 casos con el evento y 20 sin él. Contar falsos positivos y falsos negativos.</p></div>
+        <div class="rec"><b>¿Cómo reacciona la gente?</b><span class="eqp">Robots Go2 y G1</span><p>Un dispositivo que se mueve cerca de 5 personas: ¿a qué distancia se incomodan? ¿Entienden su señal?</p></div>
+      </div>
+      <div class="col" data-est="intangible">
+        <span class="tag t-virtual">Intangible</span>
+        <div class="rec"><b>Recorrerlo antes de hacerlo</b><span class="eqp">Realidad virtual</span><p>El producto o el espacio a escala real. 5 personas: ¿encuentran lo que buscan y en cuánto tiempo?</p></div>
+        <div class="rec"><b>¿Se entiende la promesa?</b><span class="eqp">Gamificación</span><p>Un reto con QR. ¿En cuántos segundos explica una persona qué hace el producto? ¿Cuál de dos mensajes escoge?</p></div>
+        <div class="rec"><b>¿Lo usan sin ayuda?</b><span class="eqp">Software</span><p>5 personas de otros equipos, 3 tareas, cero ayuda. Tareas completadas, tiempo y errores.</p></div>
+      </div>
+    </div>
+    <div class="take"><span class="label">Prueba relámpago de <span data-p="n"></span> · estación <span data-p="estN"></span></span><p data-p="rel"></p></div>
   </div>
 </section>
 
 <section class="slide" id="ficha" data-b="p">
   <div class="inner">
-    <div class="coord"><span></span><b>RONDA 2 · LA FICHA</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
-    <div class="ronda" style="align-items:start">
-      <div style="display:grid;gap:14px">
-        <h2>Su protocolo <span class="cut">en una página</span></h2>
-        <p class="plantilla">Creemos que <u>quién / qué</u> logra <u>resultado</u>.<br>Lo sabremos cuando <u>métrica</u> llegue a <u>umbral</u><br>en <u>n</u> repeticiones, bajo <u>condiciones</u>.</p>
-      </div>
-      <div class="cuenta" data-cuenta="18"><span class="reloj">18:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+    <div class="coord"><span></span><b>LA FICHA</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <div class="ficha-cab">
+      <h2>Antes y después <span class="cut">de probar</span></h2>
+      <p class="plantilla">Creemos que <u>quién / qué</u> logra <u>resultado</u>.<br>Lo sabremos cuando <u>métrica</u> llegue a <u>umbral</u> en <u>n</u> intentos.</p>
     </div>
     <form class="form" id="form" autocomplete="off" onsubmit="return false">
       <label><span>Proyecto</span><select name="proyecto" id="fProy"></select></label>
-      <label><span>Fecha de la primera prueba</span><input type="date" name="fecha"></label>
-      <label class="full"><span>Promesa <small>· la frase que le dicen al cliente</small></span><input name="promesa"></label>
+      <label><span>Estación</span><select name="estacion"><option value="tangible">Tangible</option><option value="mixto">Mixto</option><option value="intangible">Intangible</option></select></label>
+      <h3 class="full sub">Antes de probar</h3>
       <label><span>Supuesto más riesgoso</span><textarea name="riesgo"></textarea></label>
       <label><span>Hipótesis <small>· creemos que… lo sabremos cuando…</small></span><textarea name="hip"></textarea></label>
       <label><span>Métrica</span><input name="metrica"></label>
       <label><span>Umbral</span><input name="umbral"></label>
-      <label><span>Variables <small>· muevo / mido / dejo quieto</small></span><textarea name="variables"></textarea></label>
-      <label><span>Muestra <small>· cuántas veces, cuántas unidades, quiénes</small></span><textarea name="muestra"></textarea></label>
-      <label><span>Montaje <small>· instrumentos, soportes, qué del FabLab</small></span><textarea name="montaje"></textarea></label>
-      <label><span>Procedimiento <small>· pasos numerados</small></span><textarea name="pasos"></textarea></label>
+      <label><span>La prueba de hoy <small>· qué, con qué equipo, cuántos intentos</small></span><textarea name="montaje"></textarea></label>
+      <label><span>Lo que pedimos en fablabean.com <small>· y por cuál puerta</small></span><textarea name="pedido"></textarea></label>
       <label><span>Verde · seguir</span><input name="semv"></label>
       <label><span>Ámbar · ajustar</span><input name="sema"></label>
-      <label><span>Rojo · repensar</span><input name="semr"></label>
-      <label><span>Prueba comercial <small>· qué compromiso vamos a pedir</small></span><input name="comercial"></label>
+      <label class="full"><span>Rojo · repensar</span><input name="semr"></label>
+      <h3 class="full sub">Lo que pasó</h3>
+      <label><span>Intentos</span><input type="number" min="1" name="rn"></label>
+      <label><span>Fallaron</span><input type="number" min="0" name="rk"></label>
+      <div class="full afirma"><span class="label">Lo que pueden decir con honestidad</span><span id="fAfirma">Anoten intentos y fallas.</span></div>
+      <label><span>Semáforo</span><select name="decision"><option value="">—</option><option>Verde · seguir</option><option>Ámbar · ajustar</option><option>Rojo · repensar</option></select></label>
+      <label><span>Fecha de la siguiente prueba</span><input type="date" name="fecha"></label>
+      <label><span>Lo que aprendimos</span><textarea name="aprendizaje"></textarea></label>
+      <label><span>La siguiente prueba <small>· y qué le vamos a pedir al FabLab</small></span><textarea name="siguiente"></textarea></label>
       <div class="full form-acc no-print">
         <button class="btn" type="button" id="fEjemplo"><svg class="ic sm"><use href="#i-hoja"/></svg>Partir del ejemplo de mi proyecto</button>
         <button class="btn solid" type="button" id="fBajar">Descargar mi protocolo</button>
@@ -883,40 +1010,25 @@ a{color:var(--s2v)}
   </div>
 </section>
 
-<section class="slide" id="ronda3" data-b="p">
+<section class="slide" id="resultados" data-b="p">
   <div class="inner">
-    <div class="coord"><span></span><b>RONDA 3 · ABOGADO DEL DIABLO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
-    <div class="ronda">
-      <div style="display:grid;gap:18px">
-        <h2>Traten de <span class="cut">romperlo</span></h2>
-        <p class="lead">Cada equipo le pasa su ficha al de al lado. Tienen cinco minutos para encontrarle el hueco con las cartas, y cinco para devolverla con una mejora concreta.</p>
-        <div class="carta" id="carta" aria-live="polite"><span class="label">Carta</span><span class="txt" id="cartaTxt">Saquen una carta.</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap" class="no-print">
-          <button class="btn solid" type="button" id="otraCarta"><svg class="ic sm"><use href="#i-dado"/></svg>Sacar una carta</button>
-          <button class="btn" type="button" id="armaParejas">Armar parejas al azar</button>
-        </div>
-        <div class="parejas" id="parejas"></div>
-      </div>
-      <div class="cuenta" data-cuenta="10"><span class="reloj">10:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
-    </div>
-  </div>
-</section>
-
-<section class="slide" id="ronda4" data-b="p">
-  <div class="inner">
-    <div class="coord"><span></span><b>RONDA 4 · AL FRENTE</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
-    <h2>Dos minutos, <span class="cut">cuatro frases</span></h2>
+    <div class="coord"><span></span><b>RONDA 3 · CONTARLO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <h2>Lo que midieron, <span class="cut">en cuatro frases</span></h2>
     <div class="formato">
-      <div><span class="s">20 s</span><b>Lo que prometemos</b></div>
-      <div><span class="s">30 s</span><b>Lo que más miedo nos da</b></div>
-      <div><span class="s">50 s</span><b>Cómo lo vamos a probar y con qué umbral</b></div>
-      <div><span class="s">20 s</span><b>Qué haremos si sale rojo</b></div>
+      <div><span class="s">20 s</span><b>Probamos ___, ___ veces</b></div>
+      <div><span class="s">20 s</span><b>Falló ___ · semáforo ___</b></div>
+      <div><span class="s">40 s</span><b>Con honestidad podemos decir ___</b></div>
+      <div><span class="s">40 s</span><b>Lo siguiente que le pedimos al FabLab</b></div>
     </div>
     <div class="ronda">
-      <div style="display:grid;gap:12px">
-        <span class="label">Turnos</span>
-        <div class="turnos" id="turnos"><span class="soft" style="border:0;color:var(--ink-soft);font-size:20px;text-decoration:none">La ruleta escoge tres equipos.</span></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap" class="no-print"><button class="btn solid" type="button" id="sacarTurno"><svg class="ic sm"><use href="#i-dado"/></svg>Siguiente equipo</button></div>
+      <div style="display:grid;gap:14px">
+        <span class="label">Un equipo por estación</span>
+        <div class="turnos" id="turnos"><span class="soft" style="border:0;color:var(--ink-soft);font-size:20px;text-decoration:none">La ruleta escoge, rotando las estaciones.</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" class="no-print">
+          <button class="btn solid" type="button" id="sacarTurno"><svg class="ic sm"><use href="#i-dado"/></svg>Siguiente equipo</button>
+          <button class="btn" type="button" id="otraCarta">Pregunta del abogado del diablo</button>
+        </div>
+        <div class="carta" id="carta" aria-live="polite"><span class="label">Para el guía</span><span class="txt" id="cartaTxt">Una pregunta difícil para cada equipo.</span></div>
       </div>
       <div class="cuenta" data-cuenta="2"><span class="reloj">2:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
     </div>
@@ -926,11 +1038,11 @@ a{color:var(--s2v)}
 <section class="slide" id="cierre" data-b="p">
   <div class="inner">
     <div class="coord"><span></span><b>CIERRE</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
-    <h2>Su próxima prueba <span class="cut">ya tiene fecha</span></h2>
+    <h2>Su próxima prueba <span class="cut">ya está pedida</span></h2>
     <div class="cierre-pasos">
-      <div><span class="n">1</span><h3>Pidan la asesoría</h3><p>En fablabean.com, «No sé cómo empezar» → Asesoría. Traigan la ficha de hoy.</p></div>
-      <div><span class="n">2</span><h3>Fabriquen el montaje</h3><p>Soportes, plantillas y versiones del prototipo, con el equipo del laboratorio.</p></div>
-      <div><span class="n">3</span><h3>Corran la prueba</h3><p>Con el semáforo escrito de antemano. El resultado, verde o rojo, es avance.</p></div>
+      <div><span class="n">1</span><h3>El pedido sigue vivo</h3><p>Lo que pidieron hoy en fablabean.com queda en el sistema. Si salió ámbar, pidan la misma prueba con un solo cambio.</p></div>
+      <div><span class="n">2</span><h3>Escalen la prueba</h3><p>De 10 intentos a 30. De la mesa al entorno real. Una asesoría ayuda a diseñar el montaje.</p></div>
+      <div><span class="n">3</span><h3>Vuelvan con el semáforo</h3><p>Escrito antes de probar. Verde o rojo, el resultado es avance.</p></div>
     </div>
     <p style="font-family:var(--f-display);font-weight:900;font-size:clamp(34px,4.6vw,64px);line-height:1;text-transform:uppercase;max-width:20ch">La próxima vez que les pregunten si funciona, <span class="t-s2v">respondan con un número.</span></p>
     <p class="mono soft">FabLab Ean · Edificio Fundadores, piso 3 · fablabean.com</p>
@@ -1195,6 +1307,27 @@ a{color:var(--s2v)}
    comercial:'Cinco productores: precio por hectárea por temporada; pedir anticipo.',
    lab:'carcasa, electrónica, comunicaciones y pruebas de banco',nota:''}
   ];
+  // La estación y la prueba relámpago de cada proyecto, con lo que piden en fablabean.com.
+  var NOMEST={tangible:'Tangible',mixto:'Mixto',intangible:'Intangible'};
+  var EXTRA={
+    'CardioBio':{est:'mixto',rel:'Banco de electrónica: dos electrodos en un vaso con agua y sal, 30 lecturas seguidas con un microcontrolador. ¿Cuánto varían? Luego cambien la sal y vean si la lectura se mueve.',pedido:'Herramientas: kit de electrónica, multímetro y protoboard.'},
+    'EANMOB':{est:'intangible',rel:'Software: dos celulares registran la misma ruta por el piso 10 veces. ¿Cuánto difieren las distancias? Y con 5 personas de la sala: ¿se subirían al carro de un colega verificado que no conocen? Cuenten quién acepta.',pedido:'Un espacio: el pasillo del laboratorio para la ruta · Asesoría sobre el módulo IoT.'},
+    'Prevent Link':{est:'mixto',rel:'Electrónica y cámara: un LED reemplaza el relé de la máquina. 20 intentos con gafas de seguridad bien puestas, 20 sin ellas, 10 mal puestas. Cuenten falsos negativos: uno solo es rojo.',pedido:'Herramientas: gafas de seguridad, cámara web y kit de electrónica.'},
+    'NIUFEX':{est:'tangible',rel:'Impresión 3D: la tapa del contenedor en tres holguras (0,2 · 0,3 · 0,4 mm). Llenen con agua y volteen 10 veces cada una: ¿cuál no gotea?',pedido:'Hago mi pieza: impresora 3D, con acompañamiento si no tienen certifab.'},
+    'Re-Evolución Biomecánica':{est:'tangible',rel:'Láser CO₂: maqueta a escala 1:5 en MDF de 3 mm. Cárguenla con pesas por escalones y midan cuánto cede; inclínenla hasta que se vuelque y anoten el ángulo.',pedido:'Hago mi pieza: corte láser CO₂ · Herramientas: pesas y calibrador.'},
+    'EcoVisión IA':{est:'mixto',rel:'Cámara web y su modelo en un portátil: 30 residuos reales de las canecas del piso, en orden aleatorio. Anoten aciertos por tipo y cuáles se confunden.',pedido:'Herramientas: cámara web y soporte · Un espacio: la mesa de electrónica.'},
+    'Sabbia':{est:'tangible',rel:'Impresión 3D: la pieza que más se daña en campo, en dos versiones. Ciclarla 100 veces a mano y cronometrar a dos personas desmontándola y montándola.',pedido:'Hago mi pieza: impresora 3D.'},
+    'Tótem Inteligente':{est:'mixto',rel:'Electrónica: un medidor USB entre la fuente y el equipo, 10 minutos en reposo y 10 en consulta. Con su batería, ¿cuántas horas de uso dan por día?',pedido:'Herramientas: medidor de consumo USB y multímetro.'},
+    'SOMA':{est:'intangible',rel:'Realidad virtual y un sensor de pulso: dos escenas distintas a 5 personas, en orden al azar. ¿La señal cambia entre escenas más de lo que cambia entre dos visitas a la misma escena?',pedido:'Herramientas: visores Meta Quest y sensor de pulso.'},
+    'ODEM':{est:'intangible',rel:'Software: 5 decisiones de oferta de 2024 que ya tienen resultado. Pidan la predicción al sistema y a una persona de otro equipo, sin mirar el resultado. ¿Quién acierta más?',pedido:'Asesoría: IA aplicada al flujo de datos.'},
+    'HandTalk CB':{est:'intangible',rel:'Cámara web y su modelo: 10 señas hechas por 3 personas que nunca lo han usado, con dos luces distintas. ¿Cuántas acierta?',pedido:'Un espacio con luz controlable · Herramientas: cámara web.'},
+    'Comunicación Sin Barreras':{est:'intangible',rel:'Software: 3 parejas de la sala simulan la consulta sin hablar, con y sin la app. Cuenten instrucciones entendidas (pregunten de vuelta) y minutos.',pedido:'Un espacio: puesto de simulación · Asesoría en experiencia de usuario.'},
+    'Munay':{est:'tangible',rel:'Impresión 3D: dos geometrías del conducto. Con un ventilador y un sensor de flujo del banco, 10 mediciones por geometría: ¿cuánto frena cada una el flujo?',pedido:'Hago mi pieza: impresora 3D · Herramientas: kit de sensores.'},
+    'Bioecoscan':{est:'tangible',rel:'Impresión 3D: la carcasa del nodo con dos cierres distintos y papel absorbente adentro. Sumérjanla 10 minutos, 5 veces. ¿Cuál sale seca por dentro?',pedido:'Hago mi pieza: impresora 3D.'},
+    'Animal&Human Foods':{est:'tangible',rel:'Láser y Cricut: tres empaques en cartón. 5 personas los abren con guantes gruesos (simulan poca fuerza en las manos) y se cronometra. ¿Cuál abren todos?',pedido:'Hago mi pieza: corte láser y Cricut.'},
+    'BRISTOL':{est:'mixto',rel:'Electrónica: un sensor de humedad en tres vasos de tierra (seca, húmeda, encharcada), 10 lecturas en cada uno. ¿Distingue los tres sin que se crucen?',pedido:'Herramientas: kit de sensores y microcontrolador.'}
+  };
+  P.forEach(function(p){var e=EXTRA[p.n]||{};p.est=e.est||p.t;p.rel=e.rel||'';p.pedido=e.pedido||'';p.estN=NOMEST[p.est]});
   var CARTAS=[
     '¿Y si salió bien por casualidad? ¿Cuántas veces lo repiten?',
     '¿Quién decidió ese umbral? ¿El cliente pagaría por él?',
@@ -1210,7 +1343,7 @@ a{color:var(--s2v)}
     '¿Cuánto cuesta y cuánto tarda esta prueba? ¿Hay una más barata que responda lo mismo?'
   ];
   // Minutos de cada lámina, en orden: 15 de intro, 45 de teoría, 55 de práctica.
-  var MIN=['0–2','2–6','6–12','12–15','15–19','19–23','23–27','27–33','33–38','38–42','42–47','47–50','50–54','54–57','57–60','60–62','62–72','72–90','90–100','100–110','110–115'];
+  var MIN=['0–2','2–6','6–12','12–15','15–19','19–23','23–27','27–33','33–38','38–42','42–47','47–50','50–54','54–57','57–60','60–63','63–70','70–100','63–100','100–110','110–115'];
   var TOTAL=115;
 
   function $(s,c){return (c||document).querySelector(s)}
@@ -1248,6 +1381,8 @@ a{color:var(--s2v)}
       el.textContent=p[k]||'';
     });
     pintarTraduce();
+    $$('.area,.recetas .col').forEach(function(x){x.classList.toggle('sel',x.classList.contains(p.est)||x.dataset.est===p.est)});
+    pintarEstaciones();
   }
   function elegir(i){sel=i;guarda('foco',i);pintarFoco()}
 
@@ -1288,6 +1423,11 @@ a{color:var(--s2v)}
 
   // ---------------------------------------------------------- calculadora
   var cN=$('#cN'),cK=$('#cK');
+  function afirma(n,k){
+    if(!(n>=1))return 'Anoten intentos y fallas.';k=Math.max(0,Math.min(n,k||0));
+    if(k===0)return 'Falla menos del '+pct(1-Math.pow(.05,1/n))+' (0 de '+n+')';
+    var w=wilson(k,n);return 'Falla entre '+pct(w[0])+' y '+pct(w[1])+' ('+k+' de '+n+')';
+  }
   function wilson(k,n){var z=1.96,p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [Math.max(0,c-h),Math.min(1,c+h)]}
   function pct(x){var v=x*100;return (v<10?v.toFixed(1):Math.round(v)).toString().replace('.',',')+' %'}
   function calc(){
@@ -1318,6 +1458,8 @@ a{color:var(--s2v)}
     function pinta(){
       var r=fin?Math.max(0,fin-Date.now()):resto;
       rel.textContent=fmt(r);
+      var fz=$('.fase',c);
+      if(fz&&c.dataset.fases){var el=total-r,acc=0,lab='';c.dataset.fases.split(',').forEach(function(x){var q=x.split(':');acc+=+q[1]*60000;if(!lab&&el<acc)lab=q[0]+' · hasta el min '+(acc/60000)});fz.textContent=r===0?'Tiempo':lab}
       c.classList.toggle('corre',!!fin&&r>0);c.classList.toggle('poco',!!fin&&r>0&&r<=60000);c.classList.toggle('fin',r===0);
       go.textContent=fin?'Pausar':(r<total&&r>0?'Seguir':'Iniciar');
       if(fin&&r===0){fin=null;resto=0}
@@ -1327,6 +1469,31 @@ a{color:var(--s2v)}
     setInterval(pinta,250);pinta();
   });
 
+  // ---------------------------------------------------------- estaciones
+  var EST=['tangible','mixto','intangible'];
+  var asig=lee('estaciones',null);
+  function estDe(i){return (asig&&asig[i])||P[i].est}
+  function pintarEstaciones(){
+    $$('#estaciones .est').forEach(function(box){
+      var e=box.dataset.est,eq=$('.eq',box),n=0;eq.innerHTML='';
+      P.forEach(function(p,i){
+        if(estDe(i)!==e)return;n++;
+        var b=document.createElement('button');b.type='button';b.textContent=p.n;b.className=i===sel?'sel':'';
+        b.title='Pasar a la siguiente estación';
+        b.addEventListener('click',function(){asig=asig||{};asig[i]=EST[(EST.indexOf(estDe(i))+1)%3];guarda('estaciones',asig);pintarEstaciones()});
+        eq.appendChild(b);
+      });
+      var c=document.createElement('span');c.className='cuenta-eq';c.textContent=n?n+(n===1?' equipo':' equipos'):'Sin equipos';eq.insertBefore(c,eq.firstChild);
+    });
+  }
+  $$('[data-todos]').forEach(function(b){b.addEventListener('click',function(){
+    var e=b.dataset.todos;asig=null;
+    if(e){asig={};P.forEach(function(_,i){asig[i]=e})}
+    guarda('estaciones',asig);pintarEstaciones();
+  })});
+  var guias=lee('guias',{})||{};
+  $$('[data-guia]').forEach(function(inp){inp.value=guias[inp.dataset.guia]||'';inp.addEventListener('input',function(){guias[inp.dataset.guia]=inp.value;guarda('guias',guias)})});
+
   // ---------------------------------------------------------- abogado del diablo
   var mazo=[];
   $('#otraCarta').addEventListener('click',function(){
@@ -1334,45 +1501,48 @@ a{color:var(--s2v)}
     var c=$('#carta');c.classList.remove('nueva');void c.offsetWidth;c.classList.add('nueva');
     $('#cartaTxt').textContent=mazo.pop();
   });
-  $('#armaParejas').addEventListener('click',function(){
-    var l=P.map(function(p){return p.n});for(var i=l.length-1;i>0;i--){var j=azar(i+1),t=l[i];l[i]=l[j];l[j]=t}
-    // Un círculo: cada equipo revisa al siguiente, así nadie se revisa a sí mismo y nadie queda sin revisor.
-    $('#parejas').innerHTML=l.map(function(n,i){return '<span><b>'+esc(n)+'</b> revisa a '+esc(l[(i+1)%l.length])+'</span>'}).join('');
-  });
 
-  // ---------------------------------------------------------- turnos
-  var yaPasaron=[];
+  // ---------------------------------------------------------- turnos: rotan las estaciones
+  var yaPasaron=[],turnoEst=0;
   $('#sacarTurno').addEventListener('click',function(){
-    var libres=P.map(function(_,i){return i}).filter(function(i){return yaPasaron.indexOf(i)<0});
-    if(!libres.length)return;
-    var t=$('#turnos');if(!yaPasaron.length)t.innerHTML='';
+    var t=$('#turnos'),elegido=null;
+    for(var v=0;v<3&&elegido===null;v++){
+      var e=EST[(turnoEst+v)%3];
+      var libres=P.map(function(_,i){return i}).filter(function(i){return estDe(i)===e&&yaPasaron.indexOf(i)<0});
+      if(libres.length){elegido=libres[azar(libres.length)];turnoEst=(turnoEst+v+1)%3}
+    }
+    if(elegido===null)return;
+    if(!yaPasaron.length)t.innerHTML='';
     $$('span',t).forEach(function(s){s.classList.add('hecho')});
-    var i=libres[azar(libres.length)];yaPasaron.push(i);
-    var s=document.createElement('span');s.textContent=P[i].n;t.appendChild(s);
+    yaPasaron.push(elegido);
+    var s=document.createElement('span');s.textContent=P[elegido].n+' · '+NOMEST[estDe(elegido)];t.appendChild(s);
   });
 
   // ---------------------------------------------------------- la ficha
-  var form=$('#form'),CAMPOS=['proyecto','fecha','promesa','riesgo','hip','metrica','umbral','variables','muestra','montaje','pasos','semv','sema','semr','comercial'];
-  var ETQ={proyecto:'Proyecto',fecha:'Primera prueba',promesa:'Promesa',riesgo:'Supuesto más riesgoso',hip:'Hipótesis',metrica:'Métrica',umbral:'Umbral',variables:'Variables',muestra:'Muestra',montaje:'Montaje',pasos:'Procedimiento',semv:'Verde · seguir',sema:'Ámbar · ajustar',semr:'Rojo · repensar',comercial:'Prueba comercial'};
-  var guardada=lee('ficha',null);
+  var form=$('#form'),CAMPOS=['proyecto','estacion','riesgo','hip','metrica','umbral','montaje','pedido','semv','sema','semr','rn','rk','decision','fecha','aprendizaje','siguiente'];
+  var ETQ={proyecto:'Proyecto',estacion:'Estación',riesgo:'Supuesto más riesgoso',hip:'Hipótesis',metrica:'Métrica',umbral:'Umbral',montaje:'La prueba de hoy',pedido:'Lo que pedimos en fablabean.com',semv:'Verde · seguir',sema:'Ámbar · ajustar',semr:'Rojo · repensar',rn:'Intentos',rk:'Fallaron',afirma:'Lo que podemos decir',decision:'Semáforo',fecha:'Siguiente prueba',aprendizaje:'Lo que aprendimos',siguiente:'La siguiente prueba'};
+  function pintarAfirma(){$('#fAfirma').textContent=afirma(+form.elements.rn.value,+form.elements.rk.value)}
+  var guardada=lee('ficha2',null);
   if(guardada){CAMPOS.forEach(function(k){if(guardada[k]!=null&&form.elements[k])form.elements[k].value=guardada[k]})}
-  else{fProy.value=sel}
+  else{fProy.value=sel;form.elements.estacion.value=P[sel].est}
+  pintarAfirma();
   function datos(){var d={};CAMPOS.forEach(function(k){d[k]=form.elements[k].value});return d}
   var tGuarda;
-  form.addEventListener('input',function(){clearTimeout(tGuarda);tGuarda=setTimeout(function(){guarda('ficha',datos());$('#fEstado').textContent='Guardado en este dispositivo'},400)});
-  fProy.addEventListener('change',function(){if(fProy.value!=='otro')elegir(+fProy.value)});
+  form.addEventListener('input',function(){pintarAfirma();clearTimeout(tGuarda);tGuarda=setTimeout(function(){guarda('ficha2',datos());$('#fEstado').textContent='Guardado en este dispositivo'},400)});
+  fProy.addEventListener('change',function(){if(fProy.value!=='otro'){elegir(+fProy.value);form.elements.estacion.value=estDe(+fProy.value)}});
   $('#fEjemplo').addEventListener('click',function(){
     var i=fProy.value==='otro'?sel:+fProy.value,p=P[i];
-    var lleno=['promesa','riesgo','hip','metrica','umbral'].some(function(k){return form.elements[k].value.trim()});
+    var lleno=['riesgo','hip','metrica','umbral','montaje'].some(function(k){return form.elements[k].value.trim()});
     if(lleno&&!confirm('Esto reemplaza lo que ya escribieron por el ejemplo de '+p.n+'. ¿Seguir?'))return;
-    ['promesa','riesgo','hip','metrica','umbral','variables','muestra','montaje','semv','sema','semr','comercial'].forEach(function(k){form.elements[k].value=p[k]||''});
-    form.elements.pasos.value=p.pasos.map(function(x,j){return (j+1)+'. '+x}).join('\n');
-    guarda('ficha',datos());$('#fEstado').textContent='Ejemplo cargado: ahora háganlo suyo';
+    ['riesgo','hip','metrica','umbral','pedido','semv','sema','semr'].forEach(function(k){form.elements[k].value=p[k]||''});
+    form.elements.montaje.value=p.rel;form.elements.estacion.value=estDe(i);
+    guarda('ficha2',datos());$('#fEstado').textContent='Ejemplo cargado: ahora háganlo suyo';
   });
   function nombreProy(){var v=form.elements.proyecto.value;return v==='otro'||v===''?'Mi proyecto':P[+v].n}
+  function filas(){var d=datos();d.estacion=NOMEST[d.estacion]||d.estacion;var r=[];CAMPOS.slice(1).forEach(function(k){r.push([ETQ[k],d[k]]);if(k==='rk')r.push([ETQ.afirma,$('#fAfirma').textContent])});return r}
   function texto(){
-    var d=datos(),l=['PROTOCOLO DE PRUEBA v1 · '+nombreProy(),'Science2Venture · FabLab Ean · 3 de diciembre de 2026',''];
-    CAMPOS.slice(1).forEach(function(k){l.push(ETQ[k].toUpperCase());l.push((d[k]||'—').trim());l.push('')});
+    var l=['PROTOCOLO DE PRUEBA v1 · '+nombreProy(),'Science2Venture · FabLab Ean · 3 de diciembre de 2026',''];
+    filas().forEach(function(f){l.push(f[0].toUpperCase());l.push((f[1]||'—').trim());l.push('')});
     return l.join('\n');
   }
   $('#fBajar').addEventListener('click',function(){
@@ -1381,17 +1551,18 @@ a{color:var(--s2v)}
     document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
   });
   $('#fImprimir').addEventListener('click',function(){
-    var d=datos(),h='<h1>Protocolo de prueba v1 · '+esc(nombreProy())+'</h1><dl>';
-    CAMPOS.slice(1).forEach(function(k){h+='<dt>'+ETQ[k]+'</dt><dd>'+esc(d[k]||'—')+'</dd>'});
+    var h='<h1>Protocolo de prueba v1 · '+esc(nombreProy())+'</h1><dl>';
+    filas().forEach(function(f){h+='<dt>'+f[0]+'</dt><dd>'+esc(f[1]||'—')+'</dd>'});
     $('#paraImprimir').innerHTML=h+'</dl>';window.print();
   });
-  $('#fBorrar').addEventListener('click',function(){if(!confirm('¿Borrar la ficha de este dispositivo?'))return;form.reset();fProy.value=sel;guarda('ficha',null);$('#fEstado').textContent='Ficha en blanco'});
+  $('#fBorrar').addEventListener('click',function(){if(!confirm('¿Borrar la ficha de este dispositivo?'))return;form.reset();fProy.value=sel;form.elements.estacion.value=estDe(sel);guarda('ficha2',null);pintarAfirma();$('#fEstado').textContent='Ficha en blanco'});
 
   // ---------------------------------------------------------- QR
-  var url=location.href.split('#')[0]+'#ficha';
-  $('#qrUrl').textContent=url.replace(/^https?:\/\//,'');
-  try{var q=qrcode(0,'M');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
-  catch(_){$('#qr').style.display='none'}
+  $$('[data-qr]').forEach(function(el){
+    var u=el.dataset.qr==='ficha'?location.href.split('#')[0]+'#ficha':el.dataset.qr;
+    try{var q=qrcode(0,'M');q.addData(u);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+    catch(_){el.style.display='none'}
+  });
 
   // ---------------------------------------------------------- navegación
   var slides=$$('section.slide'),rail=$('#rail'),hud=$('#hud');
