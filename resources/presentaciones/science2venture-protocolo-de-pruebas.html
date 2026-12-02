@@ -1,0 +1,1458 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Funciona? Demuéstralo</title>
+<meta name="description" content="Diseño de protocolo de pruebas técnicas en prototipos funcionales (validación técnico-comercial). Entrenamiento EAN Science2Venture, cohorte I 2026, en el FabLab Ean.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="¿Funciona? Demuéstralo · Science2Venture en el FabLab Ean">
+<meta property="og:description" content="Cómo diseñar la prueba que convence a un cliente, a un inversionista y a ti mismo.">
+<meta property="og:type" content="website">
+<style>body{margin:0}</style>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@500;700;900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Una mesa de ensayo: grafito con cuadrícula, acentos del color de Science2Venture.
+   Verde-agua = pasa; ámbar = ajustar; naranja = falla. Así se lee el semáforo en toda la presentación. */
+:root{
+  --mat:#2b2f33;
+  --mat-deep:#1e2124;
+  --grid:rgba(220,236,236,.05);
+  --grid-strong:rgba(220,236,236,.11);
+  --ink:#f1f4f3;
+  --ink-soft:#b3bec0;
+  --s2v:#46c3c5;          /* el turquesa de Science2Venture: lo que pasa la prueba */
+  --s2v-deep:#1f5d5f;
+  --amber:#f1c84a;        /* ajustar */
+  --laser:#ff7a3d;        /* falla */
+  --wood:#e6c697;         /* tangible */
+  --virtual:#9db2ff;      /* intangible */
+  --fab:#00a599;
+  --card:rgba(18,21,24,.66);
+  --line:rgba(220,236,236,.2);
+  --f-display:"Big Shoulders Display","Arial Narrow",Impact,sans-serif;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-snap-type:y proximity;scroll-behavior:smooth;background:var(--mat-deep)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{
+  background:var(--mat);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.55;
+  background-image:
+    linear-gradient(var(--grid-strong) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid-strong) 1px,transparent 1px),
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:100px 100px,100px 100px,20px 20px,20px 20px;
+  background-attachment:fixed;
+}
+.ruler{position:fixed;left:0;top:0;bottom:0;width:14px;z-index:5;pointer-events:none;
+  background:
+    repeating-linear-gradient(to bottom,var(--ink-soft) 0 1px,transparent 1px 10px) left/6px 100% no-repeat,
+    repeating-linear-gradient(to bottom,var(--ink) 0 1px,transparent 1px 50px) left/11px 100% no-repeat;
+  opacity:.3}
+
+section.slide{
+  min-height:100svh;scroll-snap-align:start;position:relative;
+  display:flex;flex-direction:column;justify-content:center;
+  padding-block:72px 72px;
+  padding-left:max(40px,env(safe-area-inset-left,0px));
+  padding-right:max(76px,env(safe-area-inset-right,0px));
+}
+@media (max-width:760px){section.slide{padding-left:max(24px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:56px 64px}}
+.inner{max-width:1160px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+
+.coord{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--ink-soft);display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.coord b{color:var(--s2v);font-weight:600}
+.coord .min{border:1px solid var(--line);padding:2px 8px;border-radius:2px}
+.coord .blq{font-weight:600}
+.blq.intro{color:var(--wood)} .blq.teoria{color:var(--virtual)} .blq.practica{color:var(--amber)}
+
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:.95;letter-spacing:.005em}
+h1{font-size:clamp(58px,10.5vw,156px);font-weight:900;text-transform:uppercase;line-height:1}
+h2{font-size:clamp(40px,6vw,84px);font-weight:900;text-transform:uppercase}
+h3{font-size:clamp(22px,2.2vw,30px);font-weight:700;text-transform:uppercase;line-height:1.05}
+p{margin:0}
+.lead{font-size:clamp(18px,1.6vw,22px);max-width:64ch}
+.soft{color:var(--ink-soft)}
+.mono{font-family:var(--f-mono);font-size:13px;letter-spacing:.04em}
+.label{font-family:var(--f-mono);font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--ink-soft)}
+.t-s2v{color:var(--s2v)} .t-amber{color:var(--amber)} .t-laser{color:var(--laser)} .t-wood{color:var(--wood)} .t-virtual{color:var(--virtual)}
+
+.cut{position:relative;display:inline-block}
+.cut::after{content:"";position:absolute;left:0;bottom:-10px;height:3px;width:0;background:var(--s2v);box-shadow:0 0 14px var(--s2v)}
+.slide.on .cut::after{animation:cut 1.1s cubic-bezier(.6,0,.2,1) .15s forwards}
+@keyframes cut{to{width:100%}}
+
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:980px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.g2,.g3,.g4{grid-template-columns:minmax(0,1fr)}}
+.piece{background:var(--card);border:1px solid var(--line);padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.piece p{color:var(--ink-soft);font-size:15.5px}
+.tag{display:inline-block;align-self:flex-start;font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border:1px solid currentColor}
+
+/* Íconos de línea */
+.ic{width:34px;height:34px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:22px;height:22px}
+
+/* Caja «Para llevar» y caja «A la sala» */
+.take{border:1.5px dashed var(--s2v);padding:16px 22px;max-width:820px;background:rgba(70,195,197,.07);display:grid;gap:4px}
+.take .label{color:var(--s2v)}
+.take p{font-size:clamp(17px,1.5vw,20px)}
+.sala{display:flex;gap:14px 18px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:var(--mat-deep);padding:12px 16px;max-width:980px}
+.sala .q{flex:1 1 360px;min-width:0;font-size:16.5px}
+.sala .q::before{content:"A la sala · ";font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber)}
+.sala .quien{font-family:var(--f-display);font-weight:700;font-size:24px;text-transform:uppercase;color:var(--amber);min-width:6ch}
+.btn{font-family:var(--f-mono);font-size:13px;letter-spacing:.04em;background:transparent;color:var(--ink);border:1px solid var(--line);padding:7px 12px;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{border-color:var(--s2v);color:var(--s2v)}
+.btn:focus-visible{outline:2px solid var(--s2v);outline-offset:2px}
+.btn.solid{background:var(--s2v);color:var(--mat-deep);border-color:var(--s2v);font-weight:600}
+.btn.solid:hover{background:transparent;color:var(--s2v)}
+
+/* Portada */
+.hero h1 .q{color:var(--s2v)}
+.hero .meta{font-family:var(--f-mono);font-size:14px;letter-spacing:.06em;display:flex;gap:10px 28px;flex-wrap:wrap}
+.hero .meta span::before{content:"+ ";color:var(--s2v)}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand svg{width:46px;height:46px;flex:none}
+.brand svg rect{fill:var(--fab)}
+.brand .nm{font-size:clamp(22px,2.6vw,30px);letter-spacing:.06em;white-space:nowrap}
+.brand .x{color:var(--ink-soft);font-family:var(--f-mono);font-size:14px}
+.brand .s2v{font-family:var(--f-display);font-weight:900;font-size:clamp(24px,2.8vw,34px);letter-spacing:.02em}
+.brand .s2v i{font-style:normal;color:var(--s2v)}
+.subtit{font-family:var(--f-display);font-weight:700;font-size:clamp(24px,2.6vw,36px);line-height:1.05;text-transform:uppercase;max-width:30ch}
+.subtit small{display:block;max-width:none;font-family:var(--f-body);font-weight:400;text-transform:none;font-size:clamp(16px,1.4vw,19px);color:var(--ink-soft);margin-top:6px}
+.reticle{position:absolute;right:max(90px,env(safe-area-inset-right,0px));top:96px;width:120px;height:120px;border:1px solid var(--line);border-radius:50%;opacity:.8}
+.reticle::before,.reticle::after{content:"";position:absolute;background:var(--s2v)}
+.reticle::before{left:50%;top:-16px;bottom:-16px;width:1px}
+.reticle::after{top:50%;left:-16px;right:-16px;height:1px}
+.reticle span{position:absolute;inset:28px;border:1px dashed var(--s2v);border-radius:50%;animation:giro 14s linear infinite}
+@keyframes giro{to{transform:rotate(360deg)}}
+@media (max-width:860px){.reticle{display:none}}
+
+/* La pregunta: débil frente a fuerte */
+.versus{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:22px;align-items:stretch}
+@media (max-width:860px){.versus{grid-template-columns:minmax(0,1fr)}.versus .vs{justify-self:center}}
+.resp{border:2px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.resp.debil{border-color:var(--laser);border-style:dashed}
+.resp.fuerte{border-color:var(--s2v);background:rgba(70,195,197,.06)}
+.resp .dice{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,2.8vw,40px);line-height:1.05;text-transform:uppercase}
+.resp ul{margin:0;padding-left:18px;color:var(--ink-soft);display:grid;gap:4px;font-size:15.5px}
+.vs{align-self:center;font-family:var(--f-display);font-weight:900;font-size:48px;color:var(--ink-soft)}
+.quien-pregunta{display:flex;gap:10px;flex-wrap:wrap}
+.quien-pregunta span{display:inline-flex;gap:8px;align-items:center;border:1px solid var(--line);padding:6px 12px;font-family:var(--f-mono);font-size:13px}
+
+/* Sus proyectos */
+.proys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:1060px){.proys{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.proys{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:440px){.proys{grid-template-columns:minmax(0,1fr)}}
+.proy{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--line);background:var(--card);padding:9px 12px;display:flex;flex-direction:column;gap:3px;min-width:0;transition:transform .15s,border-color .15s,background .15s}
+.proy:hover{transform:translateY(-2px);border-color:var(--ink-soft)}
+.proy:focus-visible{outline:2px solid var(--s2v);outline-offset:2px}
+.proy .nm{font-family:var(--f-display);font-weight:700;font-size:22px;text-transform:uppercase;line-height:1}
+.proy .ds{font-size:13px;color:var(--ink-soft);line-height:1.35}
+.proy .ty{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase}
+.proy.sel{border:2px solid var(--s2v);background:rgba(70,195,197,.13)}
+.proy.giro{border-color:var(--amber);background:rgba(241,200,74,.14)}
+.ty.tangible{color:var(--wood)} .ty.mixto{color:var(--amber)} .ty.intangible{color:var(--virtual)}
+.foco{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-family:var(--f-mono);font-size:13px;color:var(--ink-soft)}
+.foco b{font-family:var(--f-display);font-size:26px;text-transform:uppercase;color:var(--s2v);letter-spacing:.01em}
+
+/* Plan del día */
+.plan3{display:grid;grid-template-columns:15fr 45fr 55fr;gap:0;border:1px solid var(--line)}
+@media (max-width:860px){.plan3{grid-template-columns:minmax(0,1fr)}}
+.plan3 > div{padding:20px;display:flex;flex-direction:column;gap:8px;border-right:1px solid var(--line);min-width:0}
+.plan3 > div:last-child{border-right:0}
+.plan3 .big{font-family:var(--f-display);font-weight:900;font-size:clamp(52px,6vw,88px);line-height:.85}
+.plan3 p{color:var(--ink-soft);font-size:15px}
+.plan3 .i{border-top:6px solid var(--wood)} .plan3 .t{border-top:6px solid var(--virtual)} .plan3 .p{border-top:6px solid var(--amber)}
+.salen{display:flex;gap:12px;flex-wrap:wrap}
+.salen span{display:inline-flex;gap:10px;align-items:center;border:1px solid var(--s2v);padding:10px 14px;color:var(--ink)}
+.salen .ic{color:var(--s2v);width:26px;height:26px}
+
+/* TRL */
+.trl{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;align-items:end}
+.trl .n{display:flex;flex-direction:column;gap:6px;min-width:0}
+.trl .bar{background:var(--line)}
+.trl .num{font-family:var(--f-display);font-weight:900;font-size:clamp(28px,3vw,40px);line-height:1}
+.trl .ds{font-size:12.5px;color:var(--ink-soft);line-height:1.3;min-height:3.9em}
+.trl .n.r1 .bar{background:var(--wood)} .trl .n.r2 .bar{background:var(--s2v)} .trl .n.r3 .bar{background:var(--virtual)}
+.trl .n.r2 .num{color:var(--s2v)}
+.rutas{display:grid;grid-template-columns:3fr 3fr 3fr;gap:4px}
+.rutas > div{border-top:2px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.rutas .r1{border-color:var(--wood)} .rutas .r2{border-color:var(--s2v);background:rgba(70,195,197,.06)} .rutas .r3{border-color:var(--virtual)}
+.rutas h3{font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-family:var(--f-mono);font-size:11.5px;border:1px solid var(--line);padding:2px 7px;white-space:nowrap}
+.chips span.sel{border-color:var(--s2v);color:var(--s2v)}
+@media (max-width:760px){.trl{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:16px}.rutas{grid-template-columns:minmax(0,1fr)}}
+
+/* Verificar / validar */
+.vv{width:100%;height:auto;display:block;max-width:1060px}
+.vv .caja{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.vv .v1{stroke:var(--virtual)} .vv .v2{stroke:var(--s2v)}
+.vv text{fill:var(--ink);font-family:var(--f-body);font-size:16px}
+.vv .tt{font-family:var(--f-display);font-weight:900;font-size:30px;text-transform:uppercase}
+.vv .mm{font-family:var(--f-mono);font-size:13px;fill:var(--ink-soft)}
+.vv .fl{stroke:var(--ink-soft);stroke-width:1.6;fill:none;marker-end:url(#punta)}
+.vv .puente{stroke:var(--amber);stroke-width:2.4;fill:none;stroke-dasharray:7 6}
+.vv .am{fill:var(--amber);font-family:var(--f-mono);font-size:13px}
+
+/* Mapa de supuestos */
+.mapa{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:30px;align-items:center}
+@media (max-width:900px){.mapa{grid-template-columns:minmax(0,1fr)}}
+.cuad{width:100%;height:auto;display:block;max-width:560px}
+.cuad .cel{fill:var(--card);stroke:var(--line)}
+.cuad .hot{fill:rgba(255,122,61,.16);stroke:var(--laser);stroke-width:2}
+.cuad text{fill:var(--ink);font-family:var(--f-body);font-size:15px}
+.cuad .ti{font-family:var(--f-display);font-weight:700;font-size:22px;text-transform:uppercase}
+.cuad .ax{font-family:var(--f-mono);font-size:12px;fill:var(--ink-soft);letter-spacing:.08em}
+.cuad .hot-t{fill:var(--laser)}
+.riesgo-box{border-left:4px solid var(--laser);padding:6px 0 6px 18px;display:grid;gap:8px}
+.riesgo-box .label{color:var(--laser)}
+.riesgo-box .txt{font-family:var(--f-display);font-weight:700;font-size:clamp(24px,2.4vw,32px);line-height:1.08;text-transform:uppercase}
+
+/* Anatomía del protocolo */
+.anat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line);counter-reset:a}
+@media (max-width:980px){.anat{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.anat{grid-template-columns:minmax(0,1fr)}}
+.anat > div{padding:18px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0;position:relative}
+.anat > div:nth-child(4n){border-right:0}
+.anat > div:nth-child(n+5){border-bottom:0}
+@media (max-width:980px){.anat > div{border-right:1px solid var(--line)!important;border-bottom:1px solid var(--line)!important}}
+.anat .k{font-family:var(--f-display);font-weight:900;font-size:44px;line-height:.9;color:var(--s2v)}
+.anat h3{font-size:22px}
+.anat p{font-size:14.5px;color:var(--ink-soft)}
+.anat .ej{font-family:var(--f-mono);font-size:12px;color:var(--amber);margin-top:auto;border-top:1px dashed var(--line);padding-top:8px}
+.anat .ic{color:var(--ink-soft);position:absolute;right:14px;top:16px}
+
+/* Promesa → métrica */
+.traduce{display:grid;gap:0;border-top:1px solid var(--line)}
+.traduce .fila{display:grid;grid-template-columns:minmax(0,4fr) 30px minmax(0,4fr) minmax(0,3fr);gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.traduce .fila.cab{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);padding:8px 0}
+.traduce .pr{font-style:italic}
+.traduce .pr small{display:block;font-style:normal;font-family:var(--f-mono);font-size:11.5px;color:var(--ink-soft);margin-top:2px}
+.traduce .fl{color:var(--s2v);font-family:var(--f-mono)}
+.traduce .um{font-family:var(--f-mono);font-size:13.5px;color:var(--s2v)}
+.traduce .fila.suyo{background:rgba(70,195,197,.07);outline:1px solid var(--s2v);padding-inline:12px}
+@media (max-width:760px){.traduce .fila{grid-template-columns:minmax(0,1fr)}.traduce .fila .fl{display:none}.traduce .fila.cab{display:none}}
+
+/* Tipos de prueba */
+.tipos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:980px){.tipos{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.tipos{grid-template-columns:minmax(0,1fr)}}
+.tipo{border:1px solid var(--line);background:var(--card);padding:16px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.tipo .ic{color:var(--s2v)}
+.tipo.com .ic{color:var(--amber)}
+.tipo h3{font-size:21px}
+.tipo p{font-size:14px;color:var(--ink-soft)}
+.tipo .pq{font-family:var(--f-mono);font-size:12px;color:var(--ink);margin-top:auto}
+
+/* Calculadora */
+.calc{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px;align-items:start}
+@media (max-width:900px){.calc{grid-template-columns:minmax(0,1fr)}}
+.entrada{display:grid;gap:14px;border:1px solid var(--line);background:var(--card);padding:20px}
+.entrada label{display:grid;gap:6px;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+.entrada input[type=number]{font-family:var(--f-display);font-weight:900;font-size:44px;background:var(--mat-deep);color:var(--ink);border:1px solid var(--line);padding:4px 12px;width:100%;max-width:220px}
+.entrada input:focus-visible{outline:2px solid var(--s2v);outline-offset:1px}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.salida{display:grid;gap:16px}
+.salida .frase{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,3vw,42px);line-height:1.05;text-transform:uppercase}
+.salida .frase b{color:var(--s2v)}
+.regla{position:relative;height:56px;border:1px solid var(--line);background:var(--mat-deep)}
+.regla .int{position:absolute;top:10px;bottom:10px;background:rgba(70,195,197,.35);border:1px solid var(--s2v);transition:left .3s,width .3s}
+.regla .pt{position:absolute;top:4px;bottom:4px;width:3px;background:var(--ink);transition:left .3s}
+.regla-ej{display:flex;justify-content:space-between;font-family:var(--f-mono);font-size:11px;color:var(--ink-soft)}
+.tabla3{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line)}
+.tabla3 div{padding:10px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.tabla3 div:last-child{border-right:0}
+.tabla3 .a{font-family:var(--f-mono);font-size:12px;color:var(--ink-soft)}
+.tabla3 .b{font-family:var(--f-display);font-weight:900;font-size:30px;color:var(--s2v);line-height:1}
+@media (max-width:520px){.tabla3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Semáforo */
+.sem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:860px){.sem{grid-template-columns:minmax(0,1fr)}}
+.luz{border:2px solid currentColor;padding:18px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.luz .foco-l{width:38px;height:38px;border-radius:50%;background:currentColor;box-shadow:0 0 24px currentColor}
+.luz h3{font-size:26px}
+.luz p{color:var(--ink);font-size:15.5px}
+.luz .suyo{font-family:var(--f-mono);font-size:12.5px;color:var(--ink-soft);border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+.luz.v{color:var(--s2v)} .luz.a{color:var(--amber)} .luz.r{color:var(--laser)}
+
+/* Escalera de compromiso */
+.escalera{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:start}
+.escalera .e{display:grid;grid-template-rows:180px auto auto;gap:6px;min-width:0}
+.escalera .bar{align-self:end}
+.escalera .bar{background:var(--s2v)}
+.escalera .e:nth-child(1) .bar{height:8px;background:var(--laser)}
+.escalera .e:nth-child(2) .bar{height:20px;background:var(--laser)}
+.escalera .e:nth-child(3) .bar{height:44px;background:var(--amber)}
+.escalera .e:nth-child(4) .bar{height:72px;background:var(--amber)}
+.escalera .e:nth-child(5) .bar{height:102px}
+.escalera .e:nth-child(6) .bar{height:136px}
+.escalera .e:nth-child(7) .bar{height:176px}
+.escalera .nm{font-family:var(--f-display);font-weight:700;font-size:clamp(17px,1.6vw,22px);text-transform:uppercase;line-height:1.02}
+.escalera .mo{font-family:var(--f-mono);font-size:11px;color:var(--ink-soft);letter-spacing:.06em;text-transform:uppercase}
+.escalera .e:nth-child(-n+2) .nm{color:var(--ink-soft);text-decoration:line-through;text-decoration-color:var(--laser)}
+@media (max-width:860px){.escalera{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}}
+.monedas{display:flex;gap:10px;flex-wrap:wrap}
+.monedas span{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);padding:8px 12px;font-size:15px}
+.monedas .ic{color:var(--s2v);width:22px;height:22px}
+
+/* Ficha de ejemplo */
+.ficha{border:1px solid var(--s2v);background:var(--card);display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:860px){.ficha{grid-template-columns:minmax(0,1fr)}}
+.ficha > div{padding:14px 18px;border-bottom:1px solid var(--line);display:grid;gap:4px;min-width:0}
+.ficha > div:nth-child(odd){border-right:1px solid var(--line)}
+@media (max-width:860px){.ficha > div{border-right:0!important}}
+.ficha .full{grid-column:1/-1;border-right:0!important}
+.ficha .label{color:var(--s2v)}
+.ficha .v{font-size:15.5px}
+.ficha ol{margin:0;padding-left:20px;display:grid;gap:2px;font-size:15px}
+.ficha .semf{display:grid;gap:4px;font-size:14.5px}
+.ficha .semf span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle}
+.ficha .semf .v1::before{background:var(--s2v)} .ficha .semf .a1::before{background:var(--amber)} .ficha .semf .r1::before{background:var(--laser)}
+.ficha-cab{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.ficha-cab .nm{font-family:var(--f-display);font-weight:900;font-size:clamp(32px,4vw,52px);text-transform:uppercase;line-height:.9;color:var(--s2v)}
+.nota{font-family:var(--f-mono);font-size:12.5px;color:var(--amber)}
+
+/* El laboratorio como banco de pruebas */
+.banco{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:980px){.banco{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.banco{grid-template-columns:minmax(0,1fr)}}
+.banco .piece .ic{color:var(--s2v)}
+.no-hace{border:1px dashed var(--laser);padding:14px 18px;display:grid;gap:6px;max-width:980px}
+.no-hace .label{color:var(--laser)}
+.no-hace p{color:var(--ink-soft);font-size:15px}
+
+/* Práctica */
+.mesas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line)}
+@media (max-width:860px){.mesas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.mesas{grid-template-columns:minmax(0,1fr)}}
+.mesas > div{padding:18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0}
+.mesas > div:last-child{border-right:0}
+.mesas .t{font-family:var(--f-mono);font-size:13px;color:var(--amber)}
+.mesas h3{font-size:24px}
+.mesas p{font-size:14.5px;color:var(--ink-soft)}
+.cuenta{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.cuenta .reloj{font-family:var(--f-display);font-weight:900;font-size:clamp(84px,13vw,180px);line-height:.8;font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--ink)}
+.cuenta.corre .reloj{color:var(--s2v)}
+.cuenta.poco .reloj{color:var(--amber)}
+.cuenta.fin .reloj{color:var(--laser);animation:parpadeo 1s steps(2) infinite}
+@keyframes parpadeo{50%{opacity:.35}}
+.cuenta .ctrl{display:flex;flex-direction:column;gap:8px}
+.ronda{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:30px;align-items:center}
+@media (max-width:900px){.ronda{grid-template-columns:minmax(0,1fr)}}
+.pasos{list-style:none;margin:0;padding:0;display:grid;gap:0;border-top:1px solid var(--line);counter-reset:p}
+.pasos li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line);counter-increment:p}
+.pasos li::before{content:counter(p);font-family:var(--f-display);font-weight:900;font-size:30px;line-height:1;color:var(--amber)}
+.pasos b{display:block}
+.pasos span{color:var(--ink-soft);font-size:15px}
+.plantilla{font-family:var(--f-mono);font-size:14px;border:1px solid var(--line);background:var(--mat-deep);padding:14px 16px;line-height:1.7}
+.plantilla u{text-decoration:none;border-bottom:1px dashed var(--amber);color:var(--amber);padding:0 4px}
+
+/* Formulario de la ficha */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+@media (max-width:760px){.form{grid-template-columns:minmax(0,1fr)}}
+.form label{display:grid;gap:4px;min-width:0}
+.form label span{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--s2v)}
+.form label small{font-family:var(--f-body);text-transform:none;letter-spacing:0;color:var(--ink-soft);font-size:12.5px}
+.form .full{grid-column:1/-1}
+.form input,.form textarea,.form select{font-family:var(--f-body);font-size:15.5px;background:var(--mat-deep);color:var(--ink);border:1px solid var(--line);padding:8px 10px;width:100%;resize:vertical}
+.form textarea{min-height:64px}
+.form input:focus-visible,.form textarea:focus-visible,.form select:focus-visible{outline:2px solid var(--s2v);outline-offset:1px}
+.form-acc{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.qr{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.qr .cod{background:#fff;padding:8px;width:148px;height:148px;display:grid;place-items:center}
+.qr .cod svg,.qr .cod img{width:132px;height:132px;display:block}
+.qr .url{font-family:var(--f-mono);font-size:13px;color:var(--ink-soft);word-break:break-all;max-width:44ch}
+
+/* Cartas del abogado del diablo */
+.carta{border:2px solid var(--laser);background:rgba(255,122,61,.07);padding:26px;display:grid;gap:10px;min-height:220px;align-content:center}
+.carta .label{color:var(--laser)}
+.carta .txt{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,3.2vw,44px);line-height:1.05;text-transform:uppercase}
+.carta.nueva{animation:voltea .45s ease}
+@keyframes voltea{from{transform:rotateY(80deg);opacity:.2}to{transform:none;opacity:1}}
+.parejas{font-family:var(--f-mono);font-size:13px;display:grid;gap:4px}
+.parejas span b{color:var(--s2v)}
+
+/* Turnos de presentación */
+.turnos{display:flex;gap:10px;flex-wrap:wrap}
+.turnos span{font-family:var(--f-display);font-weight:700;font-size:26px;text-transform:uppercase;border:2px solid var(--amber);padding:6px 14px;color:var(--amber)}
+.turnos span.hecho{border-color:var(--line);color:var(--ink-soft);text-decoration:line-through}
+.formato{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--line)}
+@media (max-width:760px){.formato{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.formato div{padding:14px;border-right:1px solid var(--line);display:grid;gap:4px}
+.formato div:last-child{border-right:0}
+.formato .s{font-family:var(--f-mono);font-size:12px;color:var(--amber)}
+.formato b{font-size:16px}
+
+/* Cierre */
+.cierre-pasos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:860px){.cierre-pasos{grid-template-columns:minmax(0,1fr)}}
+.cierre-pasos > div{border-top:4px solid var(--s2v);padding-top:12px;display:grid;gap:6px;align-content:start}
+.cierre-pasos .n{font-family:var(--f-display);font-weight:900;font-size:52px;line-height:.85;color:var(--s2v)}
+.cierre-pasos p{color:var(--ink-soft);font-size:15.5px}
+.src{font-family:var(--f-mono);font-size:11.5px;color:var(--ink-soft);max-width:100ch}
+.src a{color:var(--ink-soft)}
+
+/* Navegación y tiempo */
+.rail{position:fixed;right:max(18px,env(safe-area-inset-right,0px));top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;gap:7px}
+.rail a{width:10px;height:10px;border:1px solid var(--ink-soft);display:block;transform:rotate(45deg);transition:background .2s,border-color .2s}
+.rail a.i{border-color:var(--wood)} .rail a.t{border-color:var(--virtual)} .rail a.p{border-color:var(--amber)}
+.rail a.on{background:var(--s2v);border-color:var(--s2v)}
+.rail a:focus-visible{outline:2px solid var(--s2v);outline-offset:3px}
+@media (max-width:760px){.rail{display:none}}
+.hud{position:fixed;left:max(24px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--ink-soft);background:var(--mat-deep);padding:4px 10px;border:1px solid var(--line)}
+.hud b{color:var(--s2v)}
+.progreso{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);height:16px;z-index:11;background:var(--mat-deep);border-bottom:1px solid var(--line)}
+.progreso .lleno{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--s2v);transition:width .5s linear}
+.progreso .lleno::after{content:"";position:absolute;right:-1px;top:-3px;bottom:-3px;width:4px;background:var(--ink);box-shadow:0 0 12px var(--s2v)}
+.progreso.late .lleno{background:var(--laser)}
+.progreso .plan{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--ink);opacity:.8;transition:left .3s;z-index:2}
+.progreso .hito{position:absolute;top:0;bottom:0;width:3px;z-index:2}
+.progreso .min{position:absolute;top:19px;transform:translateX(-50%);font-family:var(--f-mono);font-size:10px;color:var(--ink-soft);letter-spacing:.04em;pointer-events:none;white-space:nowrap}
+.progreso .min.ini{transform:none;left:20px!important}
+.progreso .min.ult{transform:translateX(-100%);margin-left:-6px}
+.timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:6px;background:var(--mat-deep);border:1px solid var(--line);padding:3px;font-family:var(--f-mono)}
+.timer .t{font-size:16px;font-variant-numeric:tabular-nums;color:var(--ink);padding:0 6px}
+.timer button{font-family:var(--f-mono);font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line);width:32px;height:28px;cursor:pointer}
+.timer button:hover{border-color:var(--s2v)}
+.timer.late .t{color:var(--laser)}
+@media (max-width:640px){.timer{left:auto;right:calc(100px + env(safe-area-inset-right,0px));transform:none}.timer .t{display:none}}
+.keys{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;gap:6px}
+.keys button{font-family:var(--f-mono);font-size:13px;background:var(--mat-deep);color:var(--ink);border:1px solid var(--line);width:38px;height:34px;cursor:pointer}
+.keys button:hover{border-color:var(--s2v)}
+a{color:var(--s2v)}
+
+@media print{
+  html{scroll-snap-type:none}
+  body{background:#fff;color:#111}
+  .rail,.hud,.progreso,.timer,.keys,.ruler,.no-print{display:none!important}
+  section.slide{display:none}
+  section.slide#ficha{display:flex;min-height:0;padding:0}
+  #ficha .inner > *:not(.para-imprimir){display:none}
+  .para-imprimir{display:block!important}
+}
+.para-imprimir{display:none}
+.para-imprimir h1{font-size:28px;color:#111}
+.para-imprimir dl{display:grid;grid-template-columns:200px 1fr;gap:6px 14px;font-size:13px;color:#111}
+.para-imprimir dt{font-weight:700}
+.para-imprimir dd{margin:0;white-space:pre-wrap;border-bottom:1px solid #ccc;padding-bottom:4px}
+</style>
+
+<!-- Íconos de línea -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-check" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7.5 12.5l3 3 6-7"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 16a8.5 8.5 0 1 1 17 0"/><path d="M12 16l4.5-5"/><circle cx="12" cy="16" r="1.3"/><path d="M6 16h1.5M16.5 16H18M12 8.5V10"/></symbol>
+    <symbol id="i-ciclo" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.5 4.5L20 16"/><path d="M20 20v-4h-4"/></symbol>
+    <symbol id="i-termo" viewBox="0 0 24 24"><path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/><path d="M18 6c1.2 1.4 1.2 3 0 4.4M19.5 14c.8.9.8 2 0 2.9"/></symbol>
+    <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M12 8v5M12 16v.5"/></symbol>
+    <symbol id="i-mano" viewBox="0 0 24 24"><circle cx="12" cy="6" r="2.5"/><path d="M12 9v6M8 21l4-6 4 6M7 12h10"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-moneda" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7"/><path d="M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></symbol>
+    <symbol id="i-reloj" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></symbol>
+    <symbol id="i-pregunta" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 1 1 3 1.7c-.6.4-1 .8-1 1.5M12 14v.3"/></symbol>
+    <symbol id="i-hipotesis" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-regla" viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="1"/><path d="M6 8v3M9 8v2M12 8v3M15 8v2M18 8v3"/></symbol>
+    <symbol id="i-perillas" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+    <symbol id="i-capas" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5" opacity=".6"/></symbol>
+    <symbol id="i-banco" viewBox="0 0 24 24"><path d="M3 20h18M5 20v-6h14v6M8 14V9h8v5M10 9V5h4v4"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.5M4 12h.5M4 18h.5"/></symbol>
+    <symbol id="i-semaforo" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="3"/><circle cx="12" cy="7" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="17" r="1.8"/></symbol>
+    <symbol id="i-libro" viewBox="0 0 24 24"><path d="M4 4.5h6a2 2 0 0 1 2 2V20a2 2 0 0 0-2-2H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2V20a2 2 0 0 1 2-2h6z"/></symbol>
+    <symbol id="i-cubo" viewBox="0 0 24 24"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.5"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/><rect x="9.5" y="9.5" width="5" height="5"/></symbol>
+    <symbol id="i-visor" viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-4l-2-2.5h-2L9 17H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-engrane" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4L5.3 5.3"/></symbol>
+    <symbol id="i-charla" viewBox="0 0 24 24"><path d="M3 5h12v8H8l-5 4z"/><path d="M15 9h6v8l-3-2.5h-6V13"/></symbol>
+    <symbol id="i-dado" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/></symbol>
+    <symbol id="i-hoja" viewBox="0 0 24 24"><path d="M6 2.5h8l4 4v15H6z"/><path d="M14 2.5v4h4M9 11h6M9 15h6M9 19h3"/></symbol>
+    <symbol id="i-calendario" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h2M14 14h2M8 17h2"/></symbol>
+    <symbol id="i-matraz" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
+  </defs>
+</svg>
+
+<div class="ruler" aria-hidden="true"></div>
+
+<!-- ============================ INTRO · 15 MIN ============================ -->
+
+<section class="slide hero" id="inicio" data-b="i">
+  <div class="reticle" aria-hidden="true"><span></span></div>
+  <div class="inner">
+    <div class="brand" aria-label="FABLAB EAN y EAN Science2Venture">
+      <svg viewBox="0 0 302.64 302.67" aria-hidden="true"><rect x="116.82" y="40.46" width="68.78" height="68.78"/><rect x="193.39" y="40.46" width="68.78" height="68.78"/><rect x="193.39" y="116.94" width="68.78" height="68.78"/><rect x="116.82" y="193.43" width="68.78" height="68.78"/><rect x="40.25" y="193.43" width="68.78" height="68.78"/><rect x="40.25" y="116.94" width="68.78" height="68.78"/></svg>
+      <span class="nm"><span style="font-weight:400">FABLAB</span> <b>EAN</b></span>
+      <span class="x">×</span>
+      <span class="s2v">SCIENCE <i>2</i>VENTURE</span>
+    </div>
+    <div class="coord"><span>X 000.0 · Y 000.0</span><b>ORIGEN</b><span class="blq intro">INTRO</span><span class="min">min 0–2</span></div>
+    <h1>¿Funciona?<br><span class="q cut">Demuéstralo.</span></h1>
+    <p class="subtit">Diseño de protocolo de pruebas técnicas en prototipos funcionales<small>Validación técnico-comercial · Entrenamiento · Cohorte I 2026</small></p>
+    <div class="meta"><span>3 de diciembre · 5:00 – 7:00 p. m.</span><span>FabLab Ean · Edificio Fundadores, piso 3</span><span>Erick Hansen</span></div>
+    <p class="mono soft">Universidad Ean · Impacta · Gerencia de Investigación y Transferencia &nbsp;·&nbsp; ← → o espacio para avanzar · T inicia el reloj</p>
+  </div>
+</section>
+
+<section class="slide" id="pregunta" data-b="i">
+  <div class="inner">
+    <div class="coord"><span></span><b>LA PREGUNTA</b><span class="blq intro">INTRO</span><span class="min"></span></div>
+    <h2>Alguien les va a <span class="cut">preguntar esto</span></h2>
+    <div class="quien-pregunta" aria-label="Quién pregunta">
+      <span><svg class="ic sm"><use href="#i-moneda"/></svg>el inversionista</span>
+      <span><svg class="ic sm"><use href="#i-mano"/></svg>el cliente</span>
+      <span><svg class="ic sm"><use href="#i-escudo"/></svg>el regulador</span>
+      <span><svg class="ic sm"><use href="#i-pregunta"/></svg>el jurado de la convocatoria</span>
+    </div>
+    <p class="lead" style="font-family:var(--f-display);font-weight:900;font-size:clamp(34px,4.4vw,60px);line-height:1;text-transform:uppercase">«¿Y cómo saben <span class="t-s2v">que funciona?</span>»</p>
+    <div class="versus">
+      <div class="resp debil">
+        <span class="label t-laser">Respuesta que no convence</span>
+        <span class="dice">«Sí, ya lo probamos y funcionó.»</span>
+        <ul><li>¿Cuántas veces?</li><li>¿En qué condiciones?</li><li>¿Comparado con qué?</li><li>¿Quién lo usó?</li></ul>
+      </div>
+      <span class="vs" aria-hidden="true">VS</span>
+      <div class="resp fuerte">
+        <span class="label t-s2v">Respuesta que cierra la conversación</span>
+        <span class="dice">«Lo probamos 30 veces a 35 °C. Falló una. Y dos clientes ya pagaron el piloto.»</span>
+        <ul><li>Cuántas veces: <b>30</b></li><li>En qué condiciones: <b>35 °C</b></li><li>Cuánto falla: <b>1 de 30</b></li><li>Quién lo quiere: <b>2 pilotos pagados</b></li></ul>
+      </div>
+    </div>
+    <div class="take"><span class="label">Para llevar</span><p>Un prototipo que no se ha probado con método es una opinión. Un protocolo de pruebas convierte la opinión en evidencia.</p></div>
+  </div>
+</section>
+
+<section class="slide" id="proyectos" data-b="i">
+  <div class="inner">
+    <div class="coord"><span></span><b>EN LA SALA</b><span class="blq intro">INTRO</span><span class="min"></span></div>
+    <h2>Hoy trabajamos <span class="cut">con sus proyectos</span></h2>
+    <p class="lead">Nada de casos de libro. Cada ejemplo de esta tarde sale de uno de estos proyectos. Toquen el suyo y la presentación lo usa de ahí en adelante; la ruleta escoge a quién le toca hablar.</p>
+    <div class="proys" id="proys" role="listbox" aria-label="Proyectos de la cohorte"></div>
+    <div class="foco no-print">
+      <span>Proyecto en foco:</span><b id="focoNombre">—</b>
+      <button class="btn solid" type="button" data-ruleta><svg class="ic sm"><use href="#i-dado"/></svg>Ruleta</button>
+    </div>
+    <div class="sala"><span class="q">Cada equipo dice su promesa en una frase de 15 segundos: «Hacemos que ___ pueda ___ sin ___».</span><span class="quien" data-quien></span><button class="btn" type="button" data-sortear><svg class="ic sm"><use href="#i-dado"/></svg>¿Quién empieza?</button></div>
+  </div>
+</section>
+
+<section class="slide" id="plan" data-b="i">
+  <div class="inner">
+    <div class="coord"><span></span><b>EL PLAN</b><span class="blq intro">INTRO</span><span class="min"></span></div>
+    <h2>Dos horas, <span class="cut">una prueba diseñada</span></h2>
+    <div class="plan3">
+      <div class="i"><span class="label">Intro</span><span class="big t-wood">15</span><p>La pregunta que les van a hacer y los proyectos en la sala.</p></div>
+      <div class="t"><span class="label">Teoría</span><span class="big t-virtual">45</span><p>Qué es validar, qué se prueba primero, cómo se arma un protocolo, cuántas veces hay que repetir y qué evidencia comercial vale.</p></div>
+      <div class="p"><span class="label">Práctica</span><span class="big t-amber">55</span><p>En mesa: el supuesto más riesgoso, el protocolo en una página, otro equipo trata de romperlo, y tres equipos lo presentan.</p></div>
+    </div>
+    <span class="label">Cada equipo sale con</span>
+    <div class="salen">
+      <span><svg class="ic"><use href="#i-hoja"/></svg>Su protocolo v1, en una página</span>
+      <span><svg class="ic"><use href="#i-semaforo"/></svg>El criterio de éxito decidido antes de probar</span>
+      <span><svg class="ic"><use href="#i-calendario"/></svg>La fecha de su primera prueba en el FabLab</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ TEORÍA · 45 MIN ============================ -->
+
+<section class="slide" id="trl" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>DÓNDE ESTÁN</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Funcional <span class="cut">no es validado</span></h2>
+    <p class="lead">Que el prototipo encienda es el nivel 3 o 4. Lo que los separa del 7 es evidencia: pruebas en un entorno cada vez más real. Las rutas de Science2Venture siguen esta misma escala.</p>
+    <div class="trl" aria-label="Niveles de madurez tecnológica 1 a 9">
+      <div class="n r1"><div class="bar" style="height:16px"></div><span class="num">1</span><span class="ds">Principio observado</span></div>
+      <div class="n r1"><div class="bar" style="height:30px"></div><span class="num">2</span><span class="ds">Concepto formulado</span></div>
+      <div class="n r1"><div class="bar" style="height:46px"></div><span class="num">3</span><span class="ds">Prueba de concepto</span></div>
+      <div class="n r2"><div class="bar" style="height:64px"></div><span class="num">4</span><span class="ds">Validado en laboratorio</span></div>
+      <div class="n r2"><div class="bar" style="height:84px"></div><span class="num">5</span><span class="ds">Validado en entorno relevante</span></div>
+      <div class="n r2"><div class="bar" style="height:106px"></div><span class="num">6</span><span class="ds">Demostrado en entorno relevante</span></div>
+      <div class="n r3"><div class="bar" style="height:130px"></div><span class="num">7</span><span class="ds">Demostrado en operación real</span></div>
+      <div class="n r3"><div class="bar" style="height:156px"></div><span class="num">8</span><span class="ds">Sistema completo y calificado</span></div>
+      <div class="n r3"><div class="bar" style="height:184px"></div><span class="num">9</span><span class="ds">Probado en el mercado</span></div>
+    </div>
+    <div class="rutas">
+      <div class="r1"><h3 class="t-wood">Ruta 1–3</h3><span class="label">¿Es posible?</span><div class="chips" data-ruta="Ruta 1-3"></div></div>
+      <div class="r2"><h3 class="t-s2v">Ruta 4–6 · aquí vive el protocolo</h3><span class="label">¿Funciona fuera de mi mesa?</span><div class="chips" data-ruta="Ruta 4-6"></div></div>
+      <div class="r3"><h3 class="t-virtual">Ruta 7–9</h3><span class="label">¿Funciona en manos del cliente?</span><div class="chips" data-ruta="Ruta 7-9"><span>la meta</span></div></div>
+    </div>
+    <div class="sala"><span class="q">¿En qué número está su proyecto hoy, y qué prueba lo subiría un número?</span><span class="quien" data-quien></span><button class="btn" type="button" data-sortear><svg class="ic sm"><use href="#i-dado"/></svg>¿Quién responde?</button></div>
+  </div>
+</section>
+
+<section class="slide" id="verificar" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>TÉCNICO-COMERCIAL</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Dos preguntas, <span class="cut">una sola prueba</span></h2>
+    <svg class="vv" viewBox="0 0 1060 330" role="img" aria-label="Verificar: ¿lo construimos bien?, contra la especificación en el laboratorio. Validar: ¿construimos lo correcto?, con el cliente en su contexto. Las une la métrica que le importa al cliente.">
+      <defs><marker id="punta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b3bec0"/></marker></defs>
+      <rect class="caja v1" x="10" y="20" width="440" height="230" rx="4"/>
+      <text class="tt" x="34" y="66" style="fill:#9db2ff">Verificar</text>
+      <text x="34" y="100">¿Lo construimos bien?</text>
+      <text class="mm" x="34" y="138">contra: la especificación</text>
+      <text class="mm" x="34" y="162">dónde: el laboratorio, el banco</text>
+      <text class="mm" x="34" y="186">quién: el equipo</text>
+      <text class="mm" x="34" y="210">evidencia: datos, mediciones</text>
+      <rect class="caja v2" x="610" y="20" width="440" height="230" rx="4"/>
+      <text class="tt" x="634" y="66" style="fill:#46c3c5">Validar</text>
+      <text x="634" y="100">¿Construimos lo correcto?</text>
+      <text class="mm" x="634" y="138">contra: el problema del cliente</text>
+      <text class="mm" x="634" y="162">dónde: su contexto real</text>
+      <text class="mm" x="634" y="186">quién: el usuario y el que paga</text>
+      <text class="mm" x="634" y="210">evidencia: uso y compromisos</text>
+      <path class="puente" d="M450 135 C 520 135, 540 135, 610 135"/>
+      <path class="puente" d="M230 250 C 230 310, 830 310, 830 250"/>
+      <text class="am" x="530" y="322" text-anchor="middle">la métrica que le importa al cliente une las dos</text>
+    </svg>
+    <div class="grid g2">
+      <div class="piece"><span class="tag t-virtual">Solo técnica</span><p>El dispositivo mide con 1 % de error… pero al cliente le bastaba el 10 % y quería que costara la mitad. Se optimizó lo que nadie iba a pagar.</p></div>
+      <div class="piece"><span class="tag t-s2v">Técnico-comercial</span><p>Primero se pregunta qué error tolera el cliente y cuánto paga por él. Ese número se vuelve el umbral de la prueba técnica.</p></div>
+    </div>
+    <div class="take"><span class="label">Para llevar</span><p>El umbral de una prueba técnica no lo pone el ingeniero: lo pone lo que el cliente necesita y está dispuesto a pagar.</p></div>
+  </div>
+</section>
+
+<section class="slide" id="riesgo" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>QUÉ SE PRUEBA PRIMERO</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Prueben primero <span class="cut">lo que más miedo da</span></h2>
+    <div class="mapa">
+      <svg class="cuad" viewBox="0 0 560 440" role="img" aria-label="Mapa de supuestos: importancia contra evidencia. El cuadrante crítico es muy importante y con poca evidencia.">
+        <rect class="cel" x="60" y="20" width="240" height="180"/>
+        <rect class="hot" x="300" y="20" width="240" height="180"/>
+        <rect class="cel" x="60" y="200" width="240" height="180"/>
+        <rect class="cel" x="300" y="200" width="240" height="180"/>
+        <text class="ti" x="80" y="58">Vigilar</text><text x="80" y="84">Importa, ya hay datos</text>
+        <text class="ti hot-t" x="320" y="58">Probar ya</text><text x="320" y="84">Si es falso, el</text><text x="320" y="104">proyecto muere, y</text><text x="320" y="124">nadie lo ha medido</text>
+        <text class="ti" x="80" y="238">Ignorar</text><text x="80" y="264">Por ahora</text>
+        <text class="ti" x="320" y="238">Después</text><text x="320" y="264">Curiosidad, no urgencia</text>
+        <text class="ax" x="300" y="410" text-anchor="middle">MÁS EVIDENCIA  ←———→  MENOS EVIDENCIA</text>
+        <text class="ax" x="28" y="200" text-anchor="middle" transform="rotate(-90 28 200)">MENOS ← IMPORTANCIA → MÁS</text>
+      </svg>
+      <div style="display:grid;gap:18px">
+        <p class="lead">Un protocolo no prueba todo. Prueba el supuesto que, si resulta falso, hunde el proyecto, y del que todavía no tienen datos.</p>
+        <div class="riesgo-box"><span class="label">El supuesto más riesgoso de <span data-p="n"></span>, en nuestra lectura</span><span class="txt" data-p="riesgo"></span></div>
+        <p class="soft" style="font-size:15px">Pregunta para encontrarlo: «¿Qué tiene que ser verdad para que esto funcione… y qué pasa si no lo es?»</p>
+      </div>
+    </div>
+    <div class="sala"><span class="q">¿Están de acuerdo con ese supuesto? ¿Cuál pondrían ustedes en el cuadrante naranja?</span><span class="quien" data-quien></span><button class="btn" type="button" data-sortear><svg class="ic sm"><use href="#i-dado"/></svg>¿Quién responde?</button></div>
+  </div>
+</section>
+
+<section class="slide" id="anatomia" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>EL PROTOCOLO</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Un protocolo <span class="cut">en ocho piezas</span></h2>
+    <p class="lead">Si alguien que no es del equipo puede leerlo y repetir la prueba igual, el protocolo está bien escrito. Debajo de cada pieza, cómo se ve en <b class="t-s2v" data-p="n"></b>.</p>
+    <div class="anat">
+      <div><svg class="ic sm"><use href="#i-hipotesis"/></svg><span class="k">1</span><h3>Hipótesis</h3><p>«Creemos que… Lo sabremos cuando…». Una sola por prueba.</p><span class="ej" data-p="hip"></span></div>
+      <div><svg class="ic sm"><use href="#i-regla"/></svg><span class="k">2</span><h3>Métrica y umbral</h3><p>Qué número se mide y cuál es el mínimo aceptable.</p><span class="ej" data-p="umbral"></span></div>
+      <div><svg class="ic sm"><use href="#i-perillas"/></svg><span class="k">3</span><h3>Variables</h3><p>Lo que muevo, lo que mido y lo que dejo quieto.</p><span class="ej" data-p="variables"></span></div>
+      <div><svg class="ic sm"><use href="#i-capas"/></svg><span class="k">4</span><h3>Muestra</h3><p>Cuántas repeticiones, cuántas unidades, qué personas.</p><span class="ej" data-p="muestra"></span></div>
+      <div><svg class="ic sm"><use href="#i-banco"/></svg><span class="k">5</span><h3>Montaje</h3><p>Instrumentos, soportes y condiciones. Que se pueda repetir igual.</p><span class="ej" data-p="montaje"></span></div>
+      <div><svg class="ic sm"><use href="#i-lista"/></svg><span class="k">6</span><h3>Procedimiento</h3><p>Pasos numerados. Nada queda «a criterio» del que prueba.</p><span class="ej" data-p="paso1"></span></div>
+      <div><svg class="ic sm"><use href="#i-semaforo"/></svg><span class="k">7</span><h3>Criterio</h3><p>Verde, ámbar y rojo, decididos antes de mirar el resultado.</p><span class="ej" data-p="semv"></span></div>
+      <div><svg class="ic sm"><use href="#i-libro"/></svg><span class="k">8</span><h3>Registro</h3><p>Fecha, versión del prototipo, condiciones, fotos, datos crudos y la decisión tomada.</p><span class="ej">Bitácora: v1 · 3-dic · 18 °C · 150 lecturas · decisión: ámbar</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="metrica" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>DE LA PROMESA AL NÚMERO</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Su promesa <span class="cut">ya es una métrica</span></h2>
+    <p class="lead">La frase con la que venden el proyecto contiene la prueba. Cada adjetivo («rápido», «confiable», «sin nevera») esconde un número que alguien les va a pedir.</p>
+    <div class="traduce" id="traduce">
+      <div class="fila cab"><span>Lo que prometen</span><span></span><span>Lo que se mide</span><span>El umbral</span></div>
+    </div>
+    <div class="sala"><span class="q">Busquen el adjetivo en su propia promesa. ¿Qué número esconde?</span><span class="quien" data-quien></span><button class="btn" type="button" data-sortear><svg class="ic sm"><use href="#i-dado"/></svg>¿Quién responde?</button></div>
+  </div>
+</section>
+
+<section class="slide" id="tipos" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>QUÉ TIPO DE PRUEBA</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Ocho preguntas <span class="cut">que se prueban</span></h2>
+    <p class="lead">No todas aplican a todos. Escojan las dos o tres que responden a su supuesto más riesgoso.</p>
+    <div class="tipos">
+      <div class="tipo"><svg class="ic"><use href="#i-check"/></svg><h3>Funcional</h3><p>Hace lo que dice, en condiciones normales.</p><span class="pq">¿Funciona?</span></div>
+      <div class="tipo"><svg class="ic"><use href="#i-gauge"/></svg><h3>Desempeño</h3><p>Cuánto, qué tan rápido, con qué error. Y dónde deja de funcionar.</p><span class="pq">¿Qué tan bien, y hasta dónde?</span></div>
+      <div class="tipo"><svg class="ic"><use href="#i-ciclo"/></svg><h3>Durabilidad</h3><p>Ciclos, fatiga, desgaste, uso repetido hasta que algo falla.</p><span class="pq">¿Cuánto dura?</span></div>
+      <div class="tipo"><svg class="ic"><use href="#i-termo"/></svg><h3>Entorno</h3><p>Calor, frío, humedad, polvo, golpes, caídas, lluvia.</p><span class="pq">¿Aguanta donde va a vivir?</span></div>
+      <div class="tipo"><svg class="ic"><use href="#i-escudo"/></svg><h3>Seguridad</h3><p>Qué pasa cuando falla: ¿hace daño? ¿falla de forma segura?</p><span class="pq">¿Y si sale mal?</span></div>
+      <div class="tipo"><svg class="ic"><use href="#i-mano"/></svg><h3>Usabilidad</h3><p>Una persona nueva lo usa sola: tareas completadas, tiempo, errores.</p><span class="pq">¿Lo entienden sin mí?</span></div>
+      <div class="tipo"><svg class="ic"><use href="#i-pin"/></svg><h3>Campo</h3><p>En el lugar real, con el usuario real, por un tiempo real.</p><span class="pq">¿Funciona allá afuera?</span></div>
+      <div class="tipo com"><svg class="ic"><use href="#i-moneda"/></svg><h3>Comercial</h3><p>Alguien entrega tiempo, reputación o dinero a cambio.</p><span class="pq">¿Lo quieren de verdad?</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="cuantas" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>CUÁNTAS VECES</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Funcionó tres veces. <span class="cut">¿Y qué?</span></h2>
+    <p class="lead">Con pocas repeticiones no se puede decir casi nada. Cambien los números y miren qué tanto se puede afirmar con honestidad.</p>
+    <div class="calc">
+      <div class="entrada">
+        <label>Veces que probamos<input type="number" id="cN" min="1" max="10000" value="3"></label>
+        <label>Veces que falló<input type="number" id="cK" min="0" max="10000" value="0"></label>
+        <div class="presets no-print">
+          <button class="btn" type="button" data-n="3" data-k="0">3 · 0</button>
+          <button class="btn" type="button" data-n="10" data-k="0">10 · 0</button>
+          <button class="btn" type="button" data-n="30" data-k="0">30 · 0</button>
+          <button class="btn" type="button" data-n="30" data-k="2">30 · 2</button>
+          <button class="btn" type="button" data-n="300" data-k="0">300 · 0</button>
+        </div>
+      </div>
+      <div class="salida">
+        <span class="frase" id="cFrase"></span>
+        <div>
+          <div class="regla" aria-hidden="true"><div class="int" id="cInt"></div><div class="pt" id="cPt"></div></div>
+          <div class="regla-ej"><span>0 % de fallas</span><span>50 %</span><span>100 %</span></div>
+        </div>
+        <p class="soft" style="font-size:15px" id="cDetalle"></p>
+        <div class="tabla3" aria-label="Regla de tres: con cero fallas en n pruebas, la tasa de falla es menor a 3/n">
+          <div><span class="a">0 fallas en 10</span><span class="b">&lt; 30 %</span></div>
+          <div><span class="a">0 en 30</span><span class="b">&lt; 10 %</span></div>
+          <div><span class="a">0 en 100</span><span class="b">&lt; 3 %</span></div>
+          <div><span class="a">0 en 300</span><span class="b">&lt; 1 %</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="take"><span class="label">Regla de tres</span><p>Si no falló ninguna de <i>n</i> veces, solo pueden decir que falla menos de <b>3 / n</b> (con 95 % de confianza; con menos de 30 pruebas la cota real es más alta). Tres para ver si funciona; treinta para empezar a decir cuánto falla.</p></div>
+  </div>
+</section>
+
+<section class="slide" id="semaforo" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>ANTES DE PROBAR</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Decidan el semáforo <span class="cut">antes de mirar</span></h2>
+    <p class="lead">Si el criterio se escribe después de ver los datos, siempre «salió bien». Cada color trae su decisión escrita de antemano. Así se ve para <b class="t-s2v" data-p="n"></b>:</p>
+    <div class="sem">
+      <div class="luz v"><span class="foco-l" aria-hidden="true"></span><h3>Verde · seguir</h3><p>Cumple el umbral. Se sube un nivel: más real, más usuarios, más tiempo.</p><span class="suyo" data-p="semv"></span></div>
+      <div class="luz a"><span class="foco-l" aria-hidden="true"></span><h3>Ámbar · ajustar</h3><p>Cerca, pero no. Se cambia una sola cosa y se repite la misma prueba.</p><span class="suyo" data-p="sema"></span></div>
+      <div class="luz r"><span class="foco-l" aria-hidden="true"></span><h3>Rojo · repensar</h3><p>Lejos del umbral. El problema no es de ajuste: hay que volver atrás.</p><span class="suyo" data-p="semr"></span></div>
+    </div>
+    <div class="take"><span class="label">Para llevar</span><p>Un rojo a tiempo es la prueba más barata que van a hacer. Lo caro es descubrirlo con el cliente.</p></div>
+  </div>
+</section>
+
+<section class="slide" id="comercial" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>EVIDENCIA COMERCIAL</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>Las opiniones <span class="cut">no cuentan</span></h2>
+    <p class="lead">«Qué buena idea» no es evidencia. La validación comercial se mide por lo que el cliente entrega: tiempo, reputación o dinero. Cuanto más arriba en la escalera, más vale.</p>
+    <div class="escalera">
+      <div class="e"><div class="bar"></div><span class="mo">cumplido</span><span class="nm">«Qué buena idea»</span></div>
+      <div class="e"><div class="bar"></div><span class="mo">opinión</span><span class="nm">«Yo lo usaría»</span></div>
+      <div class="e"><div class="bar"></div><span class="mo">datos</span><span class="nm">Deja su correo</span></div>
+      <div class="e"><div class="bar"></div><span class="mo">tiempo</span><span class="nm">Prueba una hora con ustedes</span></div>
+      <div class="e"><div class="bar"></div><span class="mo">reputación</span><span class="nm">Los presenta a su jefe</span></div>
+      <div class="e"><div class="bar"></div><span class="mo">firma</span><span class="nm">Carta de intención</span></div>
+      <div class="e"><div class="bar"></div><span class="mo">dinero</span><span class="nm">Piloto pagado o preventa</span></div>
+    </div>
+    <div class="monedas"><span><svg class="ic"><use href="#i-reloj"/></svg>Tiempo</span><span><svg class="ic"><use href="#i-charla"/></svg>Reputación</span><span><svg class="ic"><use href="#i-moneda"/></svg>Dinero</span></div>
+    <div class="piece" style="max-width:980px"><span class="tag t-s2v">La prueba comercial de <span data-p="n"></span></span><p data-p="comercial"></p></div>
+  </div>
+</section>
+
+<section class="slide" id="ejemplo" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>TODO JUNTO</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <div class="ficha-cab">
+      <div><span class="label">Protocolo v1 · ejemplo para discutir, no la respuesta</span><div class="nm" data-p="n"></div></div>
+      <button class="btn no-print" type="button" data-ruleta><svg class="ic sm"><use href="#i-dado"/></svg>Otro proyecto</button>
+    </div>
+    <div class="ficha">
+      <div class="full"><span class="label">Promesa</span><span class="v" data-p="promesa"></span></div>
+      <div><span class="label">Supuesto más riesgoso</span><span class="v" data-p="riesgo"></span></div>
+      <div><span class="label">Hipótesis</span><span class="v" data-p="hip"></span></div>
+      <div><span class="label">Métrica</span><span class="v" data-p="metrica"></span></div>
+      <div><span class="label">Umbral</span><span class="v t-s2v" data-p="umbral"></span></div>
+      <div><span class="label">Muestra</span><span class="v" data-p="muestra"></span></div>
+      <div><span class="label">Montaje</span><span class="v" data-p="montaje"></span></div>
+      <div><span class="label">Procedimiento</span><ol data-p="pasos"></ol></div>
+      <div><span class="label">Criterio</span><div class="semf"><span class="v1" data-p="semv"></span><span class="a1" data-p="sema"></span><span class="r1" data-p="semr"></span></div></div>
+      <div class="full"><span class="label">Prueba comercial</span><span class="v" data-p="comercial"></span></div>
+    </div>
+    <span class="nota" data-p="nota"></span>
+  </div>
+</section>
+
+<section class="slide" id="laboratorio" data-b="t">
+  <div class="inner">
+    <div class="coord"><span></span><b>SU BANCO DE PRUEBAS</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
+    <h2>El FabLab <span class="cut">como banco de pruebas</span></h2>
+    <p class="lead">No vienen a ver máquinas. Vienen a que su prueba sea repetible, barata y rápida de iterar. Para <b class="t-s2v" data-p="n"></b>: <span data-p="lab"></span>.</p>
+    <div class="banco">
+      <div class="piece"><svg class="ic"><use href="#i-cubo"/></svg><h3>Soportes a medida</h3><p>Plantillas, soportes y fixtures en impresión 3D o láser para que cada repetición se monte igual. Es lo que hace repetible una prueba.</p></div>
+      <div class="piece"><svg class="ic"><use href="#i-ciclo"/></svg><h3>Versiones en horas</h3><p>v1, v2 y v3 en la misma semana. Un ámbar no espera a un proveedor: se ajusta y se repite.</p></div>
+      <div class="piece"><svg class="ic"><use href="#i-chip"/></svg><h3>Medir y registrar</h3><p>Banco de electrónica, sensores y registro de datos para sacar números, no impresiones.</p></div>
+      <div class="piece"><svg class="ic"><use href="#i-engrane"/></svg><h3>Un taller real</h3><p>CNC, láser, sierras y máquinas de verdad: un contexto industrial para probar seguridad y uso.</p></div>
+      <div class="piece"><svg class="ic"><use href="#i-visor"/></svg><h3>Entornos simulados</h3><p>Realidad virtual para probar con usuarios una experiencia o un espacio antes de construirlo.</p></div>
+      <div class="piece"><svg class="ic"><use href="#i-charla"/></svg><h3>Asesoría para diseñar la prueba</h3><p>Una cita en fablabean.com para revisar el protocolo, elegir material y planear el montaje.</p></div>
+    </div>
+    <div class="no-hace"><span class="label">Lo que no hacemos, y está bien saberlo</span><p>Ensayos normativos con certificado: los hace un laboratorio acreditado (ONAC en Colombia). Pruebas con pacientes: requieren comité de ética. Nuestro protocolo sirve para decidir si vale la pena pagar por esos ensayos, y para llegar a ellos con la tarea hecha.</p></div>
+  </div>
+</section>
+
+<!-- ============================ PRÁCTICA · 55 MIN ============================ -->
+
+<section class="slide" id="practica" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>MANOS A LA OBRA</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <h2>Cuatro rondas, <span class="cut">un protocolo</span></h2>
+    <div class="mesas">
+      <div><span class="t">10 min</span><h3>1 · El riesgo</h3><p>Tres supuestos y el que más miedo da.</p></div>
+      <div><span class="t">18 min</span><h3>2 · La ficha</h3><p>El protocolo en una página, en el celular o en papel.</p></div>
+      <div><span class="t">10 min</span><h3>3 · Abogado del diablo</h3><p>Otro equipo trata de romperlo.</p></div>
+      <div><span class="t">10 min</span><h3>4 · Al frente</h3><p>Tres equipos lo presentan en dos minutos.</p></div>
+    </div>
+    <div class="qr">
+      <div class="cod" id="qr" aria-label="Código QR para abrir esta presentación en el celular"></div>
+      <div style="display:grid;gap:6px"><span class="label">Abran esto en el celular</span><span class="url" id="qrUrl"></span><p class="soft" style="font-size:15px">La ficha queda guardada en su teléfono y se puede descargar o imprimir al final.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="ronda1" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>RONDA 1 · EL RIESGO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <div class="ronda">
+      <div style="display:grid;gap:20px">
+        <h2>¿Qué tiene que <span class="cut">ser verdad?</span></h2>
+        <ol class="pasos">
+          <li><div><b>Escriban tres supuestos</b><span>Uno técnico, uno de uso y uno comercial. «Creemos que…»</span></div></li>
+          <li><div><b>Ubíquenlos en el mapa</b><span>¿Qué tan grave si es falso? ¿Cuánta evidencia tienen hoy?</span></div></li>
+          <li><div><b>Escojan uno</b><span>El de la esquina naranja. Ese es el que van a probar.</span></div></li>
+        </ol>
+      </div>
+      <div class="cuenta" data-cuenta="10"><span class="reloj">10:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="ficha" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>RONDA 2 · LA FICHA</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <div class="ronda" style="align-items:start">
+      <div style="display:grid;gap:14px">
+        <h2>Su protocolo <span class="cut">en una página</span></h2>
+        <p class="plantilla">Creemos que <u>quién / qué</u> logra <u>resultado</u>.<br>Lo sabremos cuando <u>métrica</u> llegue a <u>umbral</u><br>en <u>n</u> repeticiones, bajo <u>condiciones</u>.</p>
+      </div>
+      <div class="cuenta" data-cuenta="18"><span class="reloj">18:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+    </div>
+    <form class="form" id="form" autocomplete="off" onsubmit="return false">
+      <label><span>Proyecto</span><select name="proyecto" id="fProy"></select></label>
+      <label><span>Fecha de la primera prueba</span><input type="date" name="fecha"></label>
+      <label class="full"><span>Promesa <small>· la frase que le dicen al cliente</small></span><input name="promesa"></label>
+      <label><span>Supuesto más riesgoso</span><textarea name="riesgo"></textarea></label>
+      <label><span>Hipótesis <small>· creemos que… lo sabremos cuando…</small></span><textarea name="hip"></textarea></label>
+      <label><span>Métrica</span><input name="metrica"></label>
+      <label><span>Umbral</span><input name="umbral"></label>
+      <label><span>Variables <small>· muevo / mido / dejo quieto</small></span><textarea name="variables"></textarea></label>
+      <label><span>Muestra <small>· cuántas veces, cuántas unidades, quiénes</small></span><textarea name="muestra"></textarea></label>
+      <label><span>Montaje <small>· instrumentos, soportes, qué del FabLab</small></span><textarea name="montaje"></textarea></label>
+      <label><span>Procedimiento <small>· pasos numerados</small></span><textarea name="pasos"></textarea></label>
+      <label><span>Verde · seguir</span><input name="semv"></label>
+      <label><span>Ámbar · ajustar</span><input name="sema"></label>
+      <label><span>Rojo · repensar</span><input name="semr"></label>
+      <label><span>Prueba comercial <small>· qué compromiso vamos a pedir</small></span><input name="comercial"></label>
+      <div class="full form-acc no-print">
+        <button class="btn" type="button" id="fEjemplo"><svg class="ic sm"><use href="#i-hoja"/></svg>Partir del ejemplo de mi proyecto</button>
+        <button class="btn solid" type="button" id="fBajar">Descargar mi protocolo</button>
+        <button class="btn" type="button" id="fImprimir">Imprimir o guardar PDF</button>
+        <button class="btn" type="button" id="fBorrar">Borrar</button>
+        <span class="mono soft" id="fEstado"></span>
+      </div>
+    </form>
+    <div class="para-imprimir" id="paraImprimir"></div>
+  </div>
+</section>
+
+<section class="slide" id="ronda3" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>RONDA 3 · ABOGADO DEL DIABLO</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <div class="ronda">
+      <div style="display:grid;gap:18px">
+        <h2>Traten de <span class="cut">romperlo</span></h2>
+        <p class="lead">Cada equipo le pasa su ficha al de al lado. Tienen cinco minutos para encontrarle el hueco con las cartas, y cinco para devolverla con una mejora concreta.</p>
+        <div class="carta" id="carta" aria-live="polite"><span class="label">Carta</span><span class="txt" id="cartaTxt">Saquen una carta.</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" class="no-print">
+          <button class="btn solid" type="button" id="otraCarta"><svg class="ic sm"><use href="#i-dado"/></svg>Sacar una carta</button>
+          <button class="btn" type="button" id="armaParejas">Armar parejas al azar</button>
+        </div>
+        <div class="parejas" id="parejas"></div>
+      </div>
+      <div class="cuenta" data-cuenta="10"><span class="reloj">10:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="ronda4" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>RONDA 4 · AL FRENTE</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <h2>Dos minutos, <span class="cut">cuatro frases</span></h2>
+    <div class="formato">
+      <div><span class="s">20 s</span><b>Lo que prometemos</b></div>
+      <div><span class="s">30 s</span><b>Lo que más miedo nos da</b></div>
+      <div><span class="s">50 s</span><b>Cómo lo vamos a probar y con qué umbral</b></div>
+      <div><span class="s">20 s</span><b>Qué haremos si sale rojo</b></div>
+    </div>
+    <div class="ronda">
+      <div style="display:grid;gap:12px">
+        <span class="label">Turnos</span>
+        <div class="turnos" id="turnos"><span class="soft" style="border:0;color:var(--ink-soft);font-size:20px;text-decoration:none">La ruleta escoge tres equipos.</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" class="no-print"><button class="btn solid" type="button" id="sacarTurno"><svg class="ic sm"><use href="#i-dado"/></svg>Siguiente equipo</button></div>
+      </div>
+      <div class="cuenta" data-cuenta="2"><span class="reloj">2:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="cierre" data-b="p">
+  <div class="inner">
+    <div class="coord"><span></span><b>CIERRE</b><span class="blq practica">PRÁCTICA</span><span class="min"></span></div>
+    <h2>Su próxima prueba <span class="cut">ya tiene fecha</span></h2>
+    <div class="cierre-pasos">
+      <div><span class="n">1</span><h3>Pidan la asesoría</h3><p>En fablabean.com, «No sé cómo empezar» → Asesoría. Traigan la ficha de hoy.</p></div>
+      <div><span class="n">2</span><h3>Fabriquen el montaje</h3><p>Soportes, plantillas y versiones del prototipo, con el equipo del laboratorio.</p></div>
+      <div><span class="n">3</span><h3>Corran la prueba</h3><p>Con el semáforo escrito de antemano. El resultado, verde o rojo, es avance.</p></div>
+    </div>
+    <p style="font-family:var(--f-display);font-weight:900;font-size:clamp(34px,4.6vw,64px);line-height:1;text-transform:uppercase;max-width:20ch">La próxima vez que les pregunten si funciona, <span class="t-s2v">respondan con un número.</span></p>
+    <p class="mono soft">FabLab Ean · Edificio Fundadores, piso 3 · fablabean.com</p>
+    <p class="src">Referencias: escala TRL (NASA; Comisión Europea, Horizonte 2020). Mapa de supuestos y prueba del supuesto más riesgoso: D. Bland y A. Osterwalder, <i>Testing Business Ideas</i> (2019). Evidencia por compromiso: R. Fitzpatrick, <i>The Mom Test</i> (2013). Regla de tres: J. A. Hanley y A. Lippman-Hand, <i>JAMA</i> (1983); intervalo de Wilson (1927). Verificar y validar: B. Boehm (1979). Los ejemplos por proyecto son lecturas del FabLab a partir de la descripción pública de cada uno, para discutir en la sesión.</p>
+  </div>
+</section>
+
+<nav class="rail" id="rail" aria-label="Secciones"></nav>
+<div class="hud" id="hud" aria-live="polite"></div>
+<div class="progreso" id="progreso" role="progressbar" aria-label="Avance de la sesión de 115 minutos" aria-valuemin="0" aria-valuemax="115" aria-valuenow="0">
+  <div class="lleno" id="pLleno"></div>
+  <div class="hito" style="left:13.04%;background:var(--virtual)" aria-hidden="true"></div>
+  <div class="hito" style="left:52.17%;background:var(--amber)" aria-hidden="true"></div>
+  <div class="plan" id="pPlan" title="Dónde deberías ir según la lámina actual"></div>
+  <span class="min ini" style="left:0">0</span>
+  <span class="min" style="left:13.04%;color:var(--virtual)">15 · teoría</span>
+  <span class="min" style="left:32.6%">37</span>
+  <span class="min" style="left:52.17%;color:var(--amber)">60 · práctica</span>
+  <span class="min" style="left:78.26%">90</span>
+  <span class="min ult" style="left:100%">115 min</span>
+</div>
+<div class="timer" id="timer" aria-label="Control del tiempo de la sesión">
+  <span class="t" id="tTxt">0:00</span>
+  <button id="tPlay" type="button" aria-label="Iniciar o pausar el cronómetro (tecla T)">▶</button>
+  <button id="tReset" type="button" aria-label="Reiniciar el cronómetro">↺</button>
+</div>
+<div class="keys"><button id="prev" type="button" aria-label="Sección anterior">↑</button><button id="next" type="button" aria-label="Sección siguiente">↓</button></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(function(){
+  // ---------------------------------------------------------------- datos
+  // Lecturas del FabLab a partir de la descripción pública de cada proyecto.
+  // Son ejemplos para discutir: los números reales los pone cada equipo.
+  var P=[
+  {n:'CardioBio',t:'mixto',ruta:'Ruta 1-3',ds:'Bioimpedancia en casa para falla cardíaca',
+   promesa:'Detectar en casa, días antes de la crisis, que un paciente con falla cardíaca está acumulando líquido.',
+   adj:'«ultra-temprana»',
+   riesgo:'Que la medición hecha en casa por el propio paciente sea repetible. Si dos tomas seguidas no coinciden, la alerta temprana es ruido.',
+   hip:'Creemos que un adulto mayor se pone el dispositivo solo y obtiene lecturas que varían menos de 2 %. Lo sabremos cuando 3 personas sin entrenamiento logren 10 tomas seguidas en un fantoma con esa variación.',
+   metrica:'Coeficiente de variación (CV) entre tomas repetidas y tiempo de colocación.',
+   umbral:'CV ≤ 2 % · colocación ≤ 2 min sin ayuda',
+   variables:'Muevo: concentración del fantoma y quién lo coloca · Mido: impedancia y tiempo · Quieto: temperatura, posición de electrodos, batería',
+   muestra:'5 fantomas salinos × 10 tomas × 3 personas = 150 lecturas',
+   montaje:'Fantomas en recipientes impresos en 3D, plantilla cortada en láser que fija los electrodos, registro en el banco de electrónica.',
+   pasos:['Calibrar con el fantoma de referencia al iniciar cada bloque.','Cada persona coloca el dispositivo solo con la guía impresa; se cronometra.','Diez tomas seguidas por fantoma; se anotan valor, hora y temperatura.'],
+   semv:'CV ≤ 2 % y colocación ≤ 2 min: pasar a voluntarios sanos.',sema:'CV entre 2 y 5 %: rediseñar la fijación de electrodos y repetir.',semr:'CV > 5 %: el problema es el sensor, no la ergonomía; volver al circuito.',
+   comercial:'Cinco cardiólogos o jefes de programa de falla cardíaca: ¿cuánto vale una rehospitalización evitada? Meta: una carta de intención para un piloto.',
+   lab:'electrónica y registro de datos, carcasas y plantillas en 3D y láser, pruebas de uso con personas',
+   nota:'La validación con pacientes es otro protocolo, con comité de ética. Este es el paso anterior.'},
+  {n:'EANMOB',t:'mixto',ruta:'Ruta 4-6',ds:'Carro compartido corporativo con dato de emisiones',
+   promesa:'Colegas verificados comparten carro y la empresa recibe el dato real de emisiones evitadas.',
+   adj:'«datos reales»',
+   riesgo:'Que la gente se suba al carro de un compañero, y que los kilómetros que reporta la app resistan un informe de sostenibilidad.',
+   hip:'Creemos que 1 de cada 5 empleados invitados hará un viaje compartido en dos semanas, y que la app mide la distancia con error menor al 5 %.',
+   metrica:'Adopción (viajes por persona invitada) y error de distancia frente a una ruta de referencia.',
+   umbral:'≥ 20 % de invitados con un viaje · error ≤ 5 %',
+   variables:'Muevo: ruta, hora, celular · Mido: km de la app frente a km de referencia, viajes · Quieto: versión de la app, GPS activo',
+   muestra:'20 viajes con odómetro de referencia · una empresa piloto con 30 invitados',
+   montaje:'Módulo IoT de ubicación en el carro, hecho en el FabLab, contra el GPS del celular; tablero comparativo.',
+   pasos:['Definir 5 rutas fijas de distancia conocida.','Recorrer cada ruta 4 veces registrando app, módulo y odómetro.','Abrir el piloto en una empresa y contar viajes por invitado durante 14 días.'],
+   semv:'Error ≤ 5 % y adopción ≥ 20 %: vender un piloto de un trimestre.',sema:'Error bajo pero adopción entre 10 y 20 %: probar un incentivo y repetir.',semr:'Adopción < 10 %: el problema no es la tecnología; volver a entrevistar.',
+   comercial:'Área de sostenibilidad de una empresa: piloto pagado de un trimestre a cambio del informe de emisiones.',
+   lab:'el módulo IoT de ubicación, su carcasa para el carro y el tablero de datos',nota:''},
+  {n:'Prevent Link',t:'mixto',ruta:'Ruta 4-6',ds:'Sin EPP bien puesto, la máquina no enciende',
+   promesa:'Si el operario no lleva bien puesto su EPP, la máquina no enciende.',
+   adj:'«correctamente»',
+   riesgo:'Un falso negativo (enciende sin EPP) es un accidente; muchos falsos positivos hacen que el operario lo desconecte.',
+   hip:'Creemos que el sistema no deja encender la máquina ni una vez sin EPP en 300 intentos, y que bloquea por error menos del 5 % de las veces con el EPP bien puesto.',
+   metrica:'Falsos negativos, falsos positivos y tiempo de decisión.',
+   umbral:'0 falsos negativos en 300 · falsos positivos ≤ 5 % · decisión ≤ 2 s',
+   variables:'Muevo: EPP (bien, mal, ausente), luz, persona · Mido: decisión y tiempo · Quieto: distancia a la cámara, máquina',
+   muestra:'5 personas × 3 condiciones de luz × 40 intentos = 600 intentos, la mitad sin EPP',
+   montaje:'En el taller del FabLab, sobre una máquina real con el enclavamiento simulado por un relé; soporte de cámara impreso en 3D.',
+   pasos:['Fijar cámara y distancia con el soporte; medir la luz con luxómetro.','Cada persona hace sus intentos por condición en orden aleatorio.','Registrar decisión, tiempo y foto de cada caso fallido.'],
+   semv:'0 falsos negativos y falsos positivos ≤ 5 %: piloto en un taller externo.',sema:'0 falsos negativos pero falsos positivos entre 5 y 15 %: ajustar el modelo y repetir.',semr:'Cualquier falso negativo: se detiene, se analiza y no sale del laboratorio.',
+   comercial:'Jefe de planta o ARL: ¿cuánto cuesta un accidente frente al precio del dispositivo? Meta: piloto pagado en un taller.',
+   lab:'máquinas reales del taller para probar, electrónica, soportes y carcasa en impresión 3D',
+   nota:'Con 0 fallas en 300 intentos pueden afirmar que falla menos del 1 % (regla de tres).'},
+  {n:'NIUFEX',t:'tangible',ruta:'Ruta 4-6',ds:'Espumógeno sin PFAS de aceite reciclado',
+   promesa:'Espumógeno para incendios clase A y B, sin PFAS, hecho con aceite de cocina reciclado.',
+   adj:'«para clase A y B»',
+   riesgo:'Que la espuma se forme y se mantenga igual que la de un producto con PFAS.',
+   hip:'Creemos que nuestra espuma iguala la expansión y el tiempo de drenaje de un espumógeno comercial de referencia.',
+   metrica:'Relación de expansión y tiempo de drenaje del 25 %, frente a la referencia; integridad del contenedor.',
+   umbral:'Expansión y drenaje ≥ 90 % de la referencia en todos los lotes',
+   variables:'Muevo: lote y concentración · Mido: expansión y drenaje · Quieto: agua, temperatura, boquilla',
+   muestra:'5 lotes × 3 repeticiones, siempre contra la referencia el mismo día',
+   montaje:'Boquilla y soporte de prueba fabricados en el FabLab; contenedor prototipo con prueba de caída y hermeticidad.',
+   pasos:['Preparar la solución con agua de la misma fuente y a la misma temperatura.','Generar espuma con la misma boquilla; medir volumen y drenaje con cronómetro.','Repetir con la referencia comercial en la misma sesión.'],
+   semv:'≥ 90 % de la referencia: pagar el ensayo de fuego en un laboratorio acreditado.',sema:'Entre 70 y 90 %: ajustar la formulación antes de pagar el ensayo.',semr:'< 70 %: revisar la materia prima y el proceso.',
+   comercial:'Brigadas de emergencia y bomberos: carta de intención para una prueba de campo. La Universidad puede ser el primer cliente.',
+   lab:'el diseño del contenedor y el dispensador, y las boquillas y soportes de prueba',
+   nota:'El ensayo de fuego oficial (normas como la EN 1568) se hace en un laboratorio acreditado. Este protocolo decide si vale la pena pagarlo.'},
+  {n:'Re-Evolución Biomecánica',t:'tangible',ruta:'Ruta 1-3',ds:'Bipedestadores modulares de material reciclado',
+   promesa:'Bipedestadores modulares, de material industrial reciclado, que una IPS puede ofrecer como servicio.',
+   adj:'«accesibles»',
+   riesgo:'Que el material reciclado aguante el peso de una persona sin deformarse y que el equipo no se vuelque.',
+   hip:'Creemos que el bipedestador soporta 1,5 veces el peso máximo de usuario sin deformación permanente y no se vuelca con una inclinación de 10°.',
+   metrica:'Deformación bajo carga, deformación permanente, ángulo de vuelco y ciclos de ajuste.',
+   umbral:'Deformación permanente ≤ 1 mm · sin vuelco a 10° · 1.000 ajustes sin juego',
+   variables:'Muevo: carga e inclinación · Mido: deformación · Quieto: lote de material, temperatura, punto de carga',
+   muestra:'3 probetas por lote de material · 2 prototipos completos · 1.000 ciclos de ajuste',
+   montaje:'Módulos cortados en CNC y láser, uniones impresas en 3D, banco de carga con pesas y comparador de carátula.',
+   pasos:['Ensayar probetas del material reciclado de cada lote.','Cargar el prototipo por escalones hasta 1,5 veces y medir antes y después.','Inclinar la base a 10° con carga y ciclar los ajustes.'],
+   semv:'Cumple: prueba con un terapeuta y un usuario, acompañados.',sema:'Deformación de 1 a 3 mm: reforzar uniones y repetir.',semr:'Vuelco o fractura: rediseño estructural.',
+   comercial:'Tres IPS o terapeutas: ¿cuánto pagan hoy por alquilar uno? Meta: piloto con dos pacientes.',
+   lab:'CNC, láser e impresión 3D para iterar módulos y probetas del material',nota:''},
+  {n:'EcoVisión IA',t:'mixto',ruta:'',ds:'Caneca que reconoce y separa residuos',
+   promesa:'La caneca reconoce el residuo y ayuda a separarlo bien en la fuente.',
+   adj:'«detecta y clasifica»',
+   riesgo:'Que acierte con residuos reales: sucios, aplastados y mezclados, no con los de la foto.',
+   hip:'Creemos que la caneca clasifica bien al menos 9 de cada 10 residuos reales de una cafetería.',
+   metrica:'Acierto por tipo de residuo (matriz de confusión) y tiempo de respuesta.',
+   umbral:'≥ 90 % por clase · respuesta ≤ 1,5 s',
+   variables:'Muevo: tipo y estado del residuo, luz · Mido: clase y tiempo · Quieto: posición de la cámara',
+   muestra:'300 residuos reales de la cafetería, ninguno usado para entrenar',
+   montaje:'Carcasa y boca de la caneca en láser e impresión 3D, cámara y electrónica del laboratorio.',
+   pasos:['Recoger y etiquetar 300 residuos reales.','Pasar cada uno en orden aleatorio; anotar clase y tiempo.','Armar la matriz de confusión y revisar las clases que más se confunden.'],
+   semv:'≥ 90 %: piloto de dos semanas en un piso.',sema:'Entre 80 y 90 %: más datos de las clases que fallan.',semr:'< 80 %: revisar cámara e iluminación antes que el modelo.',
+   comercial:'Administración de un edificio: ¿cuánto baja el material contaminado? Piloto de dos semanas midiendo antes y después.',
+   lab:'el diseño y la fabricación de la caneca, el mecanismo, la cámara y la electrónica',nota:''},
+  {n:'Sabbia',t:'tangible',ruta:'Ruta 4-6',ds:'Saneamiento seco para zonas sin alcantarillado',
+   promesa:'Saneamiento ecológico sin agua para lugares sin alcantarillado.',
+   adj:'«sin agua»',
+   riesgo:'Que el mantenimiento en sitio sea rápido y barato: ahí está el negocio, no en la taza.',
+   hip:'Creemos que una persona vacía y deja lista una unidad en menos de 15 minutos con las piezas rediseñadas.',
+   metrica:'Tiempo de mantenimiento por unidad y ciclos de uso sin falla de las piezas móviles.',
+   umbral:'Mantenimiento ≤ 15 min por persona · 5.000 ciclos sin falla',
+   variables:'Muevo: operario y versión de la pieza · Mido: tiempo y fallas · Quieto: nivel de llenado simulado',
+   muestra:'3 operarios × 5 mantenimientos · 2 juegos de piezas en ciclos',
+   montaje:'Piezas mejoradas en impresión 3D y CNC; un actuador repite el ciclo de uso en el banco.',
+   pasos:['Simular una unidad llena en el banco.','Cronometrar a cada operario con la pieza actual y con la rediseñada.','Ciclar las piezas móviles con el actuador y revisarlas cada 1.000 ciclos.'],
+   semv:'Cumple: incluirlas en el próximo contrato.',sema:'Ahorra tiempo pero falla antes: cambiar el material.',semr:'No ahorra tiempo: el cuello de botella está en la logística, no en la pieza.',
+   comercial:'Operador de un parque o una comunidad: costo por uso frente a la alternativa actual; contrato piloto.',
+   lab:'el rediseño de piezas puntuales, impresión 3D y CNC, y un banco de ciclos',nota:''},
+  {n:'Tótem Inteligente',t:'mixto',ruta:'Ruta 4-6',ds:'IA offline y solar para zonas rurales',
+   promesa:'Un tótem con IA, solar y sin internet, que da tutoría STEM 24/7 en zonas rurales.',
+   adj:'«24/7»',
+   riesgo:'Que tenga energía en días nublados y que alguien que nunca lo ha visto lo use solo.',
+   hip:'Creemos que el tótem opera 8 horas al día durante 3 días de baja radiación y que 8 de 10 usuarios nuevos completan una consulta sin ayuda.',
+   metrica:'Horas de operación con batería, tiempo de respuesta, tareas completadas sin ayuda, actualizaciones a distancia exitosas.',
+   umbral:'≥ 8 h/día · respuesta ≤ 5 s · ≥ 80 % de tareas · 10 de 10 actualizaciones',
+   variables:'Muevo: radiación simulada y usuario · Mido: consumo, tiempos, tareas · Quieto: modelo y contenido',
+   muestra:'3 días de prueba de energía · 10 usuarios nuevos · 10 actualizaciones a distancia',
+   montaje:'Banco con fuente que simula el panel, medidor de consumo, enlace de largo alcance (por ejemplo LoRa) y pruebas de interfaz.',
+   pasos:['Medir el consumo por modo: reposo, consulta, pantalla.','Correr 3 días con un perfil de baja radiación.','Dar a 10 personas una tarea y observar sin ayudar.'],
+   semv:'Cumple: proponer el segundo lote con este diseño.',sema:'Energía justa: bajar consumo de pantalla y modelo.',semr:'Los usuarios no completan: rehacer la interfaz antes de vender más.',
+   comercial:'Ya vende: medir la recompra. ¿El cliente de hoy pediría otro tótem al mismo precio?',
+   lab:'UX/UI, comunicaciones de largo alcance, carcasa y pruebas de uso',nota:''},
+  {n:'SOMA',t:'mixto',ruta:'Ruta 1-3',ds:'Respuesta fisiológica del consumidor con IA',
+   promesa:'Medir cómo responden los consumidores con señales del cuerpo e IA, no solo lo que dicen.',
+   adj:'«no solo lo que dicen»',
+   riesgo:'Que la señal sea estable y que diga algo que una encuesta no dice.',
+   hip:'Creemos que la misma persona ante el mismo estímulo responde parecido, y que el sistema distingue dos estímulos que ya sabemos distintos.',
+   metrica:'Correlación test-retest y diferencia entre el estímulo A y el B.',
+   umbral:'Correlación ≥ 0,7 · distingue A de B en ≥ 80 % de las personas',
+   variables:'Muevo: estímulo · Mido: señales y respuesta · Quieto: luz, ruido, orden aleatorio',
+   muestra:'20 personas × 2 sesiones × 2 estímulos',
+   montaje:'Estímulos controlados en realidad virtual o en una góndola prototipo; sensores en el banco de electrónica.',
+   pasos:['Preparar dos estímulos con una diferencia conocida.','Medir a cada persona dos veces, en días distintos y en orden aleatorio.','Comparar con lo que la persona dice en una encuesta.'],
+   semv:'Estable y distingue: estudio piloto con una agencia.',sema:'Estable pero no distingue: revisar estímulos o señales.',semr:'No es estable: volver al sensor.',
+   comercial:'Una agencia paga un estudio pequeño, comparado con su método actual.',
+   lab:'realidad virtual para estímulos controlados, prototipo físico y sensores',nota:''},
+  {n:'ODEM',t:'intangible',ruta:'Ruta 4-6',ds:'Oferta perfilada según la demanda real',
+   promesa:'Perfilar la oferta de pymes y universidades según la demanda real del mercado.',
+   adj:'«anticipar tendencias»',
+   riesgo:'Que la predicción acierte mejor que el criterio de quien ya decide.',
+   hip:'Creemos que, con datos hasta 2024, el sistema anticipa las tendencias de 2025 mejor que un experto.',
+   metrica:'Aciertos frente a lo que pasó, contra una línea base (un experto o la tendencia simple).',
+   umbral:'≥ 15 % más aciertos que la línea base',
+   variables:'Muevo: fuente de datos · Mido: aciertos · Quieto: fecha de corte (nada del futuro)',
+   muestra:'50 programas o productos con resultado conocido',
+   montaje:'Prueba retrospectiva sobre datos congelados; el FabLab apoya la automatización del flujo de datos.',
+   pasos:['Congelar los datos en una fecha de corte.','Pedir la predicción al sistema y a un experto, por separado.','Comparar ambas con lo que realmente pasó.'],
+   semv:'Mejor que el experto: vender el primer informe.',sema:'Igual: el valor está en la rapidez; medir horas ahorradas.',semr:'Peor: revisar los datos de entrada.',
+   comercial:'Tres decanaturas o pymes usan el informe para una decisión real. ¿Pagan la segunda versión?',
+   lab:'IA aplicada a automatizar el flujo de datos y el informe',nota:''},
+  {n:'HandTalk CB',t:'intangible',ruta:'Ruta 1-3',ds:'Lengua de Señas Colombiana con visión artificial',
+   promesa:'Reconocer la Lengua de Señas Colombiana con visión artificial.',
+   adj:'«reconocimiento»',
+   riesgo:'Que funcione con personas, luces y fondos que el modelo nunca vio.',
+   hip:'Creemos que el sistema reconoce 50 señas de 10 personas nuevas con al menos 85 % de acierto.',
+   metrica:'Acierto por seña y por persona, y latencia.',
+   umbral:'≥ 85 % de acierto · ≤ 500 ms',
+   variables:'Muevo: señante, luz, fondo · Mido: acierto y tiempo · Quieto: distancia y cámara',
+   muestra:'50 señas × 10 señantes que no participaron en el entrenamiento',
+   montaje:'Estación de captura con luz y fondo controlables, cámara fija en un soporte impreso.',
+   pasos:['Grabar a 10 señantes de la comunidad sorda en tres condiciones.','Evaluar el modelo sin reentrenar.','Revisar con los señantes las señas que fallan.'],
+   semv:'Cumple: prueba en una conversación real con Comunicación Sin Barreras.',sema:'Falla en ciertas luces: mejorar la captura.',semr:'< 70 %: más datos y más señantes.',
+   comercial:'Consultorios e IPS que deben cumplir accesibilidad: ¿cuánto pagan por consulta atendida?',
+   lab:'una estación de captura, entornos virtuales y prototipos con cámara',nota:''},
+  {n:'Comunicación Sin Barreras',t:'intangible',ruta:'Ruta 4-6',ds:'Consulta odontológica con pacientes sordos',
+   promesa:'Que un paciente sordo y su odontólogo se entiendan en la consulta.',
+   adj:'«facilita»',
+   riesgo:'Que la herramienta alargue la consulta y el odontólogo deje de usarla.',
+   hip:'Creemos que con la app el paciente entiende al menos el 90 % de las instrucciones sin alargar la consulta más de 5 minutos.',
+   metrica:'Instrucciones entendidas (verificadas preguntando de vuelta), minutos adicionales, facilidad de uso (escala SUS).',
+   umbral:'≥ 90 % entendidas · ≤ 5 min extra · SUS ≥ 70',
+   variables:'Muevo: con o sin app, tipo de procedimiento · Mido: comprensión y tiempo · Quieto: guion de la consulta',
+   muestra:'10 consultas simuladas con pacientes sordos y 3 odontólogos',
+   montaje:'Consulta simulada en el laboratorio, grabada con permiso; maqueta del puesto.',
+   pasos:['Escribir un guion de consulta con 10 instrucciones.','Hacer cada consulta con y sin la app.','Preguntar de vuelta cada instrucción y aplicar la escala SUS.'],
+   semv:'Cumple: piloto en un consultorio real.',sema:'Se entiende pero tarda: simplificar el flujo.',semr:'No mejora la comprensión: volver a co-diseñar con la comunidad.',
+   comercial:'Cinco consultorios: suscripción mensual. EPS e IPS: por cumplimiento de accesibilidad.',
+   lab:'la simulación de la consulta, pruebas de uso y entornos virtuales',nota:''},
+  {n:'Munay',t:'tangible',ruta:'Ruta 1-3',ds:'Captura de CO₂ en flotas de combustión',
+   promesa:'Capturar y medir el CO₂ de flotas a combustión sin cambiar los vehículos.',
+   adj:'«con trazabilidad MRV»',
+   riesgo:'Que capture una cantidad que valga la pena sin ahogar el motor, y que la medición sea creíble para un informe.',
+   hip:'Creemos que el sistema captura una fracción medible del CO₂ sin pasar el límite de contrapresión del escape, y que su sensor coincide con un analizador de referencia.',
+   metrica:'Gramos de CO₂ capturados por hora, contrapresión y error del sensor frente a la referencia.',
+   umbral:'Error del sensor ≤ 5 % · contrapresión dentro del límite del fabricante',
+   variables:'Muevo: régimen y caudal · Mido: CO₂ de entrada y salida, presión · Quieto: temperatura y combustible',
+   muestra:'3 regímenes de motor × 5 repeticiones',
+   montaje:'Banco de flujo con motor pequeño o gas simulado, sensores y registro; carcasa y conductos prototipo.',
+   pasos:['Medir el escape sin el sistema (línea base).','Instalar y medir en tres regímenes.','Comparar el sensor propio con un analizador alquilado.'],
+   semv:'Cumple: carta de intención con un operador para un vehículo.',sema:'Captura poco: rediseñar el área de contacto.',semr:'Ahoga el motor: cambiar la arquitectura.',
+   comercial:'Operador de flota: ¿pagaría por tonelada certificada? Carta de intención para un vehículo.',
+   lab:'el prototipo de conductos y carcasa, sensores y adquisición de datos',nota:''},
+  {n:'Bioecoscan',t:'mixto',ruta:'Ruta 1-3',ds:'Sensores de suelo con certificación auditable',
+   promesa:'Sensores en campo que vuelven la salud del suelo información auditable.',
+   adj:'«auditable»',
+   riesgo:'Que el sensor sobreviva en campo y que su dato coincida con el del laboratorio de suelos.',
+   hip:'Creemos que el sensor mide lo mismo que el laboratorio de suelos con error menor al 10 % y funciona 30 días sin mantenimiento.',
+   metrica:'Error frente al análisis de laboratorio, porcentaje de datos recibidos y autonomía.',
+   umbral:'Error ≤ 10 % · ≥ 95 % de datos · 30 días',
+   variables:'Muevo: tipo de suelo y humedad · Mido: lectura · Quieto: profundidad y hora',
+   muestra:'30 muestras de suelo pareadas sensor–laboratorio · 3 nodos en campo',
+   montaje:'Carcasa estanca impresa en 3D con prueba de agua y polvo; electrónica de bajo consumo.',
+   pasos:['Tomar 30 muestras y medir con el sensor en el mismo punto.','Enviar las muestras a un laboratorio de suelos.','Dejar 3 nodos 30 días en campo.'],
+   semv:'Cumple: primera certificación con un productor.',sema:'Error de 10 a 20 %: calibrar por tipo de suelo.',semr:'Pierde datos: revisar energía y comunicaciones.',
+   comercial:'Un comprador premium: ¿paga más por un lote con dato auditable? Pedir el precio por escrito.',
+   lab:'la carcasa estanca, electrónica de bajo consumo y prototipos para campo',nota:''},
+  {n:'Animal&Human Foods',t:'tangible',ruta:'Ruta 4-6',ds:'Batido liofilizado sin refrigeración',
+   promesa:'Un batido liofilizado con probióticos para adultos mayores que no necesita nevera.',
+   adj:'«sin refrigeración»',
+   riesgo:'Que el empaque proteja el polvo de la humedad y que un adulto mayor lo abra y prepare sin ayuda.',
+   hip:'Creemos que el empaque mantiene el producto seco 30 días en ambiente húmedo y que 8 de 10 adultos mayores lo abren y preparan solos.',
+   metrica:'Ganancia de peso por humedad, integridad tras caídas, tiempo y éxito de apertura.',
+   umbral:'Humedad ganada ≤ 1 % · 0 roturas en 10 caídas · ≥ 80 % lo abre solo',
+   variables:'Muevo: diseño de empaque · Mido: peso, roturas, tiempo · Quieto: humedad y temperatura',
+   muestra:'3 diseños de empaque × 5 unidades · 10 adultos mayores',
+   montaje:'Prototipos de empaque en láser, Cricut e impresión 3D; cámara húmeda casera con higrómetro.',
+   pasos:['Pesar cada unidad y dejarla en ambiente húmedo controlado.','Pesar cada semana durante 30 días.','Prueba de caída y prueba de apertura con adultos mayores.'],
+   semv:'Cumple: prueba de venta en un punto.',sema:'Protege pero cuesta abrirlo: rediseñar la apertura.',semr:'Gana humedad: cambiar material o sello.',
+   comercial:'Hogares geriátricos o tiendas: tres empaques en exhibición. ¿Cuál eligen y a qué precio?',
+   lab:'prototipos de empaque para transporte, distribución y venta',
+   nota:'La viabilidad de los probióticos se mide en un laboratorio de alimentos.'},
+  {n:'BRISTOL',t:'mixto',ruta:'Ruta 1-3',ds:'Sensores e IA para papa de alta montaña',
+   promesa:'Sensores e IA que anticipan pérdidas en cultivos de papa de alta montaña.',
+   adj:'«en tiempo real»',
+   riesgo:'Que el nodo aguante el páramo y que el campesino actúe por una alerta.',
+   hip:'Creemos que el nodo entrega el 95 % de los datos durante 30 días en campo y que al menos 3 de 5 productores actúan por una alerta.',
+   metrica:'Datos recibidos, deriva frente a una estación de referencia, alertas que llevaron a una acción.',
+   umbral:'≥ 95 % de datos · deriva ≤ 5 % · 3 de 5 productores actúan',
+   variables:'Muevo: ubicación y clima · Mido: datos, deriva, acciones · Quieto: firmware',
+   muestra:'3 nodos · 30 días · 5 productores',
+   montaje:'Ciclos de frío y humedad en el banco antes de ir a campo; carcasa y electrónica del FabLab.',
+   pasos:['Ciclar el nodo entre frío y calor con humedad durante una semana.','Instalar 3 nodos junto a una estación de referencia.','Llamar a cada productor después de cada alerta.'],
+   semv:'Cumple: cobrar la siguiente temporada.',sema:'Los datos llegan pero nadie actúa: rediseñar la alerta.',semr:'Pierde datos: primero energía y comunicaciones.',
+   comercial:'Cinco productores: precio por hectárea por temporada; pedir anticipo.',
+   lab:'carcasa, electrónica, comunicaciones y pruebas de banco',nota:''}
+  ];
+  var CARTAS=[
+    '¿Y si salió bien por casualidad? ¿Cuántas veces lo repiten?',
+    '¿Quién decidió ese umbral? ¿El cliente pagaría por él?',
+    '¿Qué condición real dejaron por fuera de la prueba?',
+    '¿Qué hacen exactamente si sale ámbar?',
+    '¿Otra persona podría repetir la prueba solo con esta ficha?',
+    '¿Están probando lo que más miedo da, o lo que es más fácil?',
+    '¿Con qué lo comparan? ¿Cuál es la línea base?',
+    '¿Cambiaron más de una cosa a la vez?',
+    '¿Quién usa el prototipo en la prueba: ustedes o alguien que nunca lo ha visto?',
+    '¿Qué compromiso real le piden al cliente: tiempo, reputación o dinero?',
+    '¿Qué pasa cuando falla? ¿Falla de forma segura?',
+    '¿Cuánto cuesta y cuánto tarda esta prueba? ¿Hay una más barata que responda lo mismo?'
+  ];
+  // Minutos de cada lámina, en orden: 15 de intro, 45 de teoría, 55 de práctica.
+  var MIN=['0–2','2–6','6–12','12–15','15–19','19–23','23–27','27–33','33–38','38–42','42–47','47–50','50–54','54–57','57–60','60–62','62–72','72–90','90–100','100–110','110–115'];
+  var TOTAL=115;
+
+  function $(s,c){return (c||document).querySelector(s)}
+  function $$(s,c){return [].slice.call((c||document).querySelectorAll(s))}
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function guarda(k,v){try{localStorage.setItem('s2v:'+k,JSON.stringify(v))}catch(_){}}
+  function lee(k,d){try{var v=localStorage.getItem('s2v:'+k);return v===null?d:JSON.parse(v)}catch(_){return d}}
+  function azar(n){return Math.floor(Math.random()*n)}
+
+  // ---------------------------------------------------------- el proyecto en foco
+  var sel=lee('foco',0);if(!(sel>=0&&sel<P.length))sel=0;
+  var proys=$('#proys');
+  P.forEach(function(p,i){
+    var b=document.createElement('button');b.type='button';b.className='proy';b.setAttribute('role','option');
+    b.innerHTML='<span class="ty '+p.t+'">'+p.t+'</span><span class="nm">'+esc(p.n)+'</span><span class="ds">'+esc(p.ds)+'</span>';
+    b.addEventListener('click',function(){elegir(i)});
+    proys.appendChild(b);
+  });
+  $$('[data-ruta]').forEach(function(c){
+    P.forEach(function(p,i){if(p.ruta===c.dataset.ruta){var s=document.createElement('span');s.textContent=p.n;s.dataset.i=i;c.appendChild(s)}});
+  });
+  var fProy=$('#fProy');
+  P.forEach(function(p,i){var o=document.createElement('option');o.value=i;o.textContent=p.n;fProy.appendChild(o)});
+  var otro=document.createElement('option');otro.value='otro';otro.textContent='Otro proyecto';fProy.appendChild(otro);
+
+  function pintarFoco(){
+    var p=P[sel];
+    $$('.proy',proys).forEach(function(b,i){b.classList.toggle('sel',i===sel);b.setAttribute('aria-selected',i===sel)});
+    $('#focoNombre').textContent=p.n;
+    $$('[data-ruta] span[data-i]').forEach(function(s){s.classList.toggle('sel',+s.dataset.i===sel)});
+    $$('[data-p]').forEach(function(el){
+      var k=el.dataset.p;
+      if(k==='pasos'){el.innerHTML=p.pasos.map(function(x){return '<li>'+esc(x)+'</li>'}).join('');return}
+      if(k==='paso1'){el.textContent='1. '+p.pasos[0];return}
+      el.textContent=p[k]||'';
+    });
+    pintarTraduce();
+  }
+  function elegir(i){sel=i;guarda('foco',i);pintarFoco()}
+
+  // Promesa → métrica: tres ejemplos fijos de la sala y el proyecto en foco arriba
+  var FIJOS=[2,14];
+  function pintarTraduce(){
+    var t=$('#traduce');$$('.fila:not(.cab)',t).forEach(function(f){f.remove()});
+    var lista=[sel].concat(FIJOS.filter(function(i){return i!==sel})).slice(0,3);
+    lista.forEach(function(i,j){
+      var p=P[i],f=document.createElement('div');f.className='fila'+(j===0?' suyo':'');
+      f.innerHTML='<span class="pr">«'+esc(p.promesa.replace(/\.$/,''))+'»<small>'+esc(p.n)+' · el adjetivo: '+esc(p.adj)+'</small></span><span class="fl">→</span><span>'+esc(p.metrica)+'</span><span class="um">'+esc(p.umbral)+'</span>';
+      t.appendChild(f);
+    });
+  }
+
+  // Ruleta: recorre los proyectos y se detiene en uno al azar
+  var girando=false;
+  function ruleta(fin){
+    if(girando)return;girando=true;
+    var bs=$$('.proy',proys),destino=azar(P.length),pasos=18+destino,k=0,actual=sel;
+    var visible=$('#proyectos').classList.contains('on');
+    (function paso(){
+      if(visible){bs.forEach(function(b){b.classList.remove('giro')});bs[actual].classList.add('giro')}
+      if(k>=pasos){bs.forEach(function(b){b.classList.remove('giro')});girando=false;elegir(actual);if(fin)fin(actual);return}
+      actual=(actual+1)%P.length;k++;
+      setTimeout(paso,visible?40+k*k*0.6:0);
+    })();
+  }
+  $$('[data-ruleta]').forEach(function(b){b.addEventListener('click',function(){ruleta()})});
+
+  // «¿Quién responde?»: sortea un proyecto sin cambiar el foco
+  $$('[data-sortear]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var out=b.parentNode.querySelector('[data-quien]'),n=0,tot=12;
+      (function g(){out.textContent=P[azar(P.length)].n;if(++n<tot)setTimeout(g,60+n*12)})();
+    });
+  });
+
+  // ---------------------------------------------------------- calculadora
+  var cN=$('#cN'),cK=$('#cK');
+  function wilson(k,n){var z=1.96,p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return [Math.max(0,c-h),Math.min(1,c+h)]}
+  function pct(x){var v=x*100;return (v<10?v.toFixed(1):Math.round(v)).toString().replace('.',',')+' %'}
+  function calc(){
+    var n=Math.max(1,Math.floor(+cN.value||1)),k=Math.max(0,Math.min(n,Math.floor(+cK.value||0)));
+    var w=wilson(k,n),fr=$('#cFrase'),det=$('#cDetalle');
+    if(k===0){
+      // Cota exacta a una cola: 1 − 0,05^(1/n). Desde unas 30 pruebas se parece a 3/n.
+      var up=1-Math.pow(.05,1/n);
+      fr.innerHTML='Solo pueden decir que falla <b>menos del '+pct(up)+'</b>';
+      det.textContent='No falló ninguna de '+n+'. Con 95 % de confianza la tasa real de falla está por debajo de '+pct(up)+'. '+(n<30?'Con tan pocas repeticiones, todavía podría fallar seguido.':'Ya es una afirmación que se puede poner en una propuesta.');
+      w=[0,up];
+    }else{
+      fr.innerHTML='Falla entre <b>'+pct(w[0])+'</b> y <b>'+pct(w[1])+'</b> de las veces';
+      det.textContent='Falló '+k+' de '+n+' ('+pct(k/n)+'). El intervalo de 95 % (Wilson) es ancho mientras haya pocas repeticiones: para angostarlo hay que repetir más.';
+    }
+    $('#cInt').style.left=(w[0]*100)+'%';$('#cInt').style.width=Math.max(.6,(w[1]-w[0])*100)+'%';
+    $('#cPt').style.left='calc('+(k/n*100)+'% - 1px)';
+  }
+  cN.addEventListener('input',calc);cK.addEventListener('input',calc);
+  $$('.presets .btn').forEach(function(b){b.addEventListener('click',function(){cN.value=b.dataset.n;cK.value=b.dataset.k;calc()})});
+  calc();
+
+  // ---------------------------------------------------------- cuentas regresivas
+  // Por hora del reloj, no por ticks: siguen bien aunque el navegador frene la pestaña.
+  $$('[data-cuenta]').forEach(function(c){
+    var total=+c.dataset.cuenta*60000,fin=null,resto=total,rel=$('.reloj',c),go=$('[data-c=go]',c);
+    function fmt(ms){var s=Math.ceil(ms/1000),m=Math.floor(s/60);s=s%60;return m+':'+(s<10?'0':'')+s}
+    function pinta(){
+      var r=fin?Math.max(0,fin-Date.now()):resto;
+      rel.textContent=fmt(r);
+      c.classList.toggle('corre',!!fin&&r>0);c.classList.toggle('poco',!!fin&&r>0&&r<=60000);c.classList.toggle('fin',r===0);
+      go.textContent=fin?'Pausar':(r<total&&r>0?'Seguir':'Iniciar');
+      if(fin&&r===0){fin=null;resto=0}
+    }
+    go.addEventListener('click',function(){if(fin){resto=Math.max(0,fin-Date.now());fin=null}else{if(resto===0)resto=total;fin=Date.now()+resto}pinta()});
+    $('[data-c=reset]',c).addEventListener('click',function(){fin=null;resto=total;pinta()});
+    setInterval(pinta,250);pinta();
+  });
+
+  // ---------------------------------------------------------- abogado del diablo
+  var mazo=[];
+  $('#otraCarta').addEventListener('click',function(){
+    if(!mazo.length){mazo=CARTAS.slice();for(var i=mazo.length-1;i>0;i--){var j=azar(i+1),t=mazo[i];mazo[i]=mazo[j];mazo[j]=t}}
+    var c=$('#carta');c.classList.remove('nueva');void c.offsetWidth;c.classList.add('nueva');
+    $('#cartaTxt').textContent=mazo.pop();
+  });
+  $('#armaParejas').addEventListener('click',function(){
+    var l=P.map(function(p){return p.n});for(var i=l.length-1;i>0;i--){var j=azar(i+1),t=l[i];l[i]=l[j];l[j]=t}
+    // Un círculo: cada equipo revisa al siguiente, así nadie se revisa a sí mismo y nadie queda sin revisor.
+    $('#parejas').innerHTML=l.map(function(n,i){return '<span><b>'+esc(n)+'</b> revisa a '+esc(l[(i+1)%l.length])+'</span>'}).join('');
+  });
+
+  // ---------------------------------------------------------- turnos
+  var yaPasaron=[];
+  $('#sacarTurno').addEventListener('click',function(){
+    var libres=P.map(function(_,i){return i}).filter(function(i){return yaPasaron.indexOf(i)<0});
+    if(!libres.length)return;
+    var t=$('#turnos');if(!yaPasaron.length)t.innerHTML='';
+    $$('span',t).forEach(function(s){s.classList.add('hecho')});
+    var i=libres[azar(libres.length)];yaPasaron.push(i);
+    var s=document.createElement('span');s.textContent=P[i].n;t.appendChild(s);
+  });
+
+  // ---------------------------------------------------------- la ficha
+  var form=$('#form'),CAMPOS=['proyecto','fecha','promesa','riesgo','hip','metrica','umbral','variables','muestra','montaje','pasos','semv','sema','semr','comercial'];
+  var ETQ={proyecto:'Proyecto',fecha:'Primera prueba',promesa:'Promesa',riesgo:'Supuesto más riesgoso',hip:'Hipótesis',metrica:'Métrica',umbral:'Umbral',variables:'Variables',muestra:'Muestra',montaje:'Montaje',pasos:'Procedimiento',semv:'Verde · seguir',sema:'Ámbar · ajustar',semr:'Rojo · repensar',comercial:'Prueba comercial'};
+  var guardada=lee('ficha',null);
+  if(guardada){CAMPOS.forEach(function(k){if(guardada[k]!=null&&form.elements[k])form.elements[k].value=guardada[k]})}
+  else{fProy.value=sel}
+  function datos(){var d={};CAMPOS.forEach(function(k){d[k]=form.elements[k].value});return d}
+  var tGuarda;
+  form.addEventListener('input',function(){clearTimeout(tGuarda);tGuarda=setTimeout(function(){guarda('ficha',datos());$('#fEstado').textContent='Guardado en este dispositivo'},400)});
+  fProy.addEventListener('change',function(){if(fProy.value!=='otro')elegir(+fProy.value)});
+  $('#fEjemplo').addEventListener('click',function(){
+    var i=fProy.value==='otro'?sel:+fProy.value,p=P[i];
+    var lleno=['promesa','riesgo','hip','metrica','umbral'].some(function(k){return form.elements[k].value.trim()});
+    if(lleno&&!confirm('Esto reemplaza lo que ya escribieron por el ejemplo de '+p.n+'. ¿Seguir?'))return;
+    ['promesa','riesgo','hip','metrica','umbral','variables','muestra','montaje','semv','sema','semr','comercial'].forEach(function(k){form.elements[k].value=p[k]||''});
+    form.elements.pasos.value=p.pasos.map(function(x,j){return (j+1)+'. '+x}).join('\n');
+    guarda('ficha',datos());$('#fEstado').textContent='Ejemplo cargado: ahora háganlo suyo';
+  });
+  function nombreProy(){var v=form.elements.proyecto.value;return v==='otro'||v===''?'Mi proyecto':P[+v].n}
+  function texto(){
+    var d=datos(),l=['PROTOCOLO DE PRUEBA v1 · '+nombreProy(),'Science2Venture · FabLab Ean · 3 de diciembre de 2026',''];
+    CAMPOS.slice(1).forEach(function(k){l.push(ETQ[k].toUpperCase());l.push((d[k]||'—').trim());l.push('')});
+    return l.join('\n');
+  }
+  $('#fBajar').addEventListener('click',function(){
+    var b=new Blob([texto()],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download='protocolo-'+nombreProy().toLowerCase().replace(/[^a-z0-9áéíóúñ]+/gi,'-')+'.txt';
+    document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500);
+  });
+  $('#fImprimir').addEventListener('click',function(){
+    var d=datos(),h='<h1>Protocolo de prueba v1 · '+esc(nombreProy())+'</h1><dl>';
+    CAMPOS.slice(1).forEach(function(k){h+='<dt>'+ETQ[k]+'</dt><dd>'+esc(d[k]||'—')+'</dd>'});
+    $('#paraImprimir').innerHTML=h+'</dl>';window.print();
+  });
+  $('#fBorrar').addEventListener('click',function(){if(!confirm('¿Borrar la ficha de este dispositivo?'))return;form.reset();fProy.value=sel;guarda('ficha',null);$('#fEstado').textContent='Ficha en blanco'});
+
+  // ---------------------------------------------------------- QR
+  var url=location.href.split('#')[0]+'#ficha';
+  $('#qrUrl').textContent=url.replace(/^https?:\/\//,'');
+  try{var q=qrcode(0,'M');q.addData(url);q.make();$('#qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
+  catch(_){$('#qr').style.display='none'}
+
+  // ---------------------------------------------------------- navegación
+  var slides=$$('section.slide'),rail=$('#rail'),hud=$('#hud');
+  var BLQ={i:'intro',t:'teoría',p:'práctica'};
+  function z(n){var t=n.toFixed(1);while(t.length<5)t='0'+t;return t}
+  slides.forEach(function(s,i){
+    var lbl='min '+(MIN[i]||'');s.dataset.min=lbl;
+    var c=$('.coord',s);if(c){c.firstElementChild.textContent='X '+z(i*20)+' · Y '+z(i*10);var mm=$('.min',c);if(mm)mm.textContent=lbl}
+    var a=document.createElement('a');a.href='#'+s.id;a.className=s.dataset.b||'';
+    var h=$('h1,h2',s);a.title=h?h.textContent.trim():s.id;a.setAttribute('aria-label',a.title);rail.appendChild(a);
+  });
+  var dots=[].slice.call(rail.children),cur=0;
+  function pad(n){return (n<10?'0':'')+n}
+  function mark(i){
+    cur=i;slides.forEach(function(s,j){s.classList.toggle('on',j===i)});
+    dots.forEach(function(d,j){d.classList.toggle('on',j===i)});
+    hud.innerHTML='<b>'+pad(i+1)+'</b> / '+slides.length+' · '+BLQ[slides[i].dataset.b]+' · '+slides[i].dataset.min;
+    pintar();
+  }
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)mark(slides.indexOf(e.target))})},{threshold:.5});
+    slides.forEach(function(s){io.observe(s)});
+  }
+  function go(i){i=Math.max(0,Math.min(slides.length-1,i));slides[i].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
+  $('#prev').addEventListener('click',function(){go(cur-1)});
+  $('#next').addEventListener('click',function(){go(cur+1)});
+  document.addEventListener('keydown',function(e){
+    if(e.target.closest&&e.target.closest('input,textarea,select,summary'))return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].indexOf(e.key)>-1){e.preventDefault();go(cur+1)}
+    else if(['ArrowLeft','ArrowUp','PageUp'].indexOf(e.key)>-1){e.preventDefault();go(cur-1)}
+    else if(e.key==='t'||e.key==='T'){e.preventDefault();toggle()}
+    else if(e.key==='r'||e.key==='R'){e.preventDefault();ruleta()}
+    else if(e.key==='Home'){e.preventDefault();go(0)}
+    else if(e.key==='End'){e.preventDefault();go(slides.length-1)}
+  });
+
+  // Cronómetro de la sesión: compara lo transcurrido con el minuto en que termina la lámina actual
+  var tPlay=$('#tPlay'),tTxt=$('#tTxt'),prog=$('#progreso'),pLleno=$('#pLleno'),pPlan=$('#pPlan'),timer=$('#timer');
+  var acum=0,desde=null;
+  var g=lee('cronometro',null);if(g){acum=g.acum||0;desde=g.desde||null}
+  function ms(){return acum+(desde?Date.now()-desde:0)}
+  function fin(i){var r=/[–-](\d+)/.exec(MIN[i]||'');return r?+r[1]:null}
+  function pintar(){
+    var s=Math.floor(ms()/1000),m=Math.floor(s/60),ss=s%60;
+    tPlay.textContent=desde?'❚❚':'▶';tPlay.title=desde?'Pausar (T)':(s?'Seguir (T)':'Comenzar (T)');
+    tTxt.textContent=m+':'+(ss<10?'0':'')+ss;
+    var f=fin(cur),tarde=f!==null&&s>f*60;
+    prog.title=m+' de '+TOTAL+' minutos';
+    pLleno.style.width=Math.min(100,s/(TOTAL*60)*100)+'%';
+    prog.classList.toggle('late',tarde);timer.classList.toggle('late',tarde);prog.setAttribute('aria-valuenow',m);
+    pPlan.hidden=f===null;if(f!==null)pPlan.style.left='calc('+(f/TOTAL*100)+'% - 1px)';
+  }
+  function toggle(){if(desde){acum+=Date.now()-desde;desde=null}else{desde=Date.now()}guarda('cronometro',{acum:acum,desde:desde});pintar()}
+  tPlay.addEventListener('click',toggle);
+  $('#tReset').addEventListener('click',function(){acum=0;desde=null;guarda('cronometro',null);pintar()});
+  setInterval(pintar,500);
+
+  pintarFoco();mark(0);
+  var h=location.hash.slice(1);if(h&&document.getElementById(h)){var k=slides.indexOf(document.getElementById(h));if(k>-1)setTimeout(function(){go(k)},60)}
+})();
+</script>
+
+</body>
+</html>
