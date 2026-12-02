@@ -7,7 +7,11 @@ use App\Filament\Componentes\CampoDeTelefono;
 use App\Filament\Componentes\NuevaPersona;
 use App\Models\InternshipApplication;
 use App\Models\User;
+use App\Services\Personas\AvisoDeConvocatoria;
 use App\Services\Personas\ConvocatoriaDePractica;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use App\Services\Personas\PracticaException;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -175,6 +179,8 @@ class ApplicationsRelationManager extends RelationManager
                     ->attribute('user_id'),
             ])
             ->headerActions([
+                self::avisar(),
+
                 CreateAction::make()
                     ->label('Añadir a mano')
                     ->modalHeading('Añadir una postulación')
@@ -206,6 +212,156 @@ class ApplicationsRelationManager extends RelationManager
                     ->modalDescription('Se va con su hoja de vida, que se borra del servidor. Si ya tiene cuenta, la cuenta se queda.'),
             ])
             ->toolbarActions([]);
+    }
+
+    /**
+     * Contarle a un grupo cómo le fue, con el correo a la vista.
+     *
+     * Se elige el grupo, se carga su plantilla, se corrige lo que haga falta
+     * para esta tanda y se ve cómo llega antes de mandarlo. Quien ya lo
+     * recibió no lo vuelve a recibir, salvo que se pida.
+     */
+    private static function avisar(): Action
+    {
+        $servicio = fn () => app(AvisoDeConvocatoria::class);
+
+        $cargar = function (?string $estado, $set) use ($servicio) {
+            $plantilla = $estado ? $servicio()->plantilla($estado) : null;
+            $set('asunto', $plantilla?->subject);
+            $set('cuerpo', $plantilla?->body);
+            $set('repetir', false);
+        };
+
+        $grupos = function (RelationManager $livewire) use ($servicio): array {
+            $c = $livewire->getOwnerRecord();
+
+            return collect(AvisoDeConvocatoria::PLANTILLAS)
+                ->map(function ($clave, string $estado) use ($c, $servicio) {
+                    $n = $servicio()->delGrupo($c, $estado)->count();
+                    $ya = count($servicio()->yaAvisados($c, $estado));
+
+                    return InternshipApplication::ESTADOS[$estado] . ' (' . $n . ')' . ($ya ? ' · ya avisados ' . $ya : '');
+                })
+                ->all();
+        };
+
+        return Action::make('avisar')
+            ->label('Avisar a los postulados')
+            ->icon('heroicon-o-envelope')
+            ->color('primary')
+            ->visible(fn (RelationManager $livewire) => $livewire->getOwnerRecord()->applications()->exists())
+            ->modalHeading(fn (RelationManager $livewire) => 'Avisar a los postulados · ' . $livewire->getOwnerRecord()->name)
+            ->modalDescription('Un correo por grupo: elige a quiénes, revisa el texto y míralo como les llega. A cada persona le sale con su nombre.')
+            ->modalWidth('7xl')
+            ->modalSubmitActionLabel('Enviar')
+            ->fillForm(function (RelationManager $livewire) use ($servicio) {
+                $c = $livewire->getOwnerRecord();
+                $estado = collect(['aceptado', 'espera', 'descartado', 'pendiente'])
+                    ->first(fn ($e) => $servicio()->destinatarios($c, $e)->isNotEmpty()) ?? 'aceptado';
+                $plantilla = $servicio()->plantilla($estado);
+
+                return ['grupo' => $estado, 'asunto' => $plantilla?->subject, 'cuerpo' => $plantilla?->body, 'repetir' => false, 'guardar' => false];
+            })
+            ->schema([
+                Grid::make(['default' => 1, 'lg' => 2])->schema([
+                    Group::make([
+                        Select::make('grupo')
+                            ->label('A quiénes')
+                            ->options($grupos)
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(fn (?string $state, $set) => $cargar($state, $set)),
+
+                        Placeholder::make('quienes')
+                            ->label('Le llega a')
+                            ->content(function ($get, RelationManager $livewire) use ($servicio) {
+                                $c = $livewire->getOwnerRecord();
+                                $estado = (string) $get('grupo');
+                                $para = $servicio()->destinatarios($c, $estado, (bool) $get('repetir'));
+                                $ya = count($servicio()->yaAvisados($c, $estado));
+
+                                if ($para->isEmpty()) {
+                                    return $ya ? 'Nadie: todos los de este grupo ya lo recibieron. Marca «Enviar otra vez» si quieres repetirlo.' : 'Nadie: este grupo está vacío.';
+                                }
+
+                                return new HtmlString(
+                                    '<strong>' . $para->count() . ($para->count() === 1 ? ' persona' : ' personas') . ':</strong> '
+                                    . e($para->pluck('name')->implode(', '))
+                                    . ($ya && ! $get('repetir') ? '<br><span style="opacity:.7">' . $ya . ' ya lo recibieron y no se les repite.</span>' : '')
+                                );
+                            }),
+
+                        Toggle::make('repetir')
+                            ->label('Enviar otra vez a quienes ya lo recibieron')
+                            ->live()
+                            ->visible(fn ($get, RelationManager $livewire) => count($servicio()->yaAvisados($livewire->getOwnerRecord(), (string) $get('grupo'))) > 0),
+
+                        TextInput::make('asunto')
+                            ->label('Asunto')
+                            ->required()
+                            ->maxLength(200)
+                            ->live(onBlur: true),
+
+                        Textarea::make('cuerpo')
+                            ->label('Texto del correo')
+                            ->required()
+                            ->rows(18)
+                            ->live(onBlur: true)
+                            ->helperText('Se reemplazan solas: {nombre_pila}, {nombre}, {convocatoria}, {periodo}, {sitio}, {quien} (tú) y {laboratorio}. La última línea con raya («— …») va como firma.'),
+
+                        Toggle::make('guardar')
+                            ->label('Guardar este texto como plantilla del grupo')
+                            ->helperText('Para la próxima convocatoria. Si no, el cambio vale solo para este envío.'),
+                    ]),
+
+                    Placeholder::make('vista')
+                        ->label('Así le llega')
+                        ->content(function ($get, RelationManager $livewire) use ($servicio) {
+                            $c = $livewire->getOwnerRecord();
+                            $primero = $servicio()->delGrupo($c, (string) $get('grupo'))->first();
+                            $v = $servicio()->vistaPrevia($c, $primero?->name ?? 'Ana María Pérez', (string) $get('asunto'), (string) $get('cuerpo'), auth()->user());
+
+                            return new HtmlString(
+                                '<div style="font-size:.8rem;opacity:.7;margin-bottom:.25rem">Para ' . e($primero?->name ?? 'una persona de ejemplo') . '</div>'
+                                . '<div style="font-weight:600;margin-bottom:.5rem">' . e($v['asunto']) . '</div>'
+                                . '<iframe sandbox="" srcdoc="' . e($v['html']) . '" style="width:100%;height:42rem;border:1px solid rgba(127,127,127,.3);border-radius:.5rem;background:#fff"></iframe>'
+                            );
+                        }),
+                ]),
+            ])
+            ->extraModalFooterActions(fn (Action $action) => [
+                $action->makeModalSubmitAction('prueba', arguments: ['prueba' => true])
+                    ->label('Enviarme una prueba')
+                    ->color('gray'),
+            ])
+            ->action(function (array $data, array $arguments, Action $action, RelationManager $livewire) use ($servicio) {
+                $c = $livewire->getOwnerRecord();
+                $yo = auth()->user();
+
+                if ($arguments['prueba'] ?? false) {
+                    $servicio()->prueba($c, $data['asunto'], $data['cuerpo'], $yo);
+                    Notification::make()->title('Prueba enviada a ' . $yo->email)->body('Nadie más la recibió.')->success()->send();
+                    $action->halt();
+                }
+
+                try {
+                    $r = $servicio()->enviar($c, $data['grupo'], $data['asunto'], $data['cuerpo'], $yo, (bool) ($data['repetir'] ?? false), (bool) ($data['guardar'] ?? false));
+                } catch (PracticaException $e) {
+                    Notification::make()->title('No se pudo')->body($e->getMessage())->danger()->persistent()->send();
+                    $action->halt();
+                }
+
+                $n = $r['enviados'];
+                Notification::make()
+                    ->title($n === 0 ? 'No se envió a nadie' : ($n === 1 ? 'Aviso enviado a una persona' : 'Aviso enviado a ' . $n . ' personas'))
+                    ->body(collect([
+                        $r['fallidos'] ? $r['fallidos'] . ' fallaron: vuelve a pulsar «Avisar» y se reintenta solo con ellos.' : null,
+                        $r['omitidos'] ? $r['omitidos'] . ' tienen un correo inválido.' : null,
+                        ($data['guardar'] ?? false) ? 'El texto quedó como plantilla del grupo.' : null,
+                    ])->filter()->implode(' ') ?: null)
+                    ->color($r['fallidos'] ? 'warning' : 'success')
+                    ->send();
+            });
     }
 
     /** La decisión, con lo que la persona trae delante. */

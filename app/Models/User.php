@@ -21,7 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
     'identity_verified_via', 'category_confirmed', 'locale', 'email_verified_at',
     'carnet_subject', 'carnet_linked_at', 'recibe_proyectos',
     'tipo_contrato', 'contrato_flexible', 'area_de_nomina', 'jefe_inmediato',
-    'modalidad_trabajo', 'enlace_reunion',
+    'modalidad_trabajo', 'enlace_reunion', 'distincion',
 ])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser, \Filament\Models\Contracts\HasAvatar
@@ -313,8 +313,9 @@ class User extends Authenticatable implements FilamentUser, \Filament\Models\Con
     public function etiquetaConCargo(): string
     {
         $cargo = $this->cargo();
+        $distincion = $this->distincion ? '★ ' . $this->distincion : null;
 
-        return $cargo ? $this->name . ' · ' . $cargo : $this->name;
+        return implode(' · ', array_filter([$this->name, $distincion, $cargo]));
     }
 
     public function certifabs(): \Illuminate\Database\Eloquent\Relations\HasMany

@@ -30,9 +30,11 @@ class Multifuncional
 
     private const PWG = 'http://www.pwg.org/schemas/2010/12/sm';
 
+    public const CACHE_ESTADO = 'impresora:estado:v2';
+
     public function configurada(): bool
     {
-        return (bool) config('fabos.impresora.activa') && filled(config('fabos.impresora.ip'));
+        return ConfiguracionDeLaImpresora::activa() && ConfiguracionDeLaImpresora::ip() !== null;
     }
 
     /**
@@ -48,13 +50,13 @@ class Multifuncional
         }
 
         if ($fresco) {
-            Cache::forget('impresora:estado:v2');
+            Cache::forget(self::CACHE_ESTADO);
         }
 
         // Se guarda como arreglo: el caché del sitio no revive objetos
         // (cache.serializable_classes = false), y un objeto guardado vuelve
         // como __PHP_Incomplete_Class.
-        $datos = Cache::remember('impresora:estado:v2', 5, fn () => $this->leerEstado()->comoArreglo());
+        $datos = Cache::remember(self::CACHE_ESTADO, 5, fn () => $this->leerEstado()->comoArreglo());
 
         return is_array($datos) ? EstadoDeLaImpresora::desdeArreglo($datos) : $this->leerEstado();
     }
@@ -119,7 +121,7 @@ class Multifuncional
         if (! $estado->conectada) {
             throw new ImpresoraNoDisponible(
                 'La impresora no responde. Revisa que esté prendida y conectada al Wi-Fi del laboratorio.',
-                'Sin respuesta de ' . config('fabos.impresora.ip'),
+                'Sin respuesta de ' . ConfiguracionDeLaImpresora::ip(),
             );
         }
 
@@ -278,7 +280,7 @@ class Multifuncional
 
     private function base(): string
     {
-        return 'http://' . config('fabos.impresora.ip');
+        return 'http://' . ConfiguracionDeLaImpresora::ip();
     }
 
     private function escl(): string
