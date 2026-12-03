@@ -122,6 +122,15 @@ p{margin:0}
 .hero h1 .q{color:var(--s2v)}
 .hero .meta{font-family:var(--f-mono);font-size:14px;letter-spacing:.06em;display:flex;gap:10px 28px;flex-wrap:wrap}
 .hero .meta span::before{content:"+ ";color:var(--s2v)}
+.hero .inner{position:relative}
+.envivo{display:flex;gap:14px;align-items:center;border:1px solid var(--s2v);background:rgba(70,195,197,.06);padding:12px;width:max-content;max-width:100%}
+.envivo .cod{background:#fff;padding:8px;width:150px;height:150px;display:grid;place-items:center;flex:none}
+.envivo .cod svg{width:134px;height:134px;display:block}
+.envivo b{display:block;font-family:var(--f-display);font-weight:900;text-transform:uppercase;font-size:24px;line-height:1;color:var(--s2v)}
+.envivo span{display:block;font-size:14px;color:var(--ink-soft);margin-top:6px;max-width:18ch}
+@media (min-width:1100px){.envivo{position:absolute;right:0;bottom:0;flex-direction:column;align-items:flex-start}.envivo span{max-width:18ch}
+  .envivo .cod{width:200px;height:200px}.envivo .cod svg{width:184px;height:184px}
+  .hero .meta,.hero p.mono{padding-right:250px}}
 .brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .brand svg{width:46px;height:46px;flex:none}
 .brand svg rect{fill:var(--fab)}
@@ -422,7 +431,14 @@ p{margin:0}
 .puertas h3{font-size:22px}
 .puertas p{font-size:14px;color:var(--ink-soft)}
 .qr.dos{display:flex;gap:16px;flex-wrap:wrap}
-.qr.dos > div{display:grid;gap:6px;justify-items:start}
+.qr.dos > div{display:grid;gap:6px;justify-items:start;cursor:pointer;transition:opacity .25s,filter .25s}
+.qr.dos .cod{transition:width .25s,height .25s}
+.qr.dos > div:focus-visible{outline:2px solid var(--s2v);outline-offset:4px}
+.qr.dos.foco > div.off{opacity:.12;filter:grayscale(1)}
+.qr.dos.foco > div.on .cod{width:260px;height:260px}
+.qr.dos.foco > div.on .cod svg{width:244px;height:244px}
+.qr.dos.foco > div.on .label{color:var(--s2v)}
+.qr.dos .pista{flex-basis:100%;font-family:var(--f-mono);font-size:12px;color:var(--ink-soft)}
 .recetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 @media (max-width:900px){.recetas{grid-template-columns:minmax(0,1fr)}}
 .recetas .col{display:grid;gap:8px;align-content:start;padding:12px;border:1px solid transparent}
@@ -548,9 +564,10 @@ a{color:var(--s2v)}
     </div>
     <div class="coord"><span>X 000.0 · Y 000.0</span><b>ORIGEN</b><span class="blq intro">INTRO</span><span class="min">min 0–2</span></div>
     <h1>¿Funciona?<br><span class="q cut">Demuéstralo.</span></h1>
-    <p class="subtit">Diseño de protocolo de pruebas técnicas en prototipos funcionales<small>Validación técnico-comercial · Entrenamiento · Cohorte I 2026</small></p>
+    <p class="subtit">Diseño de protocolo de pruebas técnicas en prototipos funcionales<small>Validación técnico-comercial · Entrenamiento · Cohorte&nbsp;I&nbsp;2026</small></p>
     <div class="meta"><span>3 de diciembre · 5:00 – 7:00 p. m.</span><span>FabLab Ean · Edificio Fundadores, piso 3</span><span>Erick Hansen</span></div>
     <p class="mono soft">Universidad Ean · Impacta · Gerencia de Investigación y Transferencia &nbsp;·&nbsp; ← → o espacio para avanzar · T inicia el reloj</p>
+    <div class="envivo"><div class="cod" data-qr="presentacion" aria-label="Código QR de esta presentación"></div><div><b>Síganla en vivo</b><span>Esta presentación en su celular, con la ficha para su equipo.</span></div></div>
   </div>
 </section>
 
@@ -920,8 +937,9 @@ a{color:var(--s2v)}
       <div style="display:grid;gap:18px">
         <div class="cuenta" data-cuenta="7"><span class="reloj">7:00</span><div class="ctrl"><button class="btn solid" type="button" data-c="go">Iniciar</button><button class="btn" type="button" data-c="reset">Reiniciar</button></div></div>
         <div class="qr dos">
-          <div><div class="cod" data-qr="https://fablabean.com" aria-label="Código QR de fablabean.com"></div><span class="label">fablabean.com</span></div>
-          <div><div class="cod" data-qr="ficha" aria-label="Código QR de la ficha"></div><span class="label">La ficha del equipo</span></div>
+          <div role="button" tabindex="0" aria-pressed="false"><div class="cod" data-qr="https://fablabean.com" aria-label="Código QR de fablabean.com"></div><span class="label">fablabean.com</span></div>
+          <div role="button" tabindex="0" aria-pressed="false"><div class="cod" data-qr="ficha" aria-label="Código QR de la ficha"></div><span class="label">La ficha del equipo</span></div>
+          <span class="pista">Toquen un código para agrandarlo; otra vez para ver los dos.</span>
         </div>
       </div>
     </div>
@@ -1559,9 +1577,23 @@ a{color:var(--s2v)}
 
   // ---------------------------------------------------------- QR
   $$('[data-qr]').forEach(function(el){
-    var u=el.dataset.qr==='ficha'?location.href.split('#')[0]+'#ficha':el.dataset.qr;
+    var URL_PRES='https://fablabean.com/zonas/conocimiento/protocolo-de-pruebas';
+    var u=el.dataset.qr==='ficha'?URL_PRES+'#ficha':el.dataset.qr==='presentacion'?URL_PRES:el.dataset.qr;
     try{var q=qrcode(0,'M');q.addData(u);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}
     catch(_){el.style.display='none'}
+  });
+  // Dos códigos juntos confunden la cámara: uno se agranda y el otro se apaga.
+  $$('.qr.dos').forEach(function(caja){
+    var items=[].slice.call(caja.querySelectorAll('[role=button]'));
+    function elegir(it){
+      var ya=it.classList.contains('on');
+      items.forEach(function(o){o.classList.toggle('on',!ya&&o===it);o.classList.toggle('off',!ya&&o!==it);o.setAttribute('aria-pressed',String(!ya&&o===it))});
+      caja.classList.toggle('foco',!ya);
+    }
+    items.forEach(function(it){
+      it.addEventListener('click',function(){elegir(it)});
+      it.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();elegir(it)}});
+    });
   });
 
   // ---------------------------------------------------------- navegación
