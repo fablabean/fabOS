@@ -621,7 +621,7 @@ a{color:var(--s2v)}
   <div class="inner">
     <div class="coord"><span></span><b>DÓNDE ESTÁN</b><span class="blq teoria">TEORÍA</span><span class="min"></span></div>
     <h2>Funcional <span class="cut">no es validado</span></h2>
-    <p class="lead">Que el prototipo encienda es el nivel 3 o 4. Lo que los separa del 7 es evidencia: pruebas en un entorno cada vez más real. Las rutas de Science2Venture siguen esta misma escala.</p>
+    <p class="lead">Que el prototipo encienda es el nivel 3 o 4. Lo que los separa del 7 es evidencia: pruebas en un entorno cada vez más real. Science2Venture acompaña a cada proyecto según su tramo: TRL 1–3, 4–6 o 7–9.</p>
     <div class="trl" aria-label="Niveles de madurez tecnológica 1 a 9">
       <div class="n r1"><div class="bar" style="height:16px"></div><span class="num">1</span><span class="ds">Principio observado</span></div>
       <div class="n r1"><div class="bar" style="height:30px"></div><span class="num">2</span><span class="ds">Concepto formulado</span></div>
@@ -634,9 +634,9 @@ a{color:var(--s2v)}
       <div class="n r3"><div class="bar" style="height:184px"></div><span class="num">9</span><span class="ds">Probado en el mercado</span></div>
     </div>
     <div class="rutas">
-      <div class="r1"><h3 class="t-wood">Ruta 1–3</h3><span class="label">¿Es posible?</span><div class="chips" data-ruta="Ruta 1-3"></div></div>
-      <div class="r2"><h3 class="t-s2v">Ruta 4–6 · aquí vive el protocolo</h3><span class="label">¿Funciona fuera de mi mesa?</span><div class="chips" data-ruta="Ruta 4-6"></div></div>
-      <div class="r3"><h3 class="t-virtual">Ruta 7–9</h3><span class="label">¿Funciona en manos del cliente?</span><div class="chips" data-ruta="Ruta 7-9"><span>la meta</span></div></div>
+      <div class="r1"><h3 class="t-wood">TRL 1–3</h3><span class="label">¿Es posible?</span><div class="chips" data-trl="TRL 1-3"></div></div>
+      <div class="r2"><h3 class="t-s2v">TRL 4–6 · aquí vive el protocolo</h3><span class="label">¿Funciona fuera de mi mesa?</span><div class="chips" data-trl="TRL 4-6"></div></div>
+      <div class="r3"><h3 class="t-virtual">TRL 7–9</h3><span class="label">¿Funciona en manos del cliente?</span><div class="chips" data-trl="TRL 7-9"><span>la meta</span></div></div>
     </div>
     <div class="sala"><span class="q">¿En qué número está su proyecto hoy, y qué prueba lo subiría un número?</span><span class="quien" data-quien></span><button class="btn" type="button" data-sortear><svg class="ic sm"><use href="#i-dado"/></svg>¿Quién responde?</button></div>
   </div>
@@ -1078,7 +1078,7 @@ a{color:var(--s2v)}
   // Lecturas del FabLab a partir de la descripción pública de cada proyecto.
   // Son ejemplos para discutir: los números reales los pone cada equipo.
   var P=[
-  {n:'CardioBio',t:'mixto',ruta:'Ruta 1-3',ds:'Bioimpedancia en casa para falla cardíaca',
+  {n:'CardioBio',t:'mixto',trl:'TRL 1-3',ds:'Bioimpedancia en casa para falla cardíaca',
    promesa:'Detectar en casa, días antes de la crisis, que un paciente con falla cardíaca está acumulando líquido.',
    adj:'«ultra-temprana»',
    riesgo:'Que la medición hecha en casa por el propio paciente sea repetible. Si dos tomas seguidas no coinciden, la alerta temprana es ruido.',
@@ -1093,7 +1093,7 @@ a{color:var(--s2v)}
    comercial:'Cinco cardiólogos o jefes de programa de falla cardíaca: ¿cuánto vale una rehospitalización evitada? Meta: una carta de intención para un piloto.',
    lab:'electrónica y registro de datos, carcasas y plantillas en 3D y láser, pruebas de uso con personas',
    nota:'La validación con pacientes es otro protocolo, con comité de ética. Este es el paso anterior.'},
-  {n:'EANMOB',t:'mixto',ruta:'Ruta 4-6',ds:'Carro compartido corporativo con dato de emisiones',
+  {n:'EANMOB',t:'mixto',trl:'TRL 4-6',ds:'Carro compartido corporativo con dato de emisiones',
    promesa:'Colegas verificados comparten carro y la empresa recibe el dato real de emisiones evitadas.',
    adj:'«datos reales»',
    riesgo:'Que la gente se suba al carro de un compañero, y que los kilómetros que reporta la app resistan un informe de sostenibilidad.',
@@ -1107,7 +1107,7 @@ a{color:var(--s2v)}
    semv:'Error ≤ 5 % y adopción ≥ 20 %: vender un piloto de un trimestre.',sema:'Error bajo pero adopción entre 10 y 20 %: probar un incentivo y repetir.',semr:'Adopción < 10 %: el problema no es la tecnología; volver a entrevistar.',
    comercial:'Área de sostenibilidad de una empresa: piloto pagado de un trimestre a cambio del informe de emisiones.',
    lab:'el módulo IoT de ubicación, su carcasa para el carro y el tablero de datos',nota:''},
-  {n:'Prevent Link',t:'mixto',ruta:'Ruta 4-6',ds:'Sin EPP bien puesto, la máquina no enciende',
+  {n:'Prevent Link',t:'mixto',trl:'TRL 4-6',ds:'Sin EPP bien puesto, la máquina no enciende',
    promesa:'Si el operario no lleva bien puesto su EPP, la máquina no enciende.',
    adj:'«correctamente»',
    riesgo:'Un falso negativo (enciende sin EPP) es un accidente; muchos falsos positivos hacen que el operario lo desconecte.',
@@ -1122,7 +1122,7 @@ a{color:var(--s2v)}
    comercial:'Jefe de planta o ARL: ¿cuánto cuesta un accidente frente al precio del dispositivo? Meta: piloto pagado en un taller.',
    lab:'máquinas reales del taller para probar, electrónica, soportes y carcasa en impresión 3D',
    nota:'Con 0 fallas en 300 intentos pueden afirmar que falla menos del 1 % (regla de tres).'},
-  {n:'NIUFEX',t:'tangible',ruta:'Ruta 4-6',ds:'Espumógeno sin PFAS de aceite reciclado',
+  {n:'NIUFEX',t:'tangible',trl:'TRL 4-6',ds:'Espumógeno sin PFAS de aceite reciclado',
    promesa:'Espumógeno para incendios clase A y B, sin PFAS, hecho con aceite de cocina reciclado.',
    adj:'«para clase A y B»',
    riesgo:'Que la espuma se forme y se mantenga igual que la de un producto con PFAS.',
@@ -1137,7 +1137,7 @@ a{color:var(--s2v)}
    comercial:'Brigadas de emergencia y bomberos: carta de intención para una prueba de campo. La Universidad puede ser el primer cliente.',
    lab:'el diseño del contenedor y el dispensador, y las boquillas y soportes de prueba',
    nota:'El ensayo de fuego oficial (normas como la EN 1568) se hace en un laboratorio acreditado. Este protocolo decide si vale la pena pagarlo.'},
-  {n:'Re-Evolución Biomecánica',t:'tangible',ruta:'Ruta 1-3',ds:'Bipedestadores modulares de material reciclado',
+  {n:'Re-Evolución Biomecánica',t:'tangible',trl:'TRL 1-3',ds:'Bipedestadores modulares de material reciclado',
    promesa:'Bipedestadores modulares, de material industrial reciclado, que una IPS puede ofrecer como servicio.',
    adj:'«accesibles»',
    riesgo:'Que el material reciclado aguante el peso de una persona sin deformarse y que el equipo no se vuelque.',
@@ -1151,7 +1151,7 @@ a{color:var(--s2v)}
    semv:'Cumple: prueba con un terapeuta y un usuario, acompañados.',sema:'Deformación de 1 a 3 mm: reforzar uniones y repetir.',semr:'Vuelco o fractura: rediseño estructural.',
    comercial:'Tres IPS o terapeutas: ¿cuánto pagan hoy por alquilar uno? Meta: piloto con dos pacientes.',
    lab:'CNC, láser e impresión 3D para iterar módulos y probetas del material',nota:''},
-  {n:'EcoVisión IA',t:'mixto',ruta:'',ds:'Caneca que reconoce y separa residuos',
+  {n:'EcoVisión IA',t:'mixto',trl:'',ds:'Caneca que reconoce y separa residuos',
    promesa:'La caneca reconoce el residuo y ayuda a separarlo bien en la fuente.',
    adj:'«detecta y clasifica»',
    riesgo:'Que acierte con residuos reales: sucios, aplastados y mezclados, no con los de la foto.',
@@ -1165,7 +1165,7 @@ a{color:var(--s2v)}
    semv:'≥ 90 %: piloto de dos semanas en un piso.',sema:'Entre 80 y 90 %: más datos de las clases que fallan.',semr:'< 80 %: revisar cámara e iluminación antes que el modelo.',
    comercial:'Administración de un edificio: ¿cuánto baja el material contaminado? Piloto de dos semanas midiendo antes y después.',
    lab:'el diseño y la fabricación de la caneca, el mecanismo, la cámara y la electrónica',nota:''},
-  {n:'Sabbia',t:'tangible',ruta:'Ruta 4-6',ds:'Saneamiento seco para zonas sin alcantarillado',
+  {n:'Sabbia',t:'tangible',trl:'TRL 4-6',ds:'Saneamiento seco para zonas sin alcantarillado',
    promesa:'Saneamiento ecológico sin agua para lugares sin alcantarillado.',
    adj:'«sin agua»',
    riesgo:'Que el mantenimiento en sitio sea rápido y barato: ahí está el negocio, no en la taza.',
@@ -1179,7 +1179,7 @@ a{color:var(--s2v)}
    semv:'Cumple: incluirlas en el próximo contrato.',sema:'Ahorra tiempo pero falla antes: cambiar el material.',semr:'No ahorra tiempo: el cuello de botella está en la logística, no en la pieza.',
    comercial:'Operador de un parque o una comunidad: costo por uso frente a la alternativa actual; contrato piloto.',
    lab:'el rediseño de piezas puntuales, impresión 3D y CNC, y un banco de ciclos',nota:''},
-  {n:'Tótem Inteligente',t:'mixto',ruta:'Ruta 4-6',ds:'IA offline y solar para zonas rurales',
+  {n:'Tótem Inteligente',t:'mixto',trl:'TRL 4-6',ds:'IA offline y solar para zonas rurales',
    promesa:'Un tótem con IA, solar y sin internet, que da tutoría STEM 24/7 en zonas rurales.',
    adj:'«24/7»',
    riesgo:'Que tenga energía en días nublados y que alguien que nunca lo ha visto lo use solo.',
@@ -1193,7 +1193,7 @@ a{color:var(--s2v)}
    semv:'Cumple: proponer el segundo lote con este diseño.',sema:'Energía justa: bajar consumo de pantalla y modelo.',semr:'Los usuarios no completan: rehacer la interfaz antes de vender más.',
    comercial:'Ya vende: medir la recompra. ¿El cliente de hoy pediría otro tótem al mismo precio?',
    lab:'UX/UI, comunicaciones de largo alcance, carcasa y pruebas de uso',nota:''},
-  {n:'SOMA',t:'mixto',ruta:'Ruta 1-3',ds:'Respuesta fisiológica del consumidor con IA',
+  {n:'LIMINAL',t:'mixto',trl:'TRL 1-3',ds:'Respuesta fisiológica del consumidor con IA',
    promesa:'Medir cómo responden los consumidores con señales del cuerpo e IA, no solo lo que dicen.',
    adj:'«no solo lo que dicen»',
    riesgo:'Que la señal sea estable y que diga algo que una encuesta no dice.',
@@ -1207,7 +1207,7 @@ a{color:var(--s2v)}
    semv:'Estable y distingue: estudio piloto con una agencia.',sema:'Estable pero no distingue: revisar estímulos o señales.',semr:'No es estable: volver al sensor.',
    comercial:'Una agencia paga un estudio pequeño, comparado con su método actual.',
    lab:'realidad virtual para estímulos controlados, prototipo físico y sensores',nota:''},
-  {n:'ODEM',t:'intangible',ruta:'Ruta 4-6',ds:'Oferta perfilada según la demanda real',
+  {n:'ODEM',t:'intangible',trl:'TRL 4-6',ds:'Oferta perfilada según la demanda real',
    promesa:'Perfilar la oferta de pymes y universidades según la demanda real del mercado.',
    adj:'«anticipar tendencias»',
    riesgo:'Que la predicción acierte mejor que el criterio de quien ya decide.',
@@ -1221,7 +1221,7 @@ a{color:var(--s2v)}
    semv:'Mejor que el experto: vender el primer informe.',sema:'Igual: el valor está en la rapidez; medir horas ahorradas.',semr:'Peor: revisar los datos de entrada.',
    comercial:'Tres decanaturas o pymes usan el informe para una decisión real. ¿Pagan la segunda versión?',
    lab:'IA aplicada a automatizar el flujo de datos y el informe',nota:''},
-  {n:'HandTalk CB',t:'intangible',ruta:'Ruta 1-3',ds:'Lengua de Señas Colombiana con visión artificial',
+  {n:'HandTalk CB',t:'intangible',trl:'TRL 4-6',ds:'Lengua de Señas Colombiana con visión artificial',
    promesa:'Reconocer la Lengua de Señas Colombiana con visión artificial.',
    adj:'«reconocimiento»',
    riesgo:'Que funcione con personas, luces y fondos que el modelo nunca vio.',
@@ -1235,7 +1235,7 @@ a{color:var(--s2v)}
    semv:'Cumple: prueba en una conversación real con Comunicación Sin Barreras.',sema:'Falla en ciertas luces: mejorar la captura.',semr:'< 70 %: más datos y más señantes.',
    comercial:'Consultorios e IPS que deben cumplir accesibilidad: ¿cuánto pagan por consulta atendida?',
    lab:'una estación de captura, entornos virtuales y prototipos con cámara',nota:''},
-  {n:'Comunicación Sin Barreras',t:'intangible',ruta:'Ruta 4-6',ds:'Consulta odontológica con pacientes sordos',
+  {n:'Comunicación Sin Barreras',t:'intangible',trl:'TRL 4-6',ds:'Consulta odontológica con pacientes sordos',
    promesa:'Que un paciente sordo y su odontólogo se entiendan en la consulta.',
    adj:'«facilita»',
    riesgo:'Que la herramienta alargue la consulta y el odontólogo deje de usarla.',
@@ -1249,7 +1249,7 @@ a{color:var(--s2v)}
    semv:'Cumple: piloto en un consultorio real.',sema:'Se entiende pero tarda: simplificar el flujo.',semr:'No mejora la comprensión: volver a co-diseñar con la comunidad.',
    comercial:'Cinco consultorios: suscripción mensual. EPS e IPS: por cumplimiento de accesibilidad.',
    lab:'la simulación de la consulta, pruebas de uso y entornos virtuales',nota:''},
-  {n:'Munay',t:'tangible',ruta:'Ruta 1-3',ds:'Captura de CO₂ en flotas de combustión',
+  {n:'Munay',t:'tangible',trl:'TRL 1-3',ds:'Captura de CO₂ en flotas de combustión',
    promesa:'Capturar y medir el CO₂ de flotas a combustión sin cambiar los vehículos.',
    adj:'«con trazabilidad MRV»',
    riesgo:'Que capture una cantidad que valga la pena sin ahogar el motor, y que la medición sea creíble para un informe.',
@@ -1263,7 +1263,7 @@ a{color:var(--s2v)}
    semv:'Cumple: carta de intención con un operador para un vehículo.',sema:'Captura poco: rediseñar el área de contacto.',semr:'Ahoga el motor: cambiar la arquitectura.',
    comercial:'Operador de flota: ¿pagaría por tonelada certificada? Carta de intención para un vehículo.',
    lab:'el prototipo de conductos y carcasa, sensores y adquisición de datos',nota:''},
-  {n:'Bioecoscan',t:'mixto',ruta:'Ruta 1-3',ds:'Sensores de suelo con certificación auditable',
+  {n:'Bioecoscan',t:'mixto',trl:'TRL 1-3',ds:'Sensores de suelo con certificación auditable',
    promesa:'Sensores en campo que vuelven la salud del suelo información auditable.',
    adj:'«auditable»',
    riesgo:'Que el sensor sobreviva en campo y que su dato coincida con el del laboratorio de suelos.',
@@ -1277,7 +1277,7 @@ a{color:var(--s2v)}
    semv:'Cumple: primera certificación con un productor.',sema:'Error de 10 a 20 %: calibrar por tipo de suelo.',semr:'Pierde datos: revisar energía y comunicaciones.',
    comercial:'Un comprador premium: ¿paga más por un lote con dato auditable? Pedir el precio por escrito.',
    lab:'la carcasa estanca, electrónica de bajo consumo y prototipos para campo',nota:''},
-  {n:'Animal&Human Foods',t:'tangible',ruta:'Ruta 4-6',ds:'Batido liofilizado sin refrigeración',
+  {n:'Animal&Human Foods',t:'tangible',trl:'TRL 4-6',ds:'Batido liofilizado sin refrigeración',
    promesa:'Un batido liofilizado con probióticos para adultos mayores que no necesita nevera.',
    adj:'«sin refrigeración»',
    riesgo:'Que el empaque proteja el polvo de la humedad y que un adulto mayor lo abra y prepare sin ayuda.',
@@ -1292,7 +1292,7 @@ a{color:var(--s2v)}
    comercial:'Hogares geriátricos o tiendas: tres empaques en exhibición. ¿Cuál eligen y a qué precio?',
    lab:'prototipos de empaque para transporte, distribución y venta',
    nota:'La viabilidad de los probióticos se mide en un laboratorio de alimentos.'},
-  {n:'BRISTOL',t:'mixto',ruta:'Ruta 1-3',ds:'Sensores e IA para papa de alta montaña',
+  {n:'BRISTOL',t:'mixto',trl:'TRL 1-3',ds:'Sensores e IA para papa de alta montaña',
    promesa:'Sensores e IA que anticipan pérdidas en cultivos de papa de alta montaña.',
    adj:'«en tiempo real»',
    riesgo:'Que el nodo aguante el páramo y que el campesino actúe por una alerta.',
@@ -1318,7 +1318,7 @@ a{color:var(--s2v)}
     'EcoVisión IA':{est:'mixto',rel:'Cámara web y su modelo en un portátil: 30 residuos reales de las canecas del piso, en orden aleatorio. Anoten aciertos por tipo y cuáles se confunden.',pedido:'Herramientas: cámara web y soporte · Un espacio: la mesa de electrónica.'},
     'Sabbia':{est:'tangible',rel:'Impresión 3D: la pieza que más se daña en campo, en dos versiones. Ciclarla 100 veces a mano y cronometrar a dos personas desmontándola y montándola.',pedido:'Hago mi pieza: impresora 3D.'},
     'Tótem Inteligente':{est:'mixto',rel:'Electrónica: un medidor USB entre la fuente y el equipo, 10 minutos en reposo y 10 en consulta. Con su batería, ¿cuántas horas de uso dan por día?',pedido:'Herramientas: medidor de consumo USB y multímetro.'},
-    'SOMA':{est:'intangible',rel:'Realidad virtual y un sensor de pulso: dos escenas distintas a 5 personas, en orden al azar. ¿La señal cambia entre escenas más de lo que cambia entre dos visitas a la misma escena?',pedido:'Herramientas: visores Meta Quest y sensor de pulso.'},
+    'LIMINAL':{est:'intangible',rel:'Realidad virtual y un sensor de pulso: dos escenas distintas a 5 personas, en orden al azar. ¿La señal cambia entre escenas más de lo que cambia entre dos visitas a la misma escena?',pedido:'Herramientas: visores Meta Quest y sensor de pulso.'},
     'ODEM':{est:'intangible',rel:'Software: 5 decisiones de oferta de 2024 que ya tienen resultado. Pidan la predicción al sistema y a una persona de otro equipo, sin mirar el resultado. ¿Quién acierta más?',pedido:'Asesoría: IA aplicada al flujo de datos.'},
     'HandTalk CB':{est:'intangible',rel:'Cámara web y su modelo: 10 señas hechas por 3 personas que nunca lo han usado, con dos luces distintas. ¿Cuántas acierta?',pedido:'Un espacio con luz controlable · Herramientas: cámara web.'},
     'Comunicación Sin Barreras':{est:'intangible',rel:'Software: 3 parejas de la sala simulan la consulta sin hablar, con y sin la app. Cuenten instrucciones entendidas (pregunten de vuelta) y minutos.',pedido:'Un espacio: puesto de simulación · Asesoría en experiencia de usuario.'},
@@ -1362,8 +1362,8 @@ a{color:var(--s2v)}
     b.addEventListener('click',function(){elegir(i)});
     proys.appendChild(b);
   });
-  $$('[data-ruta]').forEach(function(c){
-    P.forEach(function(p,i){if(p.ruta===c.dataset.ruta){var s=document.createElement('span');s.textContent=p.n;s.dataset.i=i;c.appendChild(s)}});
+  $$('[data-trl]').forEach(function(c){
+    P.forEach(function(p,i){if(p.trl===c.dataset.trl){var s=document.createElement('span');s.textContent=p.n;s.dataset.i=i;c.appendChild(s)}});
   });
   var fProy=$('#fProy');
   P.forEach(function(p,i){var o=document.createElement('option');o.value=i;o.textContent=p.n;fProy.appendChild(o)});
@@ -1373,7 +1373,7 @@ a{color:var(--s2v)}
     var p=P[sel];
     $$('.proy',proys).forEach(function(b,i){b.classList.toggle('sel',i===sel);b.setAttribute('aria-selected',i===sel)});
     $('#focoNombre').textContent=p.n;
-    $$('[data-ruta] span[data-i]').forEach(function(s){s.classList.toggle('sel',+s.dataset.i===sel)});
+    $$('[data-trl] span[data-i]').forEach(function(s){s.classList.toggle('sel',+s.dataset.i===sel)});
     $$('[data-p]').forEach(function(el){
       var k=el.dataset.p;
       if(k==='pasos'){el.innerHTML=p.pasos.map(function(x){return '<li>'+esc(x)+'</li>'}).join('');return}
