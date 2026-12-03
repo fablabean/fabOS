@@ -3,6 +3,7 @@
 namespace App\Services\Ia\Inventario;
 
 use App\Models\Asset;
+use App\Models\ConsultaDeInventarioIa;
 use App\Models\FotoDeInventario;
 use App\Models\Supply;
 use App\Models\User;
@@ -32,7 +33,7 @@ use Illuminate\Support\Str;
 class ReconocedorDeFotos
 {
     /** Las huellas esperan aquí mientras la persona decide. */
-    private const HORAS_DE_ESPERA = 8;
+    private const HORAS_DE_ESPERA = 72;
 
     /** Desde aquí un vecino cuenta para decidir dónde va algo nuevo. */
     private const PARECIDO_PARA_UBICAR = 0.6;
@@ -2228,8 +2229,8 @@ class ReconocedorDeFotos
 
     /**
      * Una tarjeta para un artículo que el modelo no vio, en la misma foto que
-     * otra. No lleva recorte ni huella propia: se marca sin referencia, así
-     * que al confirmar cuál es no deja foto de ejemplo.
+     * otra. No lleva recorte ni huella propia: se marca sin referencia, y al
+     * confirmar cuál es le queda la foto completa, solo para verla.
      */
     public function tarjetaManual(string $claveHermana): ?string
     {
@@ -2242,7 +2243,8 @@ class ReconocedorDeFotos
         $clave = 'm' . Str::lower(Str::random(10));
 
         Cache::put($this->claveDeHuella($clave), [
-            'ruta' => $hermana['ruta'],
+            // Sin recorte propio: el de la hermana es de otro artículo.
+            'ruta' => null,
             'huella' => [],
             'modelo_huella' => null,
             'sin_referencia' => true,
@@ -2262,15 +2264,31 @@ class ReconocedorDeFotos
     }
 
     /**
-     * Guarda la foto como ejemplo de este registro: la próxima la reconoce.
+     * Guarda la foto con este registro: la próxima la reconoce.
+     *
+     * Nada que venga de una foto se queda sin la suya. De lo que estaba casi
+     * tapado, se agregó a mano o cuya espera venció queda una foto de
+     * **respaldo** —su recorte, o la foto completa de la consulta—: se ve en
+     * la ficha y en la lista, pero no sirve de ejemplo para reconocer.
      */
-    public function guardarFoto(string $clave, Asset|Supply $registro, ?User $quien): ?FotoDeInventario
+    public function guardarFoto(?string $clave, Asset|Supply $registro, ?User $quien, ?int $consultaId = null): ?FotoDeInventario
     {
-        $guardada = $this->huellaDe($clave);
+        $guardada = filled($clave) ? $this->huellaDe($clave) : null;
 
-        // Lo que estaba casi tapado no deja foto: sería un ejemplo engañoso.
         if (! $guardada || ($guardada['sin_referencia'] ?? false)) {
-            return null;
+            $completa = $consultaId ? ConsultaDeInventarioIa::whereKey($consultaId)->value('foto_path') : null;
+
+            $ruta = collect([$guardada['ruta'] ?? null, $completa])
+                ->first(fn ($r) => filled($r) && Storage::disk('local')->exists($r));
+
+            return $ruta === null ? null : FotoDeInventario::create([
+                'registro_type' => $registro::class,
+                'registro_id' => $registro->getKey(),
+                'ruta' => $ruta,
+                'huella' => [],
+                'respaldo' => true,
+                'user_id' => $quien?->id,
+            ]);
         }
 
         return FotoDeInventario::create([
@@ -2295,7 +2313,7 @@ class ReconocedorDeFotos
         $mejores = [];
 
         // Las huellas guardadas se leen una vez por análisis, no por tarjeta.
-        $this->fotosEnMemoria ??= FotoDeInventario::query()->get(['id', 'registro_type', 'registro_id', 'huella']);
+        $this->fotosEnMemoria ??= FotoDeInventario::query()->where('respaldo', false)->get(['id', 'registro_type', 'registro_id', 'huella']);
 
         foreach ($this->fotosEnMemoria as $foto) {
             $s = ServidorDeIaDelFablab::similitud($huella, $foto->huella ?? []);

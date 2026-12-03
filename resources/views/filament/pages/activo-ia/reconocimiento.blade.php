@@ -90,7 +90,7 @@
                     <p class="gris" style="font-size:.76rem">Lo agregaste a mano porque la IA no lo vio: búscalo abajo o regístralo como nuevo.</p>
                 @endif
                 @if ($obj['tapado'] ?? false)
-                    <p class="gris" style="font-size:.76rem;color:rgb(217 119 6)">Está casi tapado: no se adivina cuál es y su recorte no se guarda como foto. Si te importa, búscalo abajo o tómale una foto aparte.</p>
+                    <p class="gris" style="font-size:.76rem;color:rgb(217 119 6)">Está casi tapado: no se adivina cuál es y su foto queda solo para verla, no para reconocerlo. Si te importa, búscalo abajo o tómale una foto aparte.</p>
                 @endif
                 @if ($obj['igual_a'] ?? null)
                     <p class="gris" style="font-size:.76rem">Mismo producto que el objeto {{ $obj['igual_a'] }}: su etiqueta lo confirma.</p>
@@ -274,7 +274,7 @@
             @if ($p['resultado']['url'])
                 <a href="{{ $p['resultado']['url'] }}" style="text-decoration:underline">Ver ficha</a>.
             @endif
-            {{ ($obj['tapado'] ?? false) ? 'Quedó anotado; como estaba tapado, su foto no se guardó.' : 'La próxima foto de este objeto se reconocerá sola. Una de otro ángulo ayuda.' }}
+            {{ ($obj['tapado'] ?? false) ? 'Su foto quedó en la ficha; como estaba tapado, no se usa para reconocerlo.' : 'La próxima foto de este objeto se reconocerá sola. Una de otro ángulo ayuda.' }}
         </div>
         @if ($p['completar'] ?? null)
             <div class="aviso" style="margin-top:.5rem">

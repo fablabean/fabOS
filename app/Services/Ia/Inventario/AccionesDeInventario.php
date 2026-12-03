@@ -62,17 +62,17 @@ class AccionesDeInventario
         }
 
         return DB::transaction(function () use ($registro, $claveDeFoto, $similitud, $quien, $consultaId, $antes, $pendiente) {
-            // De un artículo casi tapado se anota cuál era, pero su recorte no
-            // se guarda como foto para reconocerlo.
-            $guardo = (bool) $this->reconocedor->guardarFoto($claveDeFoto, $registro, $quien);
+            // De un artículo casi tapado la foto queda para verla, pero no
+            // como ejemplo para reconocerlo.
+            $foto = $this->reconocedor->guardarFoto($claveDeFoto, $registro, $quien, $consultaId);
 
             return $this->anotar(
                 'vincular_foto', $registro,
                 ['fotos' => $antes],
                 [
-                    'fotos' => $antes + ($guardo ? 1 : 0),
+                    'fotos' => $antes + ($foto ? 1 : 0),
                     'similitud' => $similitud !== null ? round($similitud, 3) : null,
-                    'sin_foto' => ! $guardo && ($pendiente['sin_referencia'] ?? false) ? 'estaba casi tapado' : null,
+                    'sin_foto' => (! $foto || $foto->respaldo) && ($pendiente['sin_referencia'] ?? false) ? 'estaba casi tapado' : null,
                 ],
                 [], $quien, $consultaId, [],
             );
@@ -80,11 +80,9 @@ class AccionesDeInventario
     }
 
     /** Después de registrar algo nuevo desde una foto, la foto queda con él. */
-    public function guardarFotoDelNuevo(?string $claveDeFoto, Asset|Supply $registro, User $quien): void
+    public function guardarFotoDelNuevo(?string $claveDeFoto, Asset|Supply $registro, User $quien, ?int $consultaId = null): void
     {
-        if ($claveDeFoto) {
-            $this->reconocedor->guardarFoto($claveDeFoto, $registro, $quien);
-        }
+        $this->reconocedor->guardarFoto($claveDeFoto, $registro, $quien, $consultaId);
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Assets\Tables;
 
+use App\Filament\Acciones\FotoDeInventarioEnLista;
 use App\Models\Asset;
 use App\Services\Assets\DuplicarActivo;
 use App\Services\Qr\QrRenderer;
@@ -32,7 +33,7 @@ class AssetsTable
         return $table
             // Las fotos de Activo IA, sin la huella: son mil números por foto.
             ->modifyQueryUsing(fn (Builder $query) => $query->with([
-                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta', 'created_at']),
+                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta', 'respaldo', 'created_at']),
             ]))
             /*
              * Agrupada por area y PLEGADA de entrada: ochenta y dos filas
@@ -207,6 +208,8 @@ class AssetsTable
                     ->toggleable(),
             ])
             ->filters([
+                FotoDeInventarioEnLista::filtro(),
+
                 SelectFilter::make('area')
                     ->label('Área')
                     ->relationship('area', 'name')
@@ -267,6 +270,7 @@ class AssetsTable
              * leer. Es lo mismo que ya se hizo en la tabla de reservas.
              */
             ->recordActions([
+                FotoDeInventarioEnLista::poner()->iconButton()->tooltip('Poner foto'),
                 self::duplicar(),
                 self::verQr(),
                 Action::make('hojaDeVida')

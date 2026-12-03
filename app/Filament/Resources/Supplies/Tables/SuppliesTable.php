@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Supplies\Tables;
 
+use App\Filament\Acciones\FotoDeInventarioEnLista;
 use App\Models\Supply;
 use App\Services\Inventory\StockException;
 use App\Services\Inventory\StockService;
@@ -25,7 +26,7 @@ class SuppliesTable
         return $table
             // Las fotos de Activo IA, sin la huella: son mil números por foto.
             ->modifyQueryUsing(fn (Builder $query) => $query->with([
-                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta', 'created_at']),
+                'fotosDeInventario' => fn ($q) => $q->select(['id', 'registro_type', 'registro_id', 'ruta', 'respaldo', 'created_at']),
             ]))
             ->defaultSort('name')
             ->columns([
@@ -160,8 +161,11 @@ class SuppliesTable
                         ->whereColumn('stock', '<=', 'reorder_point')),
 
                 TernaryFilter::make('is_active')->label('Activo')->default(true),
+
+                FotoDeInventarioEnLista::filtro(),
             ])
             ->recordActions([
+                FotoDeInventarioEnLista::poner(),
                 self::mover(),
                 EditAction::make(),
             ]);
