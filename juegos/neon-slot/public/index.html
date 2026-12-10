@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#131511" />
+  <meta name="description" content="Carreras de slot cars en varios celulares a la vez. Un juego del FabLab EAN." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>NEON SLOT · Juegos del FabLab EAN</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- INICIO -->
+  <section id="home" class="view active">
+    <a id="fablab" class="fablab" href="/juegos">FABLAB <em>EAN</em> · Juegos</a>
+    <div class="brand">
+      <div class="logo">NEON<span>SLOT</span></div>
+      <p class="tag">Une hasta 5 teléfonos y conviértelos en una sola pista.</p>
+    </div>
+    <div class="card">
+      <button id="btn-create" class="btn primary">Crear pista</button>
+      <div class="sep"><span>o</span></div>
+      <form id="join-form" autocomplete="off">
+        <input id="join-code" maxlength="4" placeholder="CÓDIGO" autocapitalize="characters" spellcheck="false" />
+        <button id="btn-join" class="btn" type="submit">Unirse a pista</button>
+      </form>
+      <p id="home-error" class="error"></p>
+    </div>
+    <p class="foot">Mantén pulsado para acelerar · suelta para frenar · no tomes las curvas demasiado rápido</p>
+  </section>
+
+  <!-- LOBBY -->
+  <section id="lobby" class="view">
+    <div class="lobby-head">
+      <div class="label">Código de pista</div>
+      <div id="lobby-code" class="code">----</div>
+    </div>
+    <div id="invite" class="invite">
+      <div id="lobby-qr" class="qr hidden"></div>
+      <div class="invite-text">
+        <p>Para sumar otro celular, escanea el QR o comparte el enlace.</p>
+        <button id="btn-share" class="btn small" type="button">Compartir enlace</button>
+      </div>
+    </div>
+    <div id="my-screen" class="my-screen"></div>
+    <div class="label">Alinea los teléfonos de izquierda a derecha, en vertical:</div>
+    <div id="phones" class="phones"></div>
+    <p class="hint">Que se toquen los bordes, sin espacios entre ellos. Sube el brillo y desactiva el bloqueo automático de la pantalla.</p>
+    <button id="btn-start" class="btn primary">¡Arrancar carrera!</button>
+  </section>
+
+  <!-- JUEGO -->
+  <section id="game" class="view">
+    <canvas id="canvas"></canvas>
+  </section>
+
+  <!-- PODIO -->
+  <div id="podium" class="overlay hidden">
+    <div class="podium-box">
+      <div class="label">Resultado</div>
+      <h2 id="podium-title">Podio</h2>
+      <div id="podium-steps" class="steps"></div>
+      <ol id="podium-list" class="plist"></ol>
+      <div class="row">
+        <button id="btn-rematch" class="btn primary">Revancha</button>
+        <button id="btn-lobby" class="btn">Volver al lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="socket.io/socket.io.js"></script>
+  <script src="shared/track.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

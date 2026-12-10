@@ -369,6 +369,17 @@ Route::get('/panel/galeria-3d/codigos-qr', [Galeria3dPanelController::class, 'co
  * en la puerta que guarda datos y manda correo, como las demas. Por codigo
  * de proyecto en la direccion: PRY-2026-0058 se dice en voz alta.
  */
+/*
+ * Juegos (/juegos): cada uno corre en su propio contenedor y nginx lo sirve
+ * bajo /juegos/{slug}/ (docs/JUEGOS.md). Aquí solo la portada y el QR que el
+ * lobby de un juego pide para invitar a otro celular a su sala.
+ */
+Route::get('/juegos', [\App\Http\Controllers\JuegosController::class, 'index'])->name('juegos.index');
+Route::get('/juegos/qr/{juego}/{sala}', [\App\Http\Controllers\JuegosController::class, 'qrDeSala'])
+    ->where(['juego' => '[a-z0-9-]+', 'sala' => '[A-Z]{4}'])
+    ->middleware('throttle:120,1')
+    ->name('juegos.qr');
+
 Route::get('/alianzas', [AlianzaController::class, 'index'])->name('alianzas.index');
 Route::get('/alianzas/{project:code}', [AlianzaController::class, 'show'])->name('alianzas.show');
 Route::post('/alianzas/{project:code}', [AlianzaController::class, 'store'])
