@@ -82,6 +82,9 @@ function publicRoom(room) {
     code: room.code,
     phase: room.phase,
     n: room.track ? room.track.n : room.members.length,
+    layout: room.track ? room.track.layout : null,
+    trackName: room.track ? room.track.name : null,
+    raceNo: room.raceNo || 0,
     laps: LAPS,
     crashTime: CRASH_TIME,
     phys: { VMAX: PHYS.VMAX, GRIP: PHYS.GRIP },
@@ -98,15 +101,36 @@ function emitRoom(room) {
   io.to(room.code).emit('room', publicRoom(room));
 }
 
+// La siguiente pista de la sala. Una bolsa barajada con los cinco trazados:
+// en un torneo (revancha tras revancha) no se repite ninguno hasta haber
+// corrido todos, y al rebarajar se evita que el primero de la bolsa nueva sea
+// el último que se corrió.
+function nextLayout(room) {
+  if (!room.bag || room.bag.length === 0) {
+    const bag = Track.NAMES.map((_, i) => i);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    if (bag.length > 1 && bag[bag.length - 1] === room.lastLayout) {
+      [bag[0], bag[bag.length - 1]] = [bag[bag.length - 1], bag[0]];
+    }
+    room.bag = bag;
+  }
+  room.lastLayout = room.bag.pop();
+  return room.lastLayout;
+}
+
 function startCountdown(room) {
   const n = room.members.length;
   if (n < 1) return;
-  room.track = Track.build(n);
+  room.track = Track.build(n, nextLayout(room));
   room.cars = room.members.map((m, i) => ({
     id: m.id, lane: i, u: 0, v: 0, lap: 0, over: 0,
     crash: 0, cu: 0, cv: 0, seq: 0, finished: false, time: null, place: 0,
   }));
   room.members.forEach((m) => (m.down = false));
+  room.raceNo = (room.raceNo || 0) + 1;
   room.phase = 'countdown';
   room.phaseT = 0;
   room.raceT = 0;

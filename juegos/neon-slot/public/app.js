@@ -15,7 +15,7 @@
   let room = null;          // último estado de sala
   let myIndex = 0;
   let view = 'home';
-  let track = null, trackN = 0, gfx = null;
+  let track = null, trackN = 0, trackLayout = -1, gfx = null;
   let snap = null, snapAt = 0;        // último snapshot del servidor
   let prevSeq = [];
   let particles = [];
@@ -113,7 +113,7 @@
       show('lobby');
       Sound.silence();
     } else {
-      ensureTrack(r.n);
+      ensureTrack(r.n, r.layout);
       if (r.phase === 'countdown') {
         snap = null; particles = []; prevSeq = []; lastLights = -1;
         $('#podium').classList.add('hidden');
@@ -162,10 +162,11 @@
   }
 
   // ---------------- Pista: precomputar gráficos ----------------
-  function ensureTrack(n) {
-    if (track && trackN === n) return;
-    track = Track.build(n);
+  function ensureTrack(n, layout) {
+    if (track && trackN === n && trackLayout === layout) return;
+    track = Track.build(n, layout);
     trackN = n;
+    trackLayout = layout;
     const lanes = n;
     const band = lanes * LANE_GAP + 22;
     const offsetPath = (off) => {
@@ -477,6 +478,15 @@
       ctx.font = `900 ${Math.round(r * 1.3)}px system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.fillText('¡YA!', cw / 2, y0 + h + r * 1.6);
+    } else if (room && room.trackName) {
+      // Durante el semáforo: qué pista toca y en qué carrera va el torneo.
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#5cc9b8';
+      ctx.font = `900 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
+      ctx.fillText(room.trackName.toUpperCase(), cw / 2, y0 + h + r * 1.4);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = `700 ${Math.round(r * 0.45)}px system-ui, sans-serif`;
+      ctx.fillText(`CARRERA ${room.raceNo} · PISTA ${room.layout + 1} DE ${Track.NAMES.length}`, cw / 2, y0 + h + r * 2.3);
     }
   }
 
@@ -599,6 +609,9 @@
   socket.on('results', (ranking) => {
     const meRank = ranking.findIndex((r) => r.index === myIndex) + 1;
     $('#podium-title').textContent = meRank === 1 ? '¡Ganaste! 🏆' : `Llegaste ${meRank}º`;
+    if (room && room.trackName) $('#podium-label').textContent = `Carrera ${room.raceNo} · ${room.trackName}`;
+    // La revancha es la siguiente del torneo, en otra pista.
+    $('#btn-rematch').textContent = 'Siguiente carrera';
     const order = [1, 0, 2]; // 2º · 1º · 3º
     const heights = ['100%', '72%', '52%'];
     $('#podium-steps').innerHTML = order

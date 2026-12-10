@@ -22,6 +22,12 @@ Carreras de slot cars en 1 a 5 celulares. Código en `juegos/neon-slot/`
 - **Ruta base.** `BASE_PATH=/juegos/neon-slot` (en `compose.yaml`): los
   archivos y el socket cuelgan de esa ruta, porque nginx la reenvía sin quitar
   el prefijo.
+- **Cinco pistas** (Óvalo, Riñón, Hueso, Serpiente, Escalón), en
+  `public/shared/track.js`. Cada carrera saca la siguiente de una bolsa
+  barajada: en un torneo no se repite ninguna hasta haber corrido las cinco, y
+  nunca la misma dos veces seguidas. Todas deforman el óvalo hacia dentro, así
+  que funcionan con 1 a 5 pantallas; al tocar una, comprobar las 25
+  combinaciones (radio mínimo y que los carriles no se monten).
 - **Vueltas.** `NEON_SLOT_VUELTAS` en el `.env` (por defecto 3).
 - **QR de sala.** El lobby pide a fabOS `/juegos/qr/neon-slot/ABCD`. Solo
   acepta juegos de `config/juegos.php` y códigos con la forma de sus salas.

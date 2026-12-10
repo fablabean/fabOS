@@ -13,7 +13,7 @@
 return [
     'neon-slot' => [
         'nombre'      => 'NEON SLOT',
-        'resumen'     => 'Carreras de slot cars en varios celulares a la vez. Pon los teléfonos uno al lado del otro y la pista pasa de una pantalla a la siguiente.',
+        'resumen'     => 'Carreras de slot cars en varios celulares a la vez. Pon los teléfonos uno al lado del otro y la pista pasa de una pantalla a la siguiente. Cinco pistas distintas: en un torneo no se repite ninguna hasta correrlas todas.',
         'jugadores'   => '1 a 5 celulares',
         'como'        => 'Mantén pulsada la pantalla para acelerar y suelta para frenar. Si entras muy rápido a una curva, te sales del carril.',
         // Dónde se abre. En producción lo sirve nginx en esta misma ruta; en

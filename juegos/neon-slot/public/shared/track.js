@@ -1,7 +1,13 @@
 /*
  * Geometría de pista compartida (servidor + navegador).
- * El circuito se genera de forma determinista a partir del número de pantallas,
- * así el servidor y todos los clientes calculan exactamente la misma pista.
+ * El circuito se genera de forma determinista a partir del número de pantallas
+ * y del trazado elegido, así el servidor y todos los clientes calculan
+ * exactamente la misma pista.
+ *
+ * Los cinco trazados parten del mismo óvalo («squircle») y solo deforman sus
+ * rectas de arriba y de abajo, siempre HACIA DENTRO: así ninguno se sale de la
+ * pantalla, ninguno se cruza consigo mismo, todos recorren todas las pantallas
+ * y la salida queda siempre en la recta de abajo de la Pantalla 1.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -17,13 +23,61 @@
     return t * t * (3 - 2 * t);
   };
 
-  function build(n) {
+  // Cuánto se hunde hacia dentro cada recta en el punto x (0 = nada).
+  // `u` va de 0 (extremo izquierdo) a 1 (derecho); `b` es el semialto.
+  const LAYOUTS = [
+    {
+      name: 'Óvalo',      // el clásico: rectas con ondulación suave
+      top: (u, x, g) => g.n === 1 ? 0 : 80 * (0.5 - 0.5 * Math.cos((x / (BASE_W * 2)) * 2 * Math.PI)),
+      bot: (u, x, g) => g.n === 1 ? 0 : 80 * (0.5 - 0.5 * Math.cos((x / (BASE_W * 2)) * 2 * Math.PI + Math.PI)),
+    },
+    // Los demás comprimen en vertical toda la mitad de arriba o de abajo
+    // (`squash`): del todo en la recta, nada en la línea del centro. Así las
+    // curvas de los extremos se estiran con la recta en vez de quedar con un
+    // codo donde termina la deformación. Con una sola pantalla (310 de ancho)
+    // todo se suaviza (`g.k`), o las curvas serían imposibles de tomar.
+    {
+      name: 'Riñón',      // la recta de arriba se hunde en el medio
+      squash: true,
+      top: (u, x, g) => (g.n === 1 ? 0.5 : 0.8) * g.k * g.b * Math.pow(Math.sin(Math.PI * u), 2),
+      bot: () => 0,
+    },
+    {
+      name: 'Hueso',      // estrangulada por arriba y por abajo
+      squash: true,
+      top: (u, x, g) => (g.n === 1 ? 0.32 : 0.48) * g.k * g.b * Math.pow(Math.sin(Math.PI * u), 2),
+      bot: (u, x, g) => (g.n === 1 ? 0.32 : 0.48) * g.k * g.b * Math.pow(Math.sin(Math.PI * u), 2),
+    },
+    {
+      name: 'Serpiente',  // un lomo por pantalla, arriba y abajo desfasados
+      squash: true,
+      top: (u, x, g) => g.amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * u * g.waves)),
+      bot: (u, x, g) => g.amp * (0.5 - 0.5 * Math.cos(2 * Math.PI * u * g.waves + Math.PI)),
+    },
+    {
+      name: 'Escalón',    // la pista baja en diagonal de izquierda a derecha
+      squash: true,
+      round: 0.8,         // dos esquinas quedan aplastadas: van más redondas
+      // Con 4 o 5 pantallas el óvalo es tan alargado que aplastar media punta
+      // la afila: ahí el escalón es algo más bajo.
+      top: (u, x, g) => 0.42 * g.k * (g.n >= 4 ? 0.7 : 1) * g.b * smoothstep(0.2, 0.8, u),
+      bot: (u, x, g) => 0.42 * g.k * (g.n >= 4 ? 0.7 : 1) * g.b * (1 - smoothstep(0.2, 0.8, u)),
+    },
+  ];
+
+  function build(n, layout) {
     n = Math.max(1, Math.min(5, n | 0));
+    layout = ((layout | 0) % LAYOUTS.length + LAYOUTS.length) % LAYOUTS.length;
+    const L = LAYOUTS[layout];
     const W = n * BASE_W, H = BASE_H, cx = W / 2, cy = H / 2;
     const a = W / 2 - 95, b = H / 2 - 120;
-    const e = 2 / (n === 1 ? 3 : 4);       // "squircle": más cuadrado con más pantallas
-    const AMP = n === 1 ? 0 : 80;          // ondulación de las rectas largas
-    const P = BASE_W * 2;
+    // "squircle": más cuadrado con más pantallas. Los trazados que comprimen
+    // llevan las esquinas más redondas: al aplastarlas se cierran.
+    const e = L.squash ? (n === 1 ? 0.8 : (L.round || 0.62)) : 2 / (n === 1 ? 3 : 4);
+    // Serpiente: un lomo por pantalla (dos con una sola), sin curvas imposibles
+    const g = { n, b, k: n === 1 ? 0.45 : 1, waves: n, amp: n === 1 ? 55 : 90 };
+    // Las curvas de los extremos no se deforman: así no se cierran de más
+    const EDGE = Math.min(BASE_W * 0.75, a * 0.6);
 
     // 1) Curva paramétrica densa
     const M = 40000;
@@ -32,12 +86,18 @@
       const t = (i / M) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
       const x = cx + a * Math.sign(c) * Math.pow(Math.abs(c), e);
       let y = cy + b * Math.sign(s) * Math.pow(Math.abs(s), e);
-      if (AMP) {
-        const side = smoothstep(b * 0.8, b * 0.97, Math.abs(y - cy));
-        const edge = smoothstep(0, BASE_W * 0.75, Math.min(x - (cx - a), cx + a - x));
-        const phase = s > 0 ? 0 : Math.PI;
-        const dip = 0.5 - 0.5 * Math.cos(((x - (cx - a)) / P) * 2 * Math.PI + phase);
-        y -= Math.sign(s) * AMP * side * edge * dip; // siempre hacia dentro
+      if (L.squash) {
+        const u = (x - (cx - a)) / (2 * a);
+        const w = Math.abs(y - cy) / b;
+        const dip = s > 0 ? L.bot(u, x - (cx - a), g) : L.top(u, x - (cx - a), g);
+        y -= Math.sign(s) * dip * w; // siempre hacia dentro
+      }
+      const side = L.squash ? 0 : smoothstep(b * 0.8, b * 0.97, Math.abs(y - cy));
+      if (side > 0) {
+        const edge = smoothstep(0, EDGE, Math.min(x - (cx - a), cx + a - x));
+        const u = (x - (cx - a)) / (2 * a);
+        const dip = s > 0 ? L.bot(u, x - (cx - a), g) : L.top(u, x - (cx - a), g);
+        y -= Math.sign(s) * dip * side * edge; // siempre hacia dentro
       }
       rx[i] = x; ry[i] = y;
     }
@@ -107,7 +167,7 @@
       curv = out;
     }
 
-    return { n, W, H, N, ds: step, length: rawL, xs, ys, tx, ty, nx, ny, ang, curv };
+    return { n, layout, name: L.name, W, H, N, ds: step, length: rawL, xs, ys, tx, ty, nx, ny, ang, curv };
   }
 
   function laneOffset(lane, lanes) {
@@ -145,5 +205,7 @@
     };
   }
 
-  return { BASE_W, BASE_H, LANE_GAP, build, laneOffset, curvatureAt, maxCurvAhead, posAt };
+  const NAMES = LAYOUTS.map((l) => l.name);
+
+  return { BASE_W, BASE_H, LANE_GAP, NAMES, build, laneOffset, curvatureAt, maxCurvAhead, posAt };
 });
