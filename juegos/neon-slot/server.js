@@ -4,6 +4,7 @@ const http = require('http');
 const os = require('os');
 const dgram = require('dgram');
 const path = require('path');
+const fs = require('fs');
 const { Server } = require('socket.io');
 const Track = require('./public/shared/track.js');
 
@@ -54,7 +55,22 @@ if (BASE) app.use((req, res, next) => {
   if (ruta !== BASE) return next();
   res.redirect(301, BASE + '/' + (i < 0 ? '' : req.originalUrl.slice(i)));
 });
-app.use(BASE || '/', express.static(path.join(__dirname, 'public')));
+// La página, con la versión en la dirección de cada archivo. Cloudflare deja
+// los .js cuatro horas en el navegador: sin esto, tras actualizar el juego un
+// celular podía dibujar la pista vieja mientras el servidor corría la nueva.
+const PUBLIC = path.join(__dirname, 'public');
+const ASSETS = ['style.css', 'shared/track.js', 'app.js'];
+const VERSION = require('crypto').createHash('sha1')
+  .update(ASSETS.map((f) => fs.readFileSync(path.join(PUBLIC, f))).join('\n'))
+  .digest('hex').slice(0, 10);
+const INDEX = ASSETS.reduce(
+  (html, f) => html.replace(new RegExp(`(href|src)="${f.replace('.', '\\.')}"`), `$1="${f}?v=${VERSION}"`),
+  fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'),
+);
+app.get([BASE + '/', BASE + '/index.html'], (req, res) => {
+  res.set('Cache-Control', 'no-cache').type('html').send(INDEX);
+});
+app.use(BASE || '/', express.static(PUBLIC, { index: false }));
 const server = http.createServer(app);
 // Mensajes diminutos: el cliente solo manda «acelero / suelto» y códigos de sala.
 const io = new Server(server, { path: BASE + '/socket.io', maxHttpBufferSize: 1e4 });
