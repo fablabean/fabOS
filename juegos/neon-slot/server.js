@@ -98,6 +98,9 @@ function publicRoom(room) {
     code: room.code,
     phase: room.phase,
     n: room.track ? room.track.n : room.members.length,
+    formation: room.formation,
+    // Lo justo para que cada celular construya la misma pista (ver Track.plan)
+    spec: room.track ? room.spec : null,
     layout: room.track ? room.track.layout : null,
     trackName: room.track ? room.track.name : null,
     raceNo: room.raceNo || 0,
@@ -140,7 +143,10 @@ function nextLayout(room) {
 function startCountdown(room) {
   const n = room.members.length;
   if (n < 1) return;
-  room.track = Track.build(n, nextLayout(room));
+  // La formación puede haber dejado de valer si alguien se fue: vuelve a la fila.
+  if (!Track.allowed(room.formation, n)) room.formation = 'fila';
+  room.spec = Track.plan(room.formation, n, nextLayout(room));
+  room.track = Track.build(room.spec);
   room.cars = room.members.map((m, i) => ({
     id: m.id, lane: i, u: 0, v: 0, lap: 0, over: 0,
     crash: 0, cu: 0, cv: 0, seq: 0, finished: false, time: null, place: 0,
@@ -307,7 +313,7 @@ io.on('connection', (socket) => {
   socket.on('create', (cb) => {
     if (room) return reply(cb, { ok: false, error: 'Ya estás en una pista' });
     if (rooms.size >= MAX_ROOMS) return reply(cb, { ok: false, error: 'Hay demasiadas pistas abiertas, prueba en un momento' });
-    const r = { code: makeCode(), members: [], phase: 'lobby', track: null, cars: [], phaseT: 0, raceT: 0 };
+    const r = { code: makeCode(), formation: 'fila', members: [], phase: 'lobby', track: null, cars: [], phaseT: 0, raceT: 0 };
     rooms.set(r.code, r);
     joinRoom(r);
     reply(cb, { ok: true, code: r.code });
@@ -324,8 +330,25 @@ io.on('connection', (socket) => {
     reply(cb, { ok: true, code: r.code });
   });
 
+  // Cómo se colocan los celulares. Cualquiera de la sala puede cambiarla en el
+  // lobby; solo se aceptan las que admiten el número de pantallas actual.
+  socket.on('formation', (id) => {
+    if (!room || room.phase !== 'lobby') return;
+    id = String(id || '');
+    if (!Track.allowed(id, room.members.length)) return;
+    room.formation = id;
+    emitRoom(room);
+  });
+
   socket.on('start', () => {
-    if (room && room.phase === 'lobby') startCountdown(room);
+    if (!room || room.phase !== 'lobby') return;
+    const f = Track.formation(room.formation);
+    if (!Track.allowed(room.formation, room.members.length)) {
+      const need = f.min === f.max ? f.min : `${f.min} a ${f.max}`;
+      socket.emit('notice', `${f.name} necesita ${need} celulares. Elige otra formación o suma pantallas.`);
+      return;
+    }
+    startCountdown(room);
   });
 
   socket.on('rematch', () => {

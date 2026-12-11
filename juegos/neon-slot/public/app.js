@@ -15,7 +15,7 @@
   let room = null;          // último estado de sala
   let myIndex = 0;
   let view = 'home';
-  let track = null, trackN = 0, trackLayout = -1, gfx = null;
+  let track = null, trackKey = '', gfx = null;
   let snap = null, snapAt = 0;        // último snapshot del servidor
   let prevSeq = [];
   let particles = [];
@@ -113,7 +113,7 @@
       show('lobby');
       Sound.silence();
     } else {
-      ensureTrack(r.n, r.layout);
+      ensureTrack(r.spec || { f: 'fila', n: r.n, layout: r.layout || 0, amp: 0 });
       if (r.phase === 'countdown') {
         snap = null; particles = []; prevSeq = []; lastLights = -1;
         $('#podium').classList.add('hidden');
@@ -148,26 +148,76 @@
       `<div class="label">Esta es la</div>
        <div class="big" style="color:${me.color};text-shadow:0 0 30px ${me.color}">${myIndex + 1}</div>
        <div class="who">Pantalla ${myIndex + 1} de ${room.screens.length} · tu auto: <b style="color:${me.color}">${me.colorName}</b></div>`;
-    let html = '';
-    for (let i = 0; i < 5; i++) {
-      const s = room.screens[i];
-      if (s) {
-        const mine = s.id === socket.id;
-        html += `<div class="phone ${mine ? 'me' : ''}" style="--c:${s.color}"><span>${i + 1}</span><small>${mine ? 'TÚ' : s.colorName}</small></div>`;
-      } else {
-        html += `<div class="phone empty"><span>+</span></div>`;
+    renderFormations();
+  }
+
+  // Botones de formación: las que no admiten el número de pantallas actual
+  // quedan apagadas, con lo que necesitan en el título.
+  function renderFormations() {
+    const n = room.screens.length;
+    const box = $('#formations');
+    if (!box.childElementCount) {
+      for (const f of Track.FORMATIONS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.id = f.id;
+        b.textContent = f.name;
+        b.setAttribute('role', 'radio');
+        b.addEventListener('click', () => socket.emit('formation', f.id));
+        box.appendChild(b);
       }
     }
-    $('#phones').innerHTML = html;
+    for (const b of box.children) {
+      const f = Track.formation(b.dataset.id);
+      const ok = n >= f.min && n <= f.max;
+      b.disabled = !ok;
+      b.classList.toggle('on', f.id === room.formation);
+      b.setAttribute('aria-checked', f.id === room.formation ? 'true' : 'false');
+      b.title = ok ? '' : `Necesita ${f.min === f.max ? f.min : f.min + ' a ' + f.max} celulares`;
+    }
+    const f = Track.formation(room.formation) || Track.FORMATIONS[0];
+    const ok = n >= f.min && n <= f.max;
+    $('#formation-hint').textContent = ok
+      ? f.hint
+      : `${f.name} necesita ${f.min === f.max ? f.min : f.min + ' a ' + f.max} celulares: faltan ${Math.max(0, f.min - n)}.`;
+    $('#phones').innerHTML = diagram(ok ? f.id : 'fila', n);
+  }
+
+  // Dibujo de dónde va cada celular, con la parte de arriba marcada.
+  function diagram(fid, n) {
+    const sc = Track.screens(fid, n);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of sc) {
+      for (const [a, b] of [[-250, -450], [250, -450], [250, 450], [-250, 450]]) {
+        const c = Math.cos(p.rot), s = Math.sin(p.rot);
+        const X = p.x + c * a - s * b, Y = p.y + s * a + c * b;
+        x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+      }
+    }
+    const pad = 40;
+    let g = '';
+    sc.forEach((p, i) => {
+      const s = room.screens[i];
+      const mine = s && s.id === socket.id;
+      const col = s ? s.color : '#555';
+      g += `<g transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(p.rot * 180 / Math.PI).toFixed(2)})">
+        <rect x="-236" y="-436" width="472" height="872" rx="60" fill="${mine ? col : '#1b1e19'}" stroke="${col}" stroke-width="16"/>
+        <rect x="-70" y="-405" width="140" height="22" rx="11" fill="${mine ? '#06201c' : col}" opacity=".6"/>
+        <text y="110" text-anchor="middle" font-size="300" font-weight="900" fill="${mine ? '#06201c' : col}">${i + 1}</text>
+      </g>`;
+    });
+    return `<svg viewBox="${x0 - pad} ${y0 - pad} ${x1 - x0 + 2 * pad} ${y1 - y0 + 2 * pad}" role="img" aria-label="Posición de cada celular">${g}</svg>`;
   }
 
   // ---------------- Pista: precomputar gráficos ----------------
-  function ensureTrack(n, layout) {
-    if (track && trackN === n && trackLayout === layout) return;
-    track = Track.build(n, layout);
-    trackN = n;
-    trackLayout = layout;
-    const lanes = n;
+  function ensureTrack(spec) {
+    // El servidor manda el plan de la pista (formación, trazado, amplitud):
+    // con eso todos los celulares construyen exactamente la misma.
+    const key = JSON.stringify(spec);
+    if (track && trackKey === key) return;
+    track = Track.build(spec);
+    trackKey = key;
+    const lanes = track.n;
     const band = lanes * LANE_GAP + 22;
     const offsetPath = (off) => {
       const p = new Path2D();
@@ -268,7 +318,7 @@
         color: Math.random() < 0.6 ? '#fff6c8' : color,
       });
     }
-    const onMyScreen = p.x >= myIndex * BASE_W - 40 && p.x <= (myIndex + 1) * BASE_W + 40;
+    const onMyScreen = onMine(p.x, p.y, 40);
     if (i === myIndex || onMyScreen) Sound.crash(i === myIndex ? 1 : 0.5);
     if (i === myIndex && navigator.vibrate) navigator.vibrate([60, 40, 120]);
   }
@@ -303,13 +353,23 @@
   }
 
   // ---------------- Dibujo ----------------
+  // La ventana de este celular en el mundo (posición y giro).
+  function myPose() {
+    return (track && track.screens[myIndex]) || { x: BASE_W / 2, y: BASE_H / 2, rot: 0 };
+  }
+  // ¿El punto del mundo cae en esta pantalla, con `m` de margen por fuera?
+  function onMine(x, y, m) {
+    return Track.inScreens([myPose()], x, y, -m);
+  }
+
+  // Cuadrícula de fondo, en las coordenadas de la pantalla (sin girar).
   function drawGrid() {
-    const x0 = myIndex * BASE_W;
+    const w = BASE_W / 2, h = BASE_H / 2;
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(255,255,255,0.035)';
     ctx.beginPath();
-    for (let x = Math.ceil(x0 / 50) * 50; x <= x0 + BASE_W; x += 50) { ctx.moveTo(x, 0); ctx.lineTo(x, BASE_H); }
-    for (let y = 0; y <= BASE_H; y += 50) { ctx.moveTo(x0, y); ctx.lineTo(x0 + BASE_W, y); }
+    for (let x = -w; x <= w; x += 50) { ctx.moveTo(x, -h); ctx.lineTo(x, h); }
+    for (let y = -h; y <= h; y += 50) { ctx.moveTo(-w, y); ctx.lineTo(w, y); }
     ctx.stroke();
   }
 
@@ -575,12 +635,17 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     const s = scale * dpr;
-    ctx.setTransform(s, 0, 0, s, offX * dpr - s * myIndex * BASE_W, offY * dpr);
+    // Centro de la pantalla → girar al revés que la ventana → ir a su centro
+    // en el mundo. En la fila no hay giro; en el círculo, cada uno el suyo.
+    const pose = myPose();
+    ctx.setTransform(s, 0, 0, s, (offX + (BASE_W * scale) / 2) * dpr, (offY + (BASE_H * scale) / 2) * dpr);
     ctx.save();
     ctx.beginPath();
-    ctx.rect(myIndex * BASE_W, 0, BASE_W, BASE_H);
+    ctx.rect(-BASE_W / 2, -BASE_H / 2, BASE_W, BASE_H);
     ctx.clip();
     drawGrid();
+    ctx.rotate(-pose.rot);
+    ctx.translate(-pose.x, -pose.y);
     drawTrack();
     const cs = carStates(now);
     if (cs) {
@@ -597,7 +662,7 @@
     // Audio: motor de cada auto
     if (cs && room.phase !== 'results') {
       for (const c of cs) {
-        const onScreen = c.x >= myIndex * BASE_W - 60 && c.x <= (myIndex + 1) * BASE_W + 60;
+        const onScreen = onMine(c.x, c.y, 60);
         const g = c.crashed ? 0 : c.i === myIndex ? 0.11 : onScreen ? 0.05 : 0;
         Sound.engine(c.i, c.v / room.phys.VMAX, g);
       }
