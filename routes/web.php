@@ -866,3 +866,13 @@ Route::prefix('salon/{codigo}')->name('salon.')->group(function () {
 // La ficha de una pregunta va al final: si fuera antes, /preguntas/nueva
 // se interpretaria como el slug de una pregunta llamada «nueva».
 Route::get('/preguntas/{question:slug}', [PreguntaController::class, 'show'])->name('preguntas.show');
+
+// Las versiones de firmware subidas desde el panel: misma dirección que las
+// compiladas (que están en public/ y las sirve el servidor web sin llegar aquí).
+Route::get('/firmware/pantalla/{version}/{archivo}', function (string $version, string $archivo) {
+    $carpeta = \App\Models\Iot\Pantalla::carpetaDeFirmware($version);
+
+    abort_unless($carpeta && is_file("$carpeta/$archivo"), 404);
+
+    return response()->file("$carpeta/$archivo", ['Content-Type' => 'application/octet-stream']);
+})->where(['version' => '\d+(\.\d+)+', 'archivo' => '(programa|bootloader|particiones|boot_app0)\.bin']);

@@ -14,7 +14,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -91,29 +91,24 @@ class PantallaResource extends Resource
         ]);
     }
 
-    /** La lista de versiones, con la fecha y lo que cambia cada una. */
-    public static function selectorDeVersion(): Select
+    /** Las versiones, cada una con su fecha y lo que cambia a la vista, para compararlas. */
+    public static function selectorDeVersion(): Radio
     {
-        return Select::make('version')
+        return Radio::make('version')
             ->label('Versión')
             ->options(fn () => Pantalla::opcionesDeFirmware())
-            ->required()
-            ->live()
-            ->helperText(function (?string $state): ?HtmlString {
-                $m = Pantalla::firmwaresPublicados()[$state] ?? null;
+            ->descriptions(fn () => collect(Pantalla::firmwaresPublicados())
+                ->map(function (array $m, string $version): HtmlString {
+                    $cambios = $m['cambios'];
 
-                if (! $m) {
-                    return null;
-                }
+                    if (version_compare($version, Pantalla::FIRMWARE_CON_OTA, '<')) {
+                        $cambios[] = 'Ojo: después de ponerla, para volver a cambiar de versión hará falta el cable USB.';
+                    }
 
-                $cambios = $m['cambios'];
-
-                if (version_compare($state, Pantalla::FIRMWARE_CON_OTA, '<')) {
-                    $cambios[] = 'Ojo: después de ponerla, para volver a cambiar de versión hará falta el cable USB.';
-                }
-
-                return new HtmlString(implode('<br>', array_map(fn ($c) => '• ' . e($c), $cambios)));
-            });
+                    return new HtmlString(implode('<br>', array_map(fn ($c) => '• ' . e($c), $cambios)));
+                })
+                ->all())
+            ->required();
     }
 
     public static function table(Table $table): Table

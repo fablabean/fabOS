@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Auth\TwoFactorService;
 use App\Services\Iot\DibujoDePantalla;
 use App\Services\Iot\ImportadorDeAgenda;
+use App\Services\Iot\PublicadorDeFirmware;
 use App\Support\FactoresDeSesion;
 use Database\Seeders\NotificationTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -220,6 +221,52 @@ class PantallasDeSalonesTest extends TestCase
         // También se puede volver a una anterior.
         $p->pedirFirmware('2.0.0');
         $estado('2.1.0')->assertJsonPath('ota_version', '2.0.0');
+    }
+
+    public function test_una_version_subida_se_revisa_antes_de_publicarla(): void
+    {
+        $base = sys_get_temp_dir() . '/fw-' . uniqid();
+        mkdir("$base/2.1.0", 0777, true);
+        file_put_contents("$base/2.1.0/manifiesto.json", json_encode(['version' => '2.1.0', 'nombre' => 'Versión 2', 'fecha' => '2026-12-14', 'cambios' => []]));
+
+        foreach (['bootloader.bin', 'particiones.bin', 'boot_app0.bin'] as $archivo) {
+            file_put_contents("$base/2.1.0/$archivo", $archivo);
+        }
+
+        config(['fabos.pantallas.firmware' => $base]);
+        $autor = $this->superadmin();
+
+        $bin = fn (string $version, int $chip = 9, string $marcas = 'https://fablabean.com/firmware/pantalla/ vuelve la anterior') => "\xE9" . str_repeat("\0", 11) . chr($chip) . str_repeat("\0", 19)
+            . "\x32\x54\xCD\xAB" . str_repeat("\0", 40)
+            . "https://fablabean.com/api/iot/pantalla/estado?firmware=$version&motivo= $marcas";
+        $publicar = fn (string $programa) => app(PublicadorDeFirmware::class)->publicar($programa, 'Versión 3', "Uno\n\nDos", $autor);
+
+        foreach ([
+            'no es un programa' => 'hola',
+            'otro chip' => $bin('2.2.0', 5),
+            'sin actualización por wifi' => $bin('2.2.0', 9, ''),
+            'repetida' => $bin('2.1.0'),
+        ] as $caso => $programa) {
+            try {
+                $publicar($programa);
+                $this->fail("Debía rechazarse: $caso");
+            } catch (\RuntimeException) {
+                $this->assertSame(['2.1.0'], array_keys(Pantalla::firmwaresPublicados()), $caso);
+            }
+        }
+
+        $programa = $bin('2.2.0');
+        $this->assertSame('2.2.0', $publicar($programa));
+        $m = Pantalla::firmwaresPublicados()['2.2.0'];
+        $this->assertSame([md5($programa), strlen($programa), ['Uno', 'Dos']], [$m['md5'], $m['bytes'], $m['cambios']]);
+        $this->get('/firmware/pantalla/2.2.0/programa.bin')->assertOk();
+        $this->get('/firmware/pantalla/2.2.0/bootloader.bin')->assertOk();
+        $this->get('/firmware/pantalla/2.2.0/manifiesto.json')->assertNotFound();
+
+        Livewire::test(ListPantallas::class)->assertActionVisible('subirVersion');
+        $autor->syncRoles([Role::findOrCreate(User::ROL_ADMINISTRADOR, 'web')]);
+        $this->actingAs($autor->fresh());
+        $this->assertFalse(auth()->user()->hasRole(User::ROL_SUPERADMIN));
     }
 
     public function test_sin_agenda_duerme_seis_horas_y_una_apagada_no_entra(): void

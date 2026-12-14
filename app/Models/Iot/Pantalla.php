@@ -5,6 +5,7 @@ namespace App\Models\Iot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -129,20 +130,43 @@ class Pantalla extends Model
      */
     public static function firmwaresPublicados(): array
     {
-        $base = config('fabos.pantallas.firmware') ?: public_path('firmware/pantalla');
         $versiones = [];
 
-        foreach (glob($base . '/*/manifiesto.json') ?: [] as $ruta) {
-            $m = json_decode(file_get_contents($ruta), true);
+        // Las compiladas (en el repositorio) mandan sobre las subidas desde el panel.
+        foreach (static::carpetasDeFirmware() as $base) {
+            foreach (glob($base . '/*/manifiesto.json') ?: [] as $ruta) {
+                $m = json_decode(file_get_contents($ruta), true);
 
-            if (isset($m['version'])) {
-                $versiones[$m['version']] = $m;
+                if (isset($m['version'])) {
+                    $versiones[$m['version']] ??= $m;
+                }
             }
         }
 
         uksort($versiones, fn ($a, $b) => version_compare($b, $a));
 
         return $versiones;
+    }
+
+    /** @return list<string> */
+    private static function carpetasDeFirmware(): array
+    {
+        return [
+            config('fabos.pantallas.firmware') ?: public_path('firmware/pantalla'),
+            Storage::disk('local')->path('firmware/pantalla'),
+        ];
+    }
+
+    /** Dónde están los archivos de una versión publicada. */
+    public static function carpetaDeFirmware(string $version): ?string
+    {
+        foreach (static::carpetasDeFirmware() as $base) {
+            if (is_file("$base/$version/manifiesto.json")) {
+                return "$base/$version";
+            }
+        }
+
+        return null;
     }
 
     /** «Versión 2 · 14/12/2026». */

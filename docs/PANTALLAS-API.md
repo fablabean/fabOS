@@ -35,7 +35,9 @@ Desde **Dispositivos IoT → Pantallas de salones**, «Actualizar por wifi» (un
 
 Al actualizar (o instalar por USB) se **elige la versión**, con su fecha y sus cambios. A una versión anterior a la 2.1.0 se puede volver, pero después solo se cambia con cable.
 
-Para publicar una versión: copiar el sketch, subir `FW_API`, escribir su `notas.json` (nombre, fecha, cambios), añadirlo al bucle de `herramientas/pantalla-epaper/compilar.sh`, compilar y desplegar `public/firmware/pantalla`. **Primero una sola pantalla.**
+**Subir una versión desde el panel** («Subir versión nueva», solo superadmin): se sube el `.ino.bin` compilado, con `FW_API` más alto. El número se lee del archivo y se rechaza lo que no pueda actualizarse por wifi. Se guarda en `storage`, así que el despliegue no la borra.
+
+Para publicar una versión desde el código: copiar el sketch, subir `FW_API`, escribir su `notas.json` (nombre, fecha, cambios), añadirlo al bucle de `herramientas/pantalla-epaper/compilar.sh`, compilar y desplegar `public/firmware/pantalla`. **Primero una sola pantalla.**
 
 ## Conexión
 

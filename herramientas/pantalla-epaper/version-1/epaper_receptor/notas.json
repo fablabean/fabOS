@@ -3,8 +3,10 @@
   "fecha": "2026-11-18",
   "estable": true,
   "cambios": [
-    "Muestra la agenda del salón desde fabOS y duerme entre cambios.",
-    "Configuración de wifi y clave por USB o manteniendo «menu» 3 segundos.",
-    "No se actualiza sola por wifi."
+    "Qué hace: muestra la agenda del salón que le manda fabOS.",
+    "Ahorra batería: duerme y despierta cuando cambia la actividad o al pulsar su botón.",
+    "Wifi y clave: se ponen por cable USB o manteniendo «menu» 3 segundos.",
+    "Cambiar de programa: con cable, o subiendo el archivo en la propia pantalla (menu 3 s).",
+    "No se puede actualizar desde fabOS."
   ]
 }

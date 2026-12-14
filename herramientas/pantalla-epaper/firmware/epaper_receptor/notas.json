@@ -3,9 +3,11 @@
   "fecha": "2026-12-14",
   "estable": false,
   "cambios": [
-    "Nuevo: se actualiza por wifi desde fabOS.",
-    "Nuevo: si la versión nueva no llega a fabOS, vuelve sola a la anterior.",
-    "Nuevo: no se actualiza con menos de 30 % de batería (cuando la placa la mida).",
-    "Sin probar todavía en una placa."
+    "Se ve igual y hace lo mismo que la Versión 1. Lo nuevo es cómo se actualiza:",
+    "NUEVO: se actualiza desde fabOS por wifi, sin cable ni ir al salón.",
+    "NUEVO: si el programa nuevo no logra conectarse a fabOS, vuelve solo al anterior.",
+    "NUEVO: comprueba que la descarga llegó completa antes de instalarla.",
+    "NUEVO: no se actualiza con menos de 30 % de batería (servirá cuando la placa la mida).",
+    "Todavía sin probar en una pantalla real."
   ]
 }

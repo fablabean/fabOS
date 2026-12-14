@@ -4,10 +4,14 @@ namespace App\Filament\Resources\Pantallas\Pages;
 
 use App\Filament\Resources\Pantallas\PantallaResource;
 use App\Models\Iot\Pantalla;
+use App\Models\User;
+use App\Services\Iot\PublicadorDeFirmware;
 use App\Services\Iot\ImportadorDeAgenda;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Storage;
@@ -98,6 +102,51 @@ class ListPantallas extends ListRecords
                 ->action(function (array $data): void {
                     $pantallas = $this->porActualizar($data['version'])->each->pedirFirmware($data['version']);
                     Notification::make()->success()->title('Actualización pedida a ' . $pantallas->count() . ' pantalla(s)')->send();
+                }),
+            Action::make('subirVersion')
+                ->label('Subir versión nueva')
+                ->icon('heroicon-o-cloud-arrow-up')
+                ->color('gray')
+                // Es código que corre en las pantallas: solo superadmin.
+                ->visible(fn () => auth()->user()?->hasRole(User::ROL_SUPERADMIN) ?? false)
+                ->modalHeading('Subir una versión nueva del programa')
+                ->modalDescription(new HtmlString(
+                    'Se sube el archivo ya compilado, no el .ino. En Arduino IDE: <strong>Sketch → Export compiled binary</strong> con '
+                    . 'ESP32S3 Dev Module, 8 MB de flash, partición «8M with spiffs», PSRAM «OPI» y USB CDC On Boot «Disabled». '
+                    . 'Antes, sube el número FW_API. Publicar no actualiza ninguna pantalla: eso se pide después.'
+                ))
+                ->modalSubmitActionLabel('Publicar')
+                ->schema([
+                    FileUpload::make('programa')
+                        ->label('Archivo «.ino.bin»')
+                        ->disk('local')
+                        ->directory('pantallas/firmware-subido')
+                        ->maxSize(3300)
+                        ->required(),
+                    TextInput::make('nombre')
+                        ->label('Nombre')
+                        ->default(fn () => 'Versión ' . (count(Pantalla::firmwaresPublicados()) + 1))
+                        ->required()->maxLength(60),
+                    Textarea::make('cambios')
+                        ->label('Qué cambia (una línea por cambio)')
+                        ->required()->maxLength(1000)->rows(4),
+                ])
+                ->action(function (array $data, Action $action): void {
+                    $disco = Storage::disk('local');
+
+                    try {
+                        $version = app(PublicadorDeFirmware::class)->publicar(
+                            (string) $disco->get($data['programa']), $data['nombre'], $data['cambios'], auth()->user(),
+                        );
+                    } catch (RuntimeException $e) {
+                        Notification::make()->title('No se publicó')->body($e->getMessage())->danger()->persistent()->send();
+                        $action->halt();
+                    } finally {
+                        $disco->delete($data['programa']);
+                    }
+
+                    Notification::make()->success()->title('Publicada la ' . Pantalla::nombreDeFirmware($version))
+                        ->body('Ya se puede elegir al instalar o actualizar. Pruébala primero en una sola pantalla.')->send();
                 }),
             CreateAction::make(),
         ];
