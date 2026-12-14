@@ -5,11 +5,14 @@ namespace App\Filament\Resources\Pantallas;
 use App\Filament\Concerns\ControlaSuAcceso;
 use App\Filament\Resources\Pantallas\Pages\CreatePantalla;
 use App\Filament\Resources\Pantallas\Pages\EditPantalla;
+use App\Filament\Resources\Pantallas\Pages\InstalarPantalla;
 use App\Filament\Resources\Pantallas\Pages\ListPantallas;
 use App\Filament\Resources\Pantallas\RelationManagers\ActividadesRelationManager;
 use App\Filament\Resources\Pantallas\RelationManagers\NovedadesRelationManager;
 use App\Models\Iot\Pantalla;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -21,6 +24,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * Las pantallas e-paper de los salones (IoT).
@@ -130,10 +134,41 @@ class PantallaResource extends Resource
                     ->label('Novedades')
                     ->badge()
                     ->color(fn ($state) => $state ? 'warning' : 'gray'),
-                TextColumn::make('firmware')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('firmware')
+                    ->placeholder('Sin dato')
+                    ->description(fn (Pantalla $p) => match (true) {
+                        $p->firmware_objetivo === null || $p->firmware === $p->firmware_objetivo => null,
+                        $p->actualizacionFallo() => 'Falló al pasar a ' . $p->firmware_objetivo,
+                        default => 'Pendiente: ' . $p->firmware_objetivo,
+                    }),
                 TextColumn::make('rssi')->label('Wifi (dBm)')->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                Action::make('instalar')
+                    ->label('Instalar por USB')
+                    ->icon('heroicon-o-arrow-down-on-square')
+                    ->visible(fn (Pantalla $p) => static::canEdit($p))
+                    ->url(fn (Pantalla $p) => static::getUrl('instalar', ['record' => $p])),
+                Action::make('actualizar')
+                    ->label('Actualizar por wifi')
+                    ->icon('heroicon-o-wifi')
+                    ->visible(fn (Pantalla $p) => static::canEdit($p) && $p->puedeRecibirFirmware())
+                    ->requiresConfirmation()
+                    ->modalDescription('Se instala la próxima vez que despierte (o al pulsar su botón). Prueba primero con una sola pantalla.')
+                    ->action(fn (Pantalla $p) => $p->pedirFirmware()),
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                BulkAction::make('actualizarVarias')
+                    ->label('Actualizar por wifi')
+                    ->icon('heroicon-o-wifi')
+                    ->requiresConfirmation()
+                    ->modalDescription('Cada una se actualiza cuando despierte. Hazlo después de comprobar que en una quedó bien.')
+                    ->action(fn (Collection $records) => $records
+                        ->filter(fn (Pantalla $p) => static::canEdit($p) && $p->puedeRecibirFirmware())
+                        ->each->pedirFirmware())
+                    ->deselectRecordsAfterCompletion(),
+            ]);
     }
 
     public static function getRelations(): array
@@ -147,6 +182,7 @@ class PantallaResource extends Resource
             'index' => ListPantallas::route('/'),
             'create' => CreatePantalla::route('/crear'),
             'edit' => EditPantalla::route('/{record}/editar'),
+            'instalar' => InstalarPantalla::route('/{record}/instalar'),
         ];
     }
 }

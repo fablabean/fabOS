@@ -280,6 +280,9 @@ return [
      */
     'pantallas' => [
         'correo_novedades' => env('PANTALLAS_CORREO_NOVEDADES'),
+        // El wifi que sale ya escrito al instalar una pantalla por USB.
+        'wifi_red' => env('PANTALLAS_WIFI_RED'),
+        'wifi_clave' => env('PANTALLAS_WIFI_CLAVE'),
     ],
 
     /*

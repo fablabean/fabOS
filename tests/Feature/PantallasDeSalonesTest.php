@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Pantallas\Pages\EditPantalla;
+use App\Filament\Resources\Pantallas\Pages\InstalarPantalla;
 use App\Filament\Resources\Pantallas\Pages\ListPantallas;
 use App\Models\Iot\ActividadDePantalla;
 use App\Models\Iot\LlegadaDePantalla;
@@ -112,6 +113,101 @@ class PantallasDeSalonesTest extends TestCase
 
         $png = $this->get('/api/iot/pantalla/imagen?formato=png', $auth)->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->assertStringStartsWith("\x89PNG", $png->getContent());
+    }
+
+    public function test_la_bateria_sale_en_la_pantalla_y_solo_redibuja_al_cambiar_de_nivel(): void
+    {
+        $p = $this->pantalla();
+        $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
+        $dibujo = app(DibujoDePantalla::class);
+
+        // Sin dato de batería no se dibuja nada de ella.
+        $this->assertNull($dibujo->bateria($p));
+        $sinDato = $dibujo->png($p);
+
+        $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=78&cargando=0', $auth)->json('version');
+        $this->assertSame(['nivel' => 70, 'cargando' => false, 'baja' => false], $dibujo->bateria($p->refresh()));
+        $this->assertNotSame($sinDato, $dibujo->png($p));
+
+        // Dentro del mismo nivel no hay que redibujar.
+        $this->getJson('/api/iot/pantalla/estado?bateria_pct=71&version=' . $version, $auth)
+            ->assertJsonPath('cambio', false);
+
+        // Al bajar de nivel se redibuja en esa misma consulta, no en la siguiente.
+        $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=69&version=' . $version, $auth)
+            ->assertJsonPath('cambio', true)
+            ->json('version');
+
+        // Conectarla también se ve.
+        $this->getJson('/api/iot/pantalla/estado?bateria_pct=69&cargando=1&version=' . $version, $auth)
+            ->assertJsonPath('cambio', true);
+    }
+
+    public function test_la_pagina_de_instalar_da_una_clave_nueva_solo_a_quien_puede_editar(): void
+    {
+        $p = $this->pantalla();
+        $vieja = $p->generarClave();
+
+        $this->superadmin();
+        $pagina = Livewire::test(InstalarPantalla::class, ['record' => $p->id])->assertOk();
+        $clave = $p->generarClave();
+        $pagina->call('claveNueva')->assertOk();
+        $this->assertNull(Pantalla::porClave($vieja));
+        $this->assertNull(Pantalla::porClave($clave), 'la página genera una clave distinta');
+
+        $this->actingAs(User::create(['name' => 'Sin rol', 'email' => 'x@lab.co', 'status' => 'activo']));
+        Livewire::test(InstalarPantalla::class, ['record' => $p->id])->assertForbidden();
+    }
+
+    public function test_se_actualiza_por_wifi_solo_cuando_se_pide_y_no_insiste_sin_fin(): void
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'fw');
+        file_put_contents($ruta, json_encode(['version' => '2.2.0', 'md5' => str_repeat('a', 32), 'bytes' => 1000]));
+        config(['fabos.pantallas.manifiesto' => $ruta]);
+
+        $p = $this->pantalla();
+        $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
+        $estado = fn (string $version) => $this->getJson('/api/iot/pantalla/estado?firmware=' . $version, $auth)->assertOk();
+
+        // Sin pedirlo no se ofrece.
+        $estado('2.1.0')->assertJsonMissingPath('ota_version');
+
+        $p->refresh()->pedirFirmware();
+        $r = $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0')->assertJsonPath('ota_bytes', 1000);
+        // El firmware toma la primera «version» que encuentra: tiene que ser la de la imagen.
+        preg_match('/"version":"([^"]*)"/', $r->getContent(), $primera);
+        $this->assertSame($r->json('version'), $primera[1]);
+
+        // Tres intentos y no más.
+        $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0');
+        $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0');
+        $estado('2.1.0')->assertJsonMissingPath('ota_version');
+        $this->assertTrue($p->refresh()->actualizacionFallo());
+
+        // Cuando ya la tiene, se olvida el pedido.
+        $p->pedirFirmware();
+        $estado('2.2.0')->assertJsonMissingPath('ota_version');
+        $this->assertNull($p->refresh()->firmware_objetivo);
+
+        // Un firmware anterior no sabe actualizarse solo.
+        $estado('2.0.0');
+        $this->assertFalse($p->refresh()->puedeRecibirFirmware());
+
+        // Desde el panel, quien puede editar.
+        $estado('2.1.0');
+        $this->superadmin();
+        Livewire::test(ListPantallas::class)->callTableAction('actualizar', $p->refresh());
+        $this->assertSame('2.2.0', $p->refresh()->firmware_objetivo);
+
+        // Y el botón de todas, que salta las que no saben actualizarse solas.
+        $vieja = $this->pantalla('410');
+        $vieja->forceFill(['firmware' => '2.0.0'])->save();
+        $p->forceFill(['firmware_objetivo' => null])->save();
+        Livewire::test(ListPantallas::class)->callAction('actualizarTodas');
+        $this->assertSame('2.2.0', $p->refresh()->firmware_objetivo);
+        $this->assertNull($vieja->refresh()->firmware_objetivo);
+
+        unlink($ruta);
     }
 
     public function test_sin_agenda_duerme_seis_horas_y_una_apagada_no_entra(): void

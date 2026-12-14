@@ -25,7 +25,13 @@ class Pantalla extends Model
     /** Lo más que se le pide dormir de un tirón: así igual da señales de vida. */
     public const MAX_SUENO = 6 * 3600;
 
-    protected $attributes = ['activa' => true];
+    /** El primer firmware que sabe actualizarse solo por wifi. */
+    public const FIRMWARE_CON_OTA = '2.1.0';
+
+    /** Veces que se le ofrece una versión antes de darla por fallida. */
+    public const MAX_INTENTOS_FIRMWARE = 3;
+
+    protected $attributes = ['activa' => true, 'firmware_intentos' => 0];
 
     protected $fillable = ['nombre', 'salon', 'ubicacion', 'correos_novedades', 'activa'];
 
@@ -114,6 +120,77 @@ class Pantalla extends Model
         $esperada = $this->visto_at->copy()->addSeconds(($this->despertar_en ?? self::MAX_SUENO) + 1800);
 
         return $esperada->isPast();
+    }
+
+    /**
+     * El firmware compilado y publicado (lo escribe compilar.sh).
+     *
+     * @return ?array<string,mixed>
+     */
+    public static function firmwarePublicado(): ?array
+    {
+        $ruta = config('fabos.pantallas.manifiesto') ?: public_path('firmware/pantalla/manifiesto.json');
+
+        return is_file($ruta) ? json_decode(file_get_contents($ruta), true) : null;
+    }
+
+    /** Si hay una versión distinta y la suya ya sabe actualizarse sola. */
+    public function puedeRecibirFirmware(): bool
+    {
+        $publicado = static::firmwarePublicado()['version'] ?? null;
+
+        return $publicado !== null
+            && $this->firmware !== null
+            && $this->firmware !== $publicado
+            && version_compare($this->firmware, self::FIRMWARE_CON_OTA, '>=');
+    }
+
+    public function pedirFirmware(): void
+    {
+        $this->forceFill([
+            'firmware_objetivo' => static::firmwarePublicado()['version'] ?? null,
+            'firmware_intentos' => 0,
+        ])->save();
+    }
+
+    public function actualizacionFallo(): bool
+    {
+        return $this->firmware_objetivo !== null && $this->firmware_intentos >= self::MAX_INTENTOS_FIRMWARE;
+    }
+
+    /**
+     * Lo que se le manda en `/estado` para que se actualice, contando el
+     * intento. Vacío si no toca: no se pidió, ya la tiene, falló demasiadas
+     * veces (una versión mala no puede dejarla en bucle) o le falta batería.
+     *
+     * @return array<string,mixed>
+     */
+    public function ofrecerFirmware(): array
+    {
+        if ($this->firmware_objetivo === null) {
+            return [];
+        }
+
+        if ($this->firmware === $this->firmware_objetivo) {
+            $this->forceFill(['firmware_objetivo' => null, 'firmware_intentos' => 0])->saveQuietly();
+
+            return [];
+        }
+
+        $publicado = static::firmwarePublicado();
+
+        if (($publicado['version'] ?? null) !== $this->firmware_objetivo
+            || ! $this->puedeRecibirFirmware() || $this->actualizacionFallo() || $this->bateriaBaja()) {
+            return [];
+        }
+
+        $this->forceFill(['firmware_intentos' => $this->firmware_intentos + 1])->saveQuietly();
+
+        return [
+            'ota_version' => $publicado['version'],
+            'ota_md5' => $publicado['md5'],
+            'ota_bytes' => $publicado['bytes'],
+        ];
     }
 
     /** @return list<string> */

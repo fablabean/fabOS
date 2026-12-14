@@ -32,6 +32,10 @@ class EditPantalla extends EditRecord
                         ->persistent()
                         ->send();
                 }),
+            Action::make('instalar')
+                ->label('Instalar por USB')
+                ->icon('heroicon-o-arrow-down-on-square')
+                ->url(fn () => PantallaResource::getUrl('instalar', ['record' => $this->record])),
             Action::make('pagina')
                 ->label('Página del salón (QR)')
                 ->icon('heroicon-o-qr-code')

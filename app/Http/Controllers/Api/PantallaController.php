@@ -40,7 +40,6 @@ class PantallaController extends Controller
             'version' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $version = $this->dibujo->version($pantalla);
         $despertar = $this->dibujo->despertarEn($pantalla);
 
         $pantalla->forceFill([
@@ -54,8 +53,12 @@ class PantallaController extends Controller
             'despertar_en' => $despertar,
         ])->saveQuietly();
 
+        // Después de guardar: la batería sale dibujada, así que la versión
+        // tiene que contar con la que acaba de llegar.
+        $version = $this->dibujo->version($pantalla);
         $c = $this->dibujo->contenido($pantalla);
         $m = $c['mostrada'];
+        $actualizacion = $pantalla->ofrecerFirmware();
 
         return response()->json([
             'salon' => $pantalla->salon,
@@ -77,7 +80,8 @@ class PantallaController extends Controller
                 'inicia_at' => $m->inicia_at->copy()->timezone(config('fabos.lab.timezone'))->toIso8601String(),
                 'minutos' => $m->minutos,
             ] : null,
-        ]);
+            // Al final y con nombres propios: el firmware lee la primera clave que coincida.
+        ] + $actualizacion);
     }
 
     public function imagen(Request $request): Response

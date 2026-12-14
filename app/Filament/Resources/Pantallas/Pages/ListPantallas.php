@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Pantallas\Pages;
 
 use App\Filament\Resources\Pantallas\PantallaResource;
+use App\Models\Iot\Pantalla;
 use App\Services\Iot\ImportadorDeAgenda;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -16,6 +17,13 @@ use RuntimeException;
 class ListPantallas extends ListRecords
 {
     protected static string $resource = PantallaResource::class;
+
+    /** Las pantallas activas que pueden recibir la versión publicada. */
+    private function porActualizar(): \Illuminate\Support\Collection
+    {
+        return Pantalla::where('activa', true)->get()
+            ->filter(fn (Pantalla $p) => PantallaResource::canEdit($p) && $p->puedeRecibirFirmware());
+    }
 
     protected function getHeaderActions(): array
     {
@@ -78,6 +86,21 @@ class ListPantallas extends ListRecords
                     'agenda-de-salones.csv',
                     ['Content-Type' => 'text/csv; charset=UTF-8'],
                 )),
+            Action::make('actualizarTodas')
+                ->label('Actualizar todas por wifi')
+                ->icon('heroicon-o-wifi')
+                ->color('gray')
+                ->visible(fn () => PantallaResource::canCreate())
+                ->requiresConfirmation()
+                ->modalHeading('Actualizar el programa de todas las pantallas')
+                ->modalDescription(fn () => 'Versión ' . (Pantalla::firmwarePublicado()['version'] ?? 'sin compilar')
+                    . '. Se pedirá a ' . $this->porActualizar()->count() . ' pantalla(s); cada una la instala cuando despierte. '
+                    . 'Las que ya la tienen, nunca se han conectado o necesitan instalación por USB no cambian. '
+                    . 'Si es una versión nueva, pruébala antes en una sola.')
+                ->action(function (): void {
+                    $pantallas = $this->porActualizar()->each->pedirFirmware();
+                    Notification::make()->success()->title('Actualización pedida a ' . $pantallas->count() . ' pantalla(s)')->send();
+                }),
             CreateAction::make(),
         ];
     }

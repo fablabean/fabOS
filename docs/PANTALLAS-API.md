@@ -1,6 +1,6 @@
 # API de las pantallas e-paper de los salones
 
-Para quien programa el firmware de los displays **ESP32 con tinta electrónica de 4,2" (400 × 300, blanco y negro)**. Cada pantalla está en un salón y muestra su agenda: el número del salón, la actividad, quién la dirige, la hora, una imagen si la hay y un **QR** que lleva a la página del salón (marcar llegada, reportar una novedad).
+Para quien programa el firmware de los displays **ESP32 con tinta electrónica de 4,2" (400 × 300, blanco y negro)**. Cada pantalla está en un salón y muestra su agenda: el número del salón, la actividad, quién la dirige, la hora, una imagen si la hay, el nivel de su batería y un **QR** que lleva a la página del salón (marcar llegada, reportar una novedad).
 
 **La pantalla no arma nada.** fabOS dibuja la imagen completa y la pantalla solo la descarga y la pinta. Así el firmware queda mínimo, la vista previa del panel es exactamente lo que se ve y cambiar el diseño no obliga a reprogramar ningún display.
 
@@ -14,6 +14,26 @@ Para ahorrar batería, la pantalla duerme casi todo el tiempo:
 4. **Vuelve a dormir** los segundos de `despertar_en`.
 
 `despertar_en` es la hora del próximo cambio de lo que se muestra (termina la actividad actual o empieza la siguiente), así la pantalla se actualiza sola justo cuando hace falta y no antes. Nunca es menos de 60 s ni más de 6 h: aunque no haya nada programado, la pantalla da señales de vida cada 6 horas y así se sabe su batería.
+
+## La batería en la pantalla
+
+Arriba a la derecha, bajo la fecha, sale una pila con su nivel. No hay que programar nada: basta con mandar `bateria_pct` (y `cargando`) en `/estado`.
+
+- Se muestra **de 10 en 10, hacia abajo** (un 78 % se ve como 70 %), para no redibujar por cada punto que baja.
+- Con menos de 20 % y sin estar conectada dice **CARGAR**; conectada, dice **Cargando**.
+- Si la pantalla nunca ha mandado `bateria_pct`, no se dibuja nada. **Solo con `bateria_mv` no basta.**
+- La tinta conserva la imagen sin energía: una pantalla apagada se queda mostrando el último nivel. Para saber si sigue viva está el panel.
+
+## Actualizar el programa por wifi
+
+Desde **Dispositivos IoT → Pantallas de salones**, «Actualizar por wifi» (una pantalla o las marcadas). La próxima vez que despierte, `/estado` le manda además `ota_version`, `ota_md5` y `ota_bytes`, y ella baja `/firmware/pantalla/programa.bin`, comprueba el MD5 y se reinicia.
+
+- La versión nueva queda **a prueba** hasta que logra hablar con fabOS; si no, el cargador vuelve a la anterior.
+- Se ofrece como mucho **3 veces**; después la lista dice que falló (volver a pedirlo reinicia la cuenta).
+- No se ofrece con la batería baja.
+- Solo sirve desde la versión **2.1.0**. Las anteriores necesitan una instalación por USB.
+
+Para publicar una versión: subir `FW_API` en el `.ino`, compilar con `herramientas/pantalla-epaper/compilar.sh` y desplegar `public/firmware/pantalla`. **Primero una sola pantalla.**
 
 ## Conexión
 
@@ -38,7 +58,7 @@ Todo lo que va en la dirección es **opcional**, pero conviene mandarlo siempre:
 
 | Parámetro | Qué es |
 |---|---|
-| `bateria_pct` | Batería de 0 a 100. Con esto el panel avisa cuál hay que cargar (menos de 20 %). |
+| `bateria_pct` | Batería de 0 a 100. Sale dibujada en la pantalla y en el panel, que avisa cuál hay que cargar (menos de 20 %). |
 | `bateria_mv` | Voltaje de la batería en milivoltios, por si el porcentaje no es confiable. |
 | `cargando` | `1` si está conectada a la corriente, `0` si no. |
 | `rssi` | Señal del wifi en dBm (por ejemplo `-61`). |

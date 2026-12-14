@@ -27,7 +27,13 @@ class DibujoDePantalla
     public const ALTO = 300;
 
     /** Sube cuando cambia el diseño: todas las pantallas se redibujan. */
-    private const DISENO = 1;
+    private const DISENO = 2;
+
+    /**
+     * La batería se muestra de 10 en 10: cada cambio obliga a redibujar, y
+     * redibujar es justo lo que la gasta.
+     */
+    private const PASO_DE_BATERIA = 10;
 
     private GdImage $img;
 
@@ -67,6 +73,25 @@ class DibujoDePantalla
     }
 
     /**
+     * Lo que se dibuja de la batería; `null` si la pantalla no la ha contado.
+     * El nivel se redondea hacia abajo: mejor quedarse corto que prometer de más.
+     *
+     * @return ?array{nivel:int,cargando:bool,baja:bool}
+     */
+    public function bateria(Pantalla $pantalla): ?array
+    {
+        if ($pantalla->bateria_pct === null) {
+            return null;
+        }
+
+        return [
+            'nivel' => intdiv((int) $pantalla->bateria_pct, self::PASO_DE_BATERIA) * self::PASO_DE_BATERIA,
+            'cargando' => (bool) $pantalla->cargando,
+            'baja' => $pantalla->bateriaBaja(),
+        ];
+    }
+
+    /**
      * La huella de lo que se mostraría: si no cambió, la pantalla no se
      * redibuja (redibujar es lo que más batería gasta).
      */
@@ -80,6 +105,7 @@ class DibujoDePantalla
             self::DISENO, $pantalla->salon, $pantalla->codigo, $c['etiqueta'], $c['fecha']->toDateString(),
             $m?->only(['id', 'titulo', 'responsable', 'imagen_path', 'minutos']), $m?->inicia_at?->toIso8601String(),
             $d?->only(['id', 'titulo']), $d?->inicia_at?->toIso8601String(),
+            $this->bateria($pantalla),
         ])), 0, 16);
     }
 
@@ -152,9 +178,14 @@ class DibujoDePantalla
 
         // Encabezado: el salón y la fecha, en negativo.
         imagefilledrectangle($this->img, 0, 0, self::ANCHO - 1, 43, $this->negro);
-        $this->texto('SALÓN ' . mb_strtoupper($pantalla->salon), 12, 31, 20, true, $this->blanco, 250);
         $fecha = str_replace('.', '', $c['fecha']->locale('es')->isoFormat('ddd D MMM'));
-        $this->texto($fecha, self::ANCHO - 12 - $this->ancho($fecha, 13, false), 29, 13, false, $this->blanco);
+        $bateria = $this->bateria($pantalla);
+        // Con batería, la fecha sube y le deja el renglón de abajo.
+        $this->texto($fecha, self::ANCHO - 12 - $this->ancho($fecha, 13, false), $bateria ? 20 : 29, 13, false, $this->blanco);
+
+        // El nombre del salón llega hasta donde empiece la batería.
+        $anchoSalon = $bateria ? min(250, $this->pintarBateria($bateria) - 22) : 250;
+        $this->texto('SALÓN ' . mb_strtoupper($pantalla->salon), 12, 31, 20, true, $this->blanco, $anchoSalon);
 
         // El QR, a la derecha: lleva a la página del salón.
         $this->qr($pantalla->urlPublica(), 264, 50, 132);
@@ -206,6 +237,40 @@ class DibujoDePantalla
         $this->texto($this->cortar($pie, 12, false, self::ANCHO - 24), 12, 290, 12, false, $this->negro);
 
         $this->binarizar();
+    }
+
+    /**
+     * La pila y su nivel, en la esquina del encabezado (blanco sobre negro).
+     *
+     * @param  array{nivel:int,cargando:bool,baja:bool}  $b
+     * @return int  dónde empieza, de izquierda a derecha
+     */
+    private function pintarBateria(array $b): int
+    {
+        $x = self::ANCHO - 40;
+        $y = 27;
+
+        // El cuerpo, el borne y, dentro, tanto relleno como carga quede.
+        imagerectangle($this->img, $x, $y, $x + 24, $y + 11, $this->blanco);
+        imagefilledrectangle($this->img, $x + 25, $y + 3, $x + 27, $y + 8, $this->blanco);
+
+        if ($b['nivel'] > 0) {
+            $largo = (int) round(21 * $b['nivel'] / 100);
+            imagefilledrectangle($this->img, $x + 2, $y + 2, $x + 1 + $largo, $y + 9, $this->blanco);
+        }
+
+        $texto = $b['nivel'] . ' %';
+
+        if ($b['cargando']) {
+            $texto = 'Cargando ' . $texto;
+        } elseif ($b['baja']) {
+            $texto = 'CARGAR ' . $texto;
+        }
+
+        $desde = $x - 6 - $this->ancho($texto, 10, $b['baja']);
+        $this->texto($texto, $desde, $y + 11, 10, $b['baja'], $this->blanco);
+
+        return $desde;
     }
 
     /**

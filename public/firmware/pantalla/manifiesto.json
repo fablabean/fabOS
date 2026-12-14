@@ -1,0 +1,12 @@
+{
+  "version": "2.1.0",
+  "chip": "ESP32-S3",
+  "md5": "e0e9543fb754d26cb072e832665e463e",
+  "bytes": 1352480,
+  "partes": [
+    { "archivo": "bootloader.bin", "direccion": 0 },
+    { "archivo": "particiones.bin", "direccion": 32768 },
+    { "archivo": "boot_app0.bin", "direccion": 57344 },
+    { "archivo": "programa.bin", "direccion": 65536 }
+  ]
+}
