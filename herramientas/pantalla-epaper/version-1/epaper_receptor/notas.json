@@ -1,0 +1,10 @@
+{
+  "nombre": "Versión 1 · estable",
+  "fecha": "2026-11-18",
+  "estable": true,
+  "cambios": [
+    "Muestra la agenda del salón desde fabOS y duerme entre cambios.",
+    "Configuración de wifi y clave por USB o manteniendo «menu» 3 segundos.",
+    "No se actualiza sola por wifi."
+  ]
+}

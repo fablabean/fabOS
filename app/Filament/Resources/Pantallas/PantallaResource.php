@@ -14,6 +14,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
@@ -25,6 +26,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\HtmlString;
 
 /**
  * Las pantallas e-paper de los salones (IoT).
@@ -89,6 +91,31 @@ class PantallaResource extends Resource
         ]);
     }
 
+    /** La lista de versiones, con la fecha y lo que cambia cada una. */
+    public static function selectorDeVersion(): Select
+    {
+        return Select::make('version')
+            ->label('Versión')
+            ->options(fn () => Pantalla::opcionesDeFirmware())
+            ->required()
+            ->live()
+            ->helperText(function (?string $state): ?HtmlString {
+                $m = Pantalla::firmwaresPublicados()[$state] ?? null;
+
+                if (! $m) {
+                    return null;
+                }
+
+                $cambios = $m['cambios'];
+
+                if (version_compare($state, Pantalla::FIRMWARE_CON_OTA, '<')) {
+                    $cambios[] = 'Ojo: después de ponerla, para volver a cambiar de versión hará falta el cable USB.';
+                }
+
+                return new HtmlString(implode('<br>', array_map(fn ($c) => '• ' . e($c), $cambios)));
+            });
+    }
+
     public static function table(Table $table): Table
     {
         return $table
@@ -136,10 +163,11 @@ class PantallaResource extends Resource
                     ->color(fn ($state) => $state ? 'warning' : 'gray'),
                 TextColumn::make('firmware')
                     ->placeholder('Sin dato')
+                    ->formatStateUsing(fn (string $state) => Pantalla::nombreDeFirmware($state))
                     ->description(fn (Pantalla $p) => match (true) {
                         $p->firmware_objetivo === null || $p->firmware === $p->firmware_objetivo => null,
-                        $p->actualizacionFallo() => 'Falló al pasar a ' . $p->firmware_objetivo,
-                        default => 'Pendiente: ' . $p->firmware_objetivo,
+                        $p->actualizacionFallo() => 'Falló al pasar a ' . Pantalla::nombreDeFirmware($p->firmware_objetivo),
+                        default => 'Pendiente: ' . Pantalla::nombreDeFirmware($p->firmware_objetivo),
                     }),
                 TextColumn::make('rssi')->label('Wifi (dBm)')->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -153,20 +181,20 @@ class PantallaResource extends Resource
                     ->label('Actualizar por wifi')
                     ->icon('heroicon-o-wifi')
                     ->visible(fn (Pantalla $p) => static::canEdit($p) && $p->puedeRecibirFirmware())
-                    ->requiresConfirmation()
                     ->modalDescription('Se instala la próxima vez que despierte (o al pulsar su botón). Prueba primero con una sola pantalla.')
-                    ->action(fn (Pantalla $p) => $p->pedirFirmware()),
+                    ->schema([static::selectorDeVersion()])
+                    ->action(fn (array $data, Pantalla $p) => $p->pedirFirmware($data['version'])),
                 EditAction::make(),
             ])
             ->toolbarActions([
                 BulkAction::make('actualizarVarias')
                     ->label('Actualizar por wifi')
                     ->icon('heroicon-o-wifi')
-                    ->requiresConfirmation()
                     ->modalDescription('Cada una se actualiza cuando despierte. Hazlo después de comprobar que en una quedó bien.')
-                    ->action(fn (Collection $records) => $records
-                        ->filter(fn (Pantalla $p) => static::canEdit($p) && $p->puedeRecibirFirmware())
-                        ->each->pedirFirmware())
+                    ->schema([static::selectorDeVersion()])
+                    ->action(fn (array $data, Collection $records) => $records
+                        ->filter(fn (Pantalla $p) => static::canEdit($p) && $p->puedeRecibirFirmware($data['version']))
+                        ->each->pedirFirmware($data['version']))
                     ->deselectRecordsAfterCompletion(),
             ]);
     }

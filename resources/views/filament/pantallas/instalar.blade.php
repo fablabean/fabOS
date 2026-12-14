@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    @if (! $manifiesto)
+    @if (! $versiones)
         <x-filament::section heading="Falta compilar el programa">
             <p>No hay firmware en <code>public/firmware/pantalla</code>. Se genera con
                 <code>herramientas/pantalla-epaper/compilar.sh</code> (ahí está el comando).</p>
@@ -8,7 +8,9 @@
         <x-filament::section heading="Conecta la pantalla por USB">
             {{-- wire:ignore: pedir la clave no debe borrar lo escrito ni el avance. --}}
             <div wire:ignore style="display:grid;gap:1rem;max-width:32rem"
-                 x-data="{ modulo: null, red: @js($wifi[0]), claveWifi: @js($wifi[1]), estado: '', error: '', ocupado: false,
+                 x-data="{ modulo: null, versiones: @js($versiones), version: @js((collect($versiones)->firstWhere('estable', true) ?? $versiones[0])['version']),
+                     get elegida() { return this.versiones.find((v) => v.version === this.version) },
+                     red: @js($wifi[0]), claveWifi: @js($wifi[1]), estado: '', error: '', ocupado: false,
                      async correr(configurar) {
                          this.error = '';
                          if (! navigator.serial) { this.error = 'Este navegador no puede usar el puerto USB. Usa Chrome o Edge, en https o en localhost.'; return; }
@@ -17,8 +19,8 @@
                          this.ocupado = true;
                          try {
                              await this.modulo.instalar({
-                                 manifiesto: @js($manifiesto),
-                                 base: @js(asset('firmware/pantalla')),
+                                 manifiesto: this.elegida,
+                                 base: @js(asset('firmware/pantalla')) + '/' + this.version,
                                  red: configurar ? this.red.trim() : '',
                                  claveWifi: this.claveWifi,
                                  pedirClave: @js($daClave) ? () => $wire.claveNueva() : null,
@@ -28,7 +30,20 @@
                          this.ocupado = false;
                      } }"
                  x-init="modulo = await import(@js(asset('js/pantalla/instalador.js')))">
-                <p>Programa versión {{ $manifiesto['version'] }}. Funciona en Chrome o Edge: al pulsar, elige el puerto «USB-SERIAL CH340».</p>
+                <label>Versión
+                    <x-filament::input.wrapper>
+                        <x-filament::input.select x-model="version" x-bind:disabled="ocupado">
+                            @foreach ($versiones as $v)
+                                <option value="{{ $v['version'] }}">{{ \App\Models\Iot\Pantalla::nombreDeFirmware($v['version']) }}</option>
+                            @endforeach
+                        </x-filament::input.select>
+                    </x-filament::input.wrapper>
+                </label>
+                <ul style="list-style:disc;padding-left:1.25rem;font-size:.85rem">
+                    <template x-for="cambio in elegida.cambios"><li x-text="cambio"></li></template>
+                </ul>
+
+                <p>Funciona en Chrome o Edge: al pulsar, elige el puerto «USB-SERIAL CH340».</p>
 
                 @unless ($daClave)
                     <p><strong>Aquí no se escribe la clave.</strong> La pantalla solo habla con

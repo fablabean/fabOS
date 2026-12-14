@@ -18,11 +18,11 @@ class ListPantallas extends ListRecords
 {
     protected static string $resource = PantallaResource::class;
 
-    /** Las pantallas activas que pueden recibir la versión publicada. */
-    private function porActualizar(): \Illuminate\Support\Collection
+    /** Las pantallas activas que pueden pasar a esa versión. */
+    private function porActualizar(string $version): \Illuminate\Support\Collection
     {
         return Pantalla::where('activa', true)->get()
-            ->filter(fn (Pantalla $p) => PantallaResource::canEdit($p) && $p->puedeRecibirFirmware());
+            ->filter(fn (Pantalla $p) => PantallaResource::canEdit($p) && $p->puedeRecibirFirmware($version));
     }
 
     protected function getHeaderActions(): array
@@ -91,14 +91,12 @@ class ListPantallas extends ListRecords
                 ->icon('heroicon-o-wifi')
                 ->color('gray')
                 ->visible(fn () => PantallaResource::canCreate())
-                ->requiresConfirmation()
                 ->modalHeading('Actualizar el programa de todas las pantallas')
-                ->modalDescription(fn () => 'Versión ' . (Pantalla::firmwarePublicado()['version'] ?? 'sin compilar')
-                    . '. Se pedirá a ' . $this->porActualizar()->count() . ' pantalla(s); cada una la instala cuando despierte. '
-                    . 'Las que ya la tienen, nunca se han conectado o necesitan instalación por USB no cambian. '
-                    . 'Si es una versión nueva, pruébala antes en una sola.')
-                ->action(function (): void {
-                    $pantallas = $this->porActualizar()->each->pedirFirmware();
+                ->modalDescription('Cada una la instala cuando despierte. Las que ya la tienen, nunca se han conectado '
+                    . 'o necesitan instalación por USB no cambian. Si es una versión nueva, pruébala antes en una sola.')
+                ->schema([PantallaResource::selectorDeVersion()])
+                ->action(function (array $data): void {
+                    $pantallas = $this->porActualizar($data['version'])->each->pedirFirmware($data['version']);
                     Notification::make()->success()->title('Actualización pedida a ' . $pantallas->count() . ' pantalla(s)')->send();
                 }),
             CreateAction::make(),

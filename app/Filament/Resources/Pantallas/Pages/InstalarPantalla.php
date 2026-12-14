@@ -46,7 +46,7 @@ class InstalarPantalla extends Page
     protected function getViewData(): array
     {
         return [
-            'manifiesto' => Pantalla::firmwarePublicado(),
+            'versiones' => array_values(Pantalla::firmwaresPublicados()),
             // La clave solo le sirve a la pantalla si nace en el servidor al que ella llama.
             'wifi' => [(string) config('fabos.pantallas.wifi_red'), (string) config('fabos.pantallas.wifi_clave')],
             'daClave' => request()->getHost() === self::SERVIDOR_DEL_FIRMWARE,

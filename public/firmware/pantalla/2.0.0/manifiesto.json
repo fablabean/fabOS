@@ -1,0 +1,32 @@
+{
+  "nombre": "Versión 1 · estable",
+  "fecha": "2026-11-18",
+  "estable": true,
+  "cambios": [
+    "Muestra la agenda del salón desde fabOS y duerme entre cambios.",
+    "Configuración de wifi y clave por USB o manteniendo «menu» 3 segundos.",
+    "No se actualiza sola por wifi."
+  ],
+  "version": "2.0.0",
+  "chip": "ESP32-S3",
+  "md5": "8c8b03a9d834c09639d1d021b4564250",
+  "bytes": 1351120,
+  "partes": [
+    {
+      "archivo": "bootloader.bin",
+      "direccion": 0
+    },
+    {
+      "archivo": "particiones.bin",
+      "direccion": 32768
+    },
+    {
+      "archivo": "boot_app0.bin",
+      "direccion": 57344
+    },
+    {
+      "archivo": "programa.bin",
+      "direccion": 65536
+    }
+  ]
+}

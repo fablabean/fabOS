@@ -123,34 +123,64 @@ class Pantalla extends Model
     }
 
     /**
-     * El firmware compilado y publicado (lo escribe compilar.sh).
+     * Las versiones compiladas (las escribe compilar.sh), la más nueva primero.
      *
-     * @return ?array<string,mixed>
+     * @return array<string,array<string,mixed>> por número de versión
      */
-    public static function firmwarePublicado(): ?array
+    public static function firmwaresPublicados(): array
     {
-        $ruta = config('fabos.pantallas.manifiesto') ?: public_path('firmware/pantalla/manifiesto.json');
+        $base = config('fabos.pantallas.firmware') ?: public_path('firmware/pantalla');
+        $versiones = [];
 
-        return is_file($ruta) ? json_decode(file_get_contents($ruta), true) : null;
+        foreach (glob($base . '/*/manifiesto.json') ?: [] as $ruta) {
+            $m = json_decode(file_get_contents($ruta), true);
+
+            if (isset($m['version'])) {
+                $versiones[$m['version']] = $m;
+            }
+        }
+
+        uksort($versiones, fn ($a, $b) => version_compare($b, $a));
+
+        return $versiones;
     }
 
-    /** Si hay una versión distinta y la suya ya sabe actualizarse sola. */
-    public function puedeRecibirFirmware(): bool
+    /** «Versión 2 · 14/12/2026». */
+    public static function nombreDeFirmware(string $version): string
     {
-        $publicado = static::firmwarePublicado()['version'] ?? null;
+        $m = static::firmwaresPublicados()[$version] ?? null;
 
-        return $publicado !== null
-            && $this->firmware !== null
-            && $this->firmware !== $publicado
-            && version_compare($this->firmware, self::FIRMWARE_CON_OTA, '>=');
+        return $m ? $m['nombre'] . ' · ' . Carbon::parse($m['fecha'])->format('d/m/Y') : $version;
     }
 
-    public function pedirFirmware(): void
+    /** @return array<string,string> */
+    public static function opcionesDeFirmware(): array
     {
-        $this->forceFill([
-            'firmware_objetivo' => static::firmwarePublicado()['version'] ?? null,
-            'firmware_intentos' => 0,
-        ])->save();
+        return collect(static::firmwaresPublicados())
+            ->map(fn (array $m, string $version) => static::nombreDeFirmware($version))
+            ->all();
+    }
+
+    /**
+     * Si su versión sabe actualizarse sola y hay otra que ponerle (o, si se
+     * dice cuál, que esa exista y sea distinta).
+     */
+    public function puedeRecibirFirmware(?string $version = null): bool
+    {
+        if ($this->firmware === null || ! version_compare($this->firmware, self::FIRMWARE_CON_OTA, '>=')) {
+            return false;
+        }
+
+        $publicadas = array_keys(static::firmwaresPublicados());
+
+        return $version === null
+            ? array_diff($publicadas, [$this->firmware]) !== []
+            : in_array($version, $publicadas, true) && $version !== $this->firmware;
+    }
+
+    public function pedirFirmware(string $version): void
+    {
+        $this->forceFill(['firmware_objetivo' => $version, 'firmware_intentos' => 0])->save();
     }
 
     public function actualizacionFallo(): bool
@@ -177,10 +207,10 @@ class Pantalla extends Model
             return [];
         }
 
-        $publicado = static::firmwarePublicado();
+        $publicado = static::firmwaresPublicados()[$this->firmware_objetivo] ?? null;
 
-        if (($publicado['version'] ?? null) !== $this->firmware_objetivo
-            || ! $this->puedeRecibirFirmware() || $this->actualizacionFallo() || $this->bateriaBaja()) {
+        if (! $publicado || ! $this->puedeRecibirFirmware($this->firmware_objetivo)
+            || $this->actualizacionFallo() || $this->bateriaBaja()) {
             return [];
         }
 

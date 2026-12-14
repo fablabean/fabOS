@@ -63,7 +63,7 @@
 #define API_BASE "https://fablabean.com/api/iot/pantalla"
 #define FW_API   "2.1.0"            // version que se le informa a fabOS
 // El programa nuevo se baja siempre de aqui (no de una direccion que diga el servidor).
-#define FW_URL "https://fablabean.com/firmware/pantalla/programa.bin"
+#define FW_BASE "https://fablabean.com/firmware/pantalla/"
 #define BATERIA_MINIMA_OTA 30       // % por debajo del cual no se actualiza
 #define DESPERTAR_MIN 60            // s (lo que garantiza el servidor)
 #define DESPERTAR_MAX 21600         // s (6 h)
@@ -1124,11 +1124,14 @@ class DestinoOta : public Stream {
 void actualizarFirmware(WiFiClientSecure &tls, HTTPClient &http, const String &version,
                         const String &md5, int bytes) {
   if (bytes <= 0 || md5.length() != 32) return;
+  for (size_t i = 0; i < version.length(); i++) {
+    if (!isdigit((unsigned char)version[i]) && version[i] != '.') return;  // va dentro de la direccion
+  }
   if (batPct >= 0 && batPct < BATERIA_MINIMA_OTA && batCargando != 1) {
     Serial.println("fabOS: bateria baja, no se actualiza");
     return;
   }
-  http.begin(tls, String(FW_URL "?v=") + version);
+  http.begin(tls, String(FW_BASE) + version + "/programa.bin?m=" + md5);
   int codigo = http.GET();
   if (codigo == 200 && Update.begin(bytes)) {
     Update.setMD5(md5.c_str());

@@ -161,9 +161,19 @@ class PantallasDeSalonesTest extends TestCase
 
     public function test_se_actualiza_por_wifi_solo_cuando_se_pide_y_no_insiste_sin_fin(): void
     {
-        $ruta = tempnam(sys_get_temp_dir(), 'fw');
-        file_put_contents($ruta, json_encode(['version' => '2.2.0', 'md5' => str_repeat('a', 32), 'bytes' => 1000]));
-        config(['fabos.pantallas.manifiesto' => $ruta]);
+        $base = sys_get_temp_dir() . '/fw-' . uniqid();
+
+        foreach (['2.0.0', '2.1.0', '2.2.0'] as $v) {
+            mkdir("$base/$v", 0777, true);
+            file_put_contents("$base/$v/manifiesto.json", json_encode([
+                'version' => $v, 'nombre' => "Versión $v", 'fecha' => '2026-12-14',
+                'cambios' => ['Algo'], 'md5' => str_repeat('a', 32), 'bytes' => 1000,
+            ]));
+        }
+
+        config(['fabos.pantallas.firmware' => $base]);
+        $this->assertSame(['2.2.0', '2.1.0', '2.0.0'], array_keys(Pantalla::firmwaresPublicados()));
+        $this->assertSame('Versión 2.2.0 · 14/12/2026', Pantalla::nombreDeFirmware('2.2.0'));
 
         $p = $this->pantalla();
         $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
@@ -172,7 +182,7 @@ class PantallasDeSalonesTest extends TestCase
         // Sin pedirlo no se ofrece.
         $estado('2.1.0')->assertJsonMissingPath('ota_version');
 
-        $p->refresh()->pedirFirmware();
+        $p->refresh()->pedirFirmware('2.2.0');
         $r = $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0')->assertJsonPath('ota_bytes', 1000);
         // El firmware toma la primera «version» que encuentra: tiene que ser la de la imagen.
         preg_match('/"version":"([^"]*)"/', $r->getContent(), $primera);
@@ -185,7 +195,7 @@ class PantallasDeSalonesTest extends TestCase
         $this->assertTrue($p->refresh()->actualizacionFallo());
 
         // Cuando ya la tiene, se olvida el pedido.
-        $p->pedirFirmware();
+        $p->pedirFirmware('2.2.0');
         $estado('2.2.0')->assertJsonMissingPath('ota_version');
         $this->assertNull($p->refresh()->firmware_objetivo);
 
@@ -196,18 +206,20 @@ class PantallasDeSalonesTest extends TestCase
         // Desde el panel, quien puede editar.
         $estado('2.1.0');
         $this->superadmin();
-        Livewire::test(ListPantallas::class)->callTableAction('actualizar', $p->refresh());
+        Livewire::test(ListPantallas::class)->callTableAction('actualizar', $p->refresh(), ['version' => '2.2.0']);
         $this->assertSame('2.2.0', $p->refresh()->firmware_objetivo);
 
         // Y el botón de todas, que salta las que no saben actualizarse solas.
         $vieja = $this->pantalla('410');
         $vieja->forceFill(['firmware' => '2.0.0'])->save();
         $p->forceFill(['firmware_objetivo' => null])->save();
-        Livewire::test(ListPantallas::class)->callAction('actualizarTodas');
+        Livewire::test(ListPantallas::class)->callAction('actualizarTodas', ['version' => '2.2.0']);
         $this->assertSame('2.2.0', $p->refresh()->firmware_objetivo);
         $this->assertNull($vieja->refresh()->firmware_objetivo);
 
-        unlink($ruta);
+        // También se puede volver a una anterior.
+        $p->pedirFirmware('2.0.0');
+        $estado('2.1.0')->assertJsonPath('ota_version', '2.0.0');
     }
 
     public function test_sin_agenda_duerme_seis_horas_y_una_apagada_no_entra(): void

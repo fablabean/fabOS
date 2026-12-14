@@ -26,14 +26,16 @@ Arriba a la derecha, bajo la fecha, sale una pila con su nivel. No hay que progr
 
 ## Actualizar el programa por wifi
 
-Desde **Dispositivos IoT → Pantallas de salones**, «Actualizar por wifi» (una pantalla o las marcadas). La próxima vez que despierte, `/estado` le manda además `ota_version`, `ota_md5` y `ota_bytes`, y ella baja `/firmware/pantalla/programa.bin`, comprueba el MD5 y se reinicia.
+Desde **Dispositivos IoT → Pantallas de salones**, «Actualizar por wifi» (una pantalla o las marcadas). La próxima vez que despierte, `/estado` le manda además `ota_version`, `ota_md5` y `ota_bytes`, y ella baja `/firmware/pantalla/<versión>/programa.bin`, comprueba el MD5 y se reinicia.
 
 - La versión nueva queda **a prueba** hasta que logra hablar con fabOS; si no, el cargador vuelve a la anterior.
 - Se ofrece como mucho **3 veces**; después la lista dice que falló (volver a pedirlo reinicia la cuenta).
 - No se ofrece con la batería baja.
 - Solo sirve desde la versión **2.1.0**. Las anteriores necesitan una instalación por USB.
 
-Para publicar una versión: subir `FW_API` en el `.ino`, compilar con `herramientas/pantalla-epaper/compilar.sh` y desplegar `public/firmware/pantalla`. **Primero una sola pantalla.**
+Al actualizar (o instalar por USB) se **elige la versión**, con su fecha y sus cambios. A una versión anterior a la 2.1.0 se puede volver, pero después solo se cambia con cable.
+
+Para publicar una versión: copiar el sketch, subir `FW_API`, escribir su `notas.json` (nombre, fecha, cambios), añadirlo al bucle de `herramientas/pantalla-epaper/compilar.sh`, compilar y desplegar `public/firmware/pantalla`. **Primero una sola pantalla.**
 
 ## Conexión
 

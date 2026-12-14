@@ -1,0 +1,11 @@
+{
+  "nombre": "Versión 2",
+  "fecha": "2026-12-14",
+  "estable": false,
+  "cambios": [
+    "Nuevo: se actualiza por wifi desde fabOS.",
+    "Nuevo: si la versión nueva no llega a fabOS, vuelve sola a la anterior.",
+    "Nuevo: no se actualiza con menos de 30 % de batería (cuando la placa la mida).",
+    "Sin probar todavía en una placa."
+  ]
+}
