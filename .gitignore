@@ -28,3 +28,6 @@ Thumbs.db
 storage/app/respaldos/
 # Modelos subidos a la Galería 3D desde el panel (son datos, no código)
 /public/3d/subidos
+
+# Presentaciones con datos internos: el repo es público, se copian a mano al servidor.
+/resources/presentaciones/resultados-fablab-2026-2.html
