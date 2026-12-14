@@ -27,7 +27,7 @@ class DibujoDePantalla
     public const ALTO = 300;
 
     /** Sube cuando cambia el diseño: todas las pantallas se redibujan. */
-    private const DISENO = 2;
+    private const DISENO = 3;
 
     /**
      * La batería se muestra de 10 en 10: cada cambio obliga a redibujar, y
@@ -40,6 +40,75 @@ class DibujoDePantalla
     private int $negro;
 
     private int $blanco;
+
+    /** Las imágenes que caben de una vez en la memoria de la pantalla (15 000 bytes cada una). */
+    public const MAX_CUADROS = 40;
+
+    /** La próxima hora en que la pantalla vuelve a encender el wifi. */
+    public function proximaSincronizacion(?Carbon $momento = null): Carbon
+    {
+        $local = ($momento ?? now())->copy()->timezone(config('fabos.lab.timezone'));
+        $hora = $local->copy()->setTime(Pantalla::HORA_DE_SINCRONIZAR, 0);
+
+        // Con un minuto de margen: si despierta apenas antes, no repite enseguida.
+        return ($hora->gt($local->copy()->addMinute()) ? $hora : $hora->addDay())->utc();
+    }
+
+    /**
+     * Lo que irá mostrando desde ahora hasta la próxima sincronización, sin
+     * volver a conectarse: un cuadro cada vez que cambia algo (empieza o
+     * termina una actividad, o cambia el día).
+     *
+     * @return list<array{desde:Carbon,version:string}>
+     */
+    public function cuadrosDelDia(Pantalla $pantalla, ?Carbon $momento = null): array
+    {
+        $momento = ($momento ?? now())->copy();
+        $hasta = $this->proximaSincronizacion($momento);
+        $medianoche = $momento->copy()->timezone(config('fabos.lab.timezone'))->addDay()->startOfDay();
+
+        $instantes = collect([$momento, $medianoche]);
+
+        $pantalla->actividades()
+            ->whereBetween('inicia_at', [$momento->copy()->subDay()->utc(), $hasta])
+            ->get()
+            ->each(fn (ActividadDePantalla $a) => $instantes->push($a->inicia_at->copy(), $a->terminaAt()));
+
+        $cuadros = [];
+
+        foreach ($instantes->filter(fn (Carbon $t) => $t->gte($momento) && $t->lt($hasta))->sortBy->getTimestamp() as $t) {
+            $version = $this->version($pantalla, $t);
+
+            if ($cuadros === [] || end($cuadros)['version'] !== $version) {
+                $cuadros[] = ['desde' => $t->copy(), 'version' => $version];
+            }
+        }
+
+        return array_slice($cuadros, 0, self::MAX_CUADROS);
+    }
+
+    /**
+     * Todo lo del día en una sola descarga (enteros de 32 bits, little-endian):
+     * «FOS1», hora actual, próxima sincronización, n, n horas «desde», las n
+     * imágenes de 15 000 bytes y el CRC32 de todo lo anterior.
+     *
+     * @param  list<array{desde:Carbon,version:string}>  $cuadros
+     */
+    public function paquete(Pantalla $pantalla, array $cuadros, ?Carbon $momento = null): string
+    {
+        $momento = ($momento ?? now())->copy();
+        $salida = 'FOS1' . pack('V3', $momento->getTimestamp(), $this->proximaSincronizacion($momento)->getTimestamp(), count($cuadros));
+
+        foreach ($cuadros as $c) {
+            $salida .= pack('V', $c['desde']->getTimestamp());
+        }
+
+        foreach ($cuadros as $c) {
+            $salida .= $this->bits($pantalla, $c['desde']);
+        }
+
+        return $salida . pack('V', crc32($salida));
+    }
 
     /**
      * Lo que va en la pantalla en ese momento, sin dibujar todavía.
@@ -217,7 +286,10 @@ class DibujoDePantalla
                 $y += 22;
             }
 
-            $this->texto($m->horario() . ' · ' . $m->duracion(), $x, $y, 16, true, $this->negro);
+            // Con duraciones largas la letra se achica: encima del QR, el QR no se lee.
+            $hora = $m->horario() . ' · ' . $m->duracion();
+            for ($tamano = 16; $tamano > 11 && $this->ancho($hora, $tamano, true) > $anchoTexto - 10; $tamano--);
+            $this->texto($hora, $x, $y, $tamano, true, $this->negro, $anchoTexto - 10);
             $y += 10;
 
             if ($m->imagen_path && ($alto = 262 - $y) >= 36) {

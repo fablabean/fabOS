@@ -38,9 +38,14 @@ class PantallaController extends Controller
             'firmware' => ['nullable', 'string', 'max:40'],
             'motivo' => ['nullable', 'in:boton,programado,inicio'],
             'version' => ['nullable', 'string', 'max:64'],
+            // Cuánto se había corrido su reloj (firmware con agenda del día).
+            'desfase_s' => ['nullable', 'integer', 'between:-86400,86400'],
         ]);
 
-        $despertar = $this->dibujo->despertarEn($pantalla);
+        // Con la agenda del día no vuelve a conectarse hasta las 6: así no sale «Sin señal».
+        $despertar = Pantalla::usaPlanDelDia($datos['firmware'] ?? $pantalla->firmware)
+            ? (int) now()->diffInSeconds($this->dibujo->proximaSincronizacion())
+            : $this->dibujo->despertarEn($pantalla);
 
         $pantalla->forceFill([
             'visto_at' => now(),
@@ -50,6 +55,7 @@ class PantallaController extends Controller
             'rssi' => $datos['rssi'] ?? $pantalla->rssi,
             'firmware' => $datos['firmware'] ?? $pantalla->firmware,
             'motivo' => $datos['motivo'] ?? null,
+            'desfase_s' => $datos['desfase_s'] ?? $pantalla->desfase_s,
             'despertar_en' => $despertar,
         ])->saveQuietly();
 
@@ -107,6 +113,31 @@ class PantallaController extends Controller
         }
 
         return response($this->dibujo->bits($pantalla), 200, $encabezados + ['Content-Type' => 'application/octet-stream']);
+    }
+
+    /** Todo lo que mostrará hasta la próxima sincronización, en una sola descarga. */
+    public function plan(Request $request): Response
+    {
+        $pantalla = $this->pantalla($request);
+
+        if ($pantalla instanceof JsonResponse) {
+            return $pantalla;
+        }
+
+        $momento = now();
+        $cuadros = $this->dibujo->cuadrosDelDia($pantalla, $momento);
+        $paquete = $this->dibujo->paquete($pantalla, $cuadros, $momento);
+
+        $pantalla->forceFill([
+            'plan_versiones' => array_column($cuadros, 'version'),
+            'version_mostrada' => $cuadros[0]['version'],
+        ])->saveQuietly();
+
+        return response($paquete, 200, [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Length' => (string) strlen($paquete),
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     private function pantalla(Request $request): Pantalla|JsonResponse

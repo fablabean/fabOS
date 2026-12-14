@@ -29,6 +29,15 @@ class Pantalla extends Model
     /** El primer firmware que sabe actualizarse solo por wifi. */
     public const FIRMWARE_CON_OTA = '2.1.0';
 
+    /**
+     * Desde esta versión el wifi solo se enciende a una hora fija (o al pulsar
+     * «salir»): descarga el día entero y lo va mostrando sin conectarse.
+     */
+    public const FIRMWARE_CON_PLAN = '2.2.0';
+
+    /** Hora (la del laboratorio) a la que se conectan solas. */
+    public const HORA_DE_SINCRONIZAR = 6;
+
     /** Veces que se le ofrece una versión antes de darla por fallida. */
     public const MAX_INTENTOS_FIRMWARE = 3;
 
@@ -40,7 +49,7 @@ class Pantalla extends Model
 
     protected function casts(): array
     {
-        return ['activa' => 'boolean', 'cargando' => 'boolean', 'visto_at' => 'datetime'];
+        return ['activa' => 'boolean', 'cargando' => 'boolean', 'visto_at' => 'datetime', 'plan_versiones' => 'array'];
     }
 
     protected static function booted(): void
@@ -183,6 +192,11 @@ class Pantalla extends Model
         return collect(static::firmwaresPublicados())
             ->map(fn (array $m, string $version) => static::nombreDeFirmware($version))
             ->all();
+    }
+
+    public static function usaPlanDelDia(?string $firmware): bool
+    {
+        return $firmware !== null && version_compare($firmware, self::FIRMWARE_CON_PLAN, '>=');
     }
 
     /**

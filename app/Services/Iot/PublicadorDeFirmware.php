@@ -79,6 +79,31 @@ class PublicadorDeFirmware
         return $version;
     }
 
+    /**
+     * Las que se subieron desde el panel, que son las que se pueden borrar (las
+     * compiladas vienen con el código).
+     *
+     * @return array<string,string> versión => nombre con fecha
+     */
+    public function subidas(): array
+    {
+        $disco = Storage::disk('local');
+
+        return collect(Pantalla::opcionesDeFirmware())
+            // Si además viene con el código, borrar la copia subida no la quitaría.
+            ->filter(fn ($nombre, $version) => Pantalla::carpetaDeFirmware($version) === $disco->path('firmware/pantalla') . "/{$version}")
+            ->all();
+    }
+
+    /** Borra una versión subida y anula las actualizaciones que la estaban esperando. */
+    public function borrar(string $version): void
+    {
+        $this->exigir(isset($this->subidas()[$version]), 'Esa versión no se subió desde el panel: no se puede borrar aquí.');
+
+        Storage::disk('local')->deleteDirectory("firmware/pantalla/{$version}");
+        Pantalla::where('firmware_objetivo', $version)->update(['firmware_objetivo' => null, 'firmware_intentos' => 0]);
+    }
+
     private function exigir(bool $condicion, string $mensaje): void
     {
         if (! $condicion) {

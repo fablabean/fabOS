@@ -41,6 +41,7 @@ Route::get('/iot/dispositivo/estado', [\App\Http\Controllers\Api\DispositivoCont
 Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1')->group(function () {
     Route::get('/estado', [\App\Http\Controllers\Api\PantallaController::class, 'estado'])->name('estado');
     Route::get('/imagen', [\App\Http\Controllers\Api\PantallaController::class, 'imagen'])->name('imagen');
+    Route::get('/plan', [\App\Http\Controllers\Api\PantallaController::class, 'plan'])->name('plan');
 });
 
 /*

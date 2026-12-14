@@ -176,7 +176,7 @@ class PantallaResource extends Resource
                     ->label('Actualizar por wifi')
                     ->icon('heroicon-o-wifi')
                     ->visible(fn (Pantalla $p) => static::canEdit($p) && $p->puedeRecibirFirmware())
-                    ->modalDescription('Se instala la próxima vez que despierte (o al pulsar su botón). Prueba primero con una sola pantalla.')
+                    ->modalDescription('Se instala la próxima vez que se conecte: la Versión 3, a las 6:00 o al pulsar «salir»; la 2, al cambiar la agenda o cada 6 horas. Prueba primero con una sola pantalla.')
                     ->schema([static::selectorDeVersion()])
                     ->action(fn (array $data, Pantalla $p) => $p->pedirFirmware($data['version'])),
                 EditAction::make(),

@@ -264,9 +264,54 @@ class PantallasDeSalonesTest extends TestCase
         $this->get('/firmware/pantalla/2.2.0/manifiesto.json')->assertNotFound();
 
         Livewire::test(ListPantallas::class)->assertActionVisible('subirVersion');
+
+        // Una versión fallida se borra y lo que la esperaba queda anulado.
+        $pantalla = $this->pantalla();
+        $pantalla->pedirFirmware('2.2.0');
+        Livewire::test(ListPantallas::class)->callAction('borrarVersion', ['version' => '2.2.0'])->assertHasNoActionErrors();
+        $this->assertSame(['2.1.0'], array_keys(Pantalla::firmwaresPublicados()));
+        $this->assertNull($pantalla->refresh()->firmware_objetivo);
+        Livewire::test(ListPantallas::class)->assertActionHidden('borrarVersion');
         $autor->syncRoles([Role::findOrCreate(User::ROL_ADMINISTRADOR, 'web')]);
         $this->actingAs($autor->fresh());
         $this->assertFalse(auth()->user()->hasRole(User::ROL_SUPERADMIN));
+    }
+
+    public function test_con_la_version_3_se_lleva_la_agenda_del_dia_y_no_vuelve_hasta_las_6(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-25 06:00', $this->tz));
+        $p = $this->pantalla();
+        $this->actividad($p, '10:00', 120);
+        $this->actividad($p, '14:00', 90, 'Robótica educativa');
+        $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
+        $dibujo = app(DibujoDePantalla::class);
+
+        $sincroniza = $dibujo->proximaSincronizacion();
+        $this->assertSame('2026-11-26 06:00', $sincroniza->copy()->timezone($this->tz)->format('Y-m-d H:i'));
+
+        $this->getJson('/api/iot/pantalla/estado?firmware=2.2.0&desfase_s=-40', $auth)->assertJsonPath('despertar_en', 86400);
+        $this->assertSame(-40, $p->refresh()->desfase_s);
+
+        $r = $this->get('/api/iot/pantalla/plan', $auth)->assertOk();
+        $paquete = $r->getContent();
+        $cab = unpack('a4marca/Vahora/Vsincroniza/Vn', $paquete);
+        $this->assertSame(['FOS1', $sincroniza->getTimestamp()], [$cab['marca'], $cab['sincroniza']]);
+        $horas = array_map(
+            fn ($t) => Carbon::createFromTimestamp($t, $this->tz)->format('H:i'),
+            array_values(unpack('V' . $cab['n'], substr($paquete, 16))),
+        );
+        // Ahora, las dos actividades (inicio y fin) y el cambio de día.
+        $this->assertSame(['06:00', '10:00', '12:00', '14:00', '15:30', '00:00'], $horas);
+        $this->assertSame(20 + $cab['n'] * (4 + 15000), strlen($paquete));
+        $this->assertSame(crc32(substr($paquete, 0, -4)), unpack('V', substr($paquete, -4))[1]);
+        // Cada cuadro es lo que se vería a esa hora.
+        $this->assertSame(
+            $dibujo->bits($p->refresh(), Carbon::parse('2026-11-25 10:00', $this->tz)),
+            substr($paquete, 16 + 4 * $cab['n'] + 15000, 15000),
+        );
+
+        $this->travelTo(Carbon::parse('2026-11-25 23:00', $this->tz));
+        $this->assertFalse($p->refresh()->sinSenal());
     }
 
     public function test_sin_agenda_duerme_seis_horas_y_una_apagada_no_entra(): void

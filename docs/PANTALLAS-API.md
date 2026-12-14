@@ -15,6 +15,23 @@ Para ahorrar batería, la pantalla duerme casi todo el tiempo:
 
 `despertar_en` es la hora del próximo cambio de lo que se muestra (termina la actividad actual o empieza la siguiente), así la pantalla se actualiza sola justo cuando hace falta y no antes. Nunca es menos de 60 s ni más de 6 h: aunque no haya nada programado, la pantalla da señales de vida cada 6 horas y así se sabe su batería.
 
+## Versión 3: la agenda del día (desde firmware 2.2.1)
+
+El wifi solo se enciende a las **6:00**, al pulsar **«salir»** o al encenderla. En esa conexión llama `GET /estado` y luego `GET /plan`, y el resto del día cambia la imagen desde su memoria.
+
+`GET /plan` es binario, con enteros de 32 bits little-endian: `FOS1`, hora actual, próxima sincronización, `n`, `n` horas «desde», `n` imágenes de 15 000 bytes y el CRC32 de todo lo anterior.
+
+- Lo que se agende después de las 6:00 se ve al pulsar «salir» o al día siguiente.
+- Una actualización pedida puede tardar hasta 24 horas.
+- El reloj de la placa se puede correr unos minutos a lo largo del día; se ajusta en cada conexión y `/estado` recibe `desfase_s` para medirlo.
+- Si falla la conexión de las 6:00, reintenta 6:15, 6:30 y 7:00.
+- Con un servidor sin `/plan` (responde 404) trabaja como la Versión 2: `/imagen` y `despertar_en`. En cada conexión vuelve a probar `/plan`.
+- La 2.2.0 no tenía ese respaldo y se queda en «Sin agenda»: no instalarla.
+
+**Borrar una versión:** «Borrar versión» en la lista de pantallas (solo superadmin) quita las subidas desde el panel y anula las actualizaciones que la esperaban. Las compiladas en el repositorio no se borran ahí.
+
+**Batería:** dos resistencias de 100 k entre BAT (punto P5) y GND (P6), con el punto medio a **IO8**. Sin ellas no se informa nada. La placa no tiene señal de «cargando».
+
 ## La batería en la pantalla
 
 Arriba a la derecha, bajo la fecha, sale una pila con su nivel. No hay que programar nada: basta con mandar `bateria_pct` (y `cargando`) en `/estado`.

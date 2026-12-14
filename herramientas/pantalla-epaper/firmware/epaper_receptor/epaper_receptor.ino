@@ -31,10 +31,10 @@
 //
 // Modo fabOS (agenda del salon):
 //   Si hay una clave de fabOS guardada (y un WiFi), la pantalla deja de ser receptor
-//   local y trabaja a ciclos para ahorrar bateria:
-//     despierta (boton, tiempo cumplido o encendido) -> GET /estado (cuenta la
-//     bateria) -> si "cambio" es true, GET /imagen y la pinta -> duerme los segundos
-//     de "despertar_en".
+//   local y trabaja a ciclos para ahorrar bateria. El WiFi solo se enciende a las
+//   6:00 (hora que manda el servidor), al pulsar «salir» o al encenderla:
+//     GET /estado (cuenta la bateria) -> GET /plan (las imagenes del dia) -> sin
+//     WiFi, despierta a cada cambio de la agenda y pinta desde la memoria.
 //   Para configurarla (WiFi o clave): mantener pulsado el boton "menu" 3 s al
 //   pulsarlo o al encenderla. Queda despierta con la pagina web de siempre y vuelve
 //   sola a la agenda tras 10 minutos sin uso.
@@ -61,7 +61,7 @@
 
 // ---------------- fabOS ----------------
 #define API_BASE "https://fablabean.com/api/iot/pantalla"
-#define FW_API   "2.1.0"            // version que se le informa a fabOS
+#define FW_API   "2.2.1"            // version que se le informa a fabOS
 // El programa nuevo se baja siempre de aqui (no de una direccion que diga el servidor).
 #define FW_BASE "https://fablabean.com/firmware/pantalla/"
 #define BATERIA_MINIMA_OTA 30       // % por debajo del cual no se actualiza
@@ -83,7 +83,7 @@
 
 // Bateria: pin ADC que mide el voltaje de la LiPo (ver el esquematico de la placa)
 // y factor del divisor resistivo. -1 = no se mide y no se envia.
-#define PIN_BAT -1
+#define PIN_BAT 8        // IO8: punto medio de dos resistencias de 100k entre BAT (P5) y GND (P6)
 #define BAT_DIVISOR 2.0f
 // Pin que indica si esta cargando (-1 = no se envia) y el nivel que significa "cargando".
 #define PIN_CARGA -1
@@ -95,6 +95,19 @@ RTC_DATA_ATTR bool rtcForzarInicio = false;
 RTC_DATA_ATTR uint8_t rtcAviso = 0;       // aviso de error pintado (para no repetirlo)
 #define AVISO_RED   1
 #define AVISO_CLAVE 2
+
+// Agenda del dia: se descarga entera y se va mostrando sin encender el WiFi.
+#define ARCH_PLAN "/plan.bin"
+#define ARCH_PLAN_NUEVO "/plan.tmp"
+#define MAX_CUADROS 40
+#define MARGEN_CUADRO_S 45          // el reloj puede adelantarse o atrasarse un poco
+RTC_DATA_ATTR uint32_t rtcSincronizarEn = 0;  // hora (Unix) de la proxima conexion; 0 = ya
+RTC_DATA_ATTR uint32_t rtcDesde[MAX_CUADROS];
+RTC_DATA_ATTR uint8_t rtcCuadros = 0;
+RTC_DATA_ATTR int8_t rtcPintado = -1;         // cuadro que se ve
+RTC_DATA_ATTR bool rtcSinPlan = false;        // el servidor aun no entrega la agenda del dia
+RTC_DATA_ATTR uint8_t rtcFallos = 0;          // sincronizaciones seguidas sin exito
+RTC_DATA_ATTR int32_t rtcDesfase = 0;         // cuanto se habia corrido el reloj
 
 // Tarjeta SD (pines del ejemplo oficial de la placa)
 #define SD_MOSI 40
@@ -142,7 +155,7 @@ RTC_DATA_ATTR uint8_t rtcAviso = 0;       // aviso de error pintado (para no rep
 #define BTN_NEXT 4    // ruedita abajo: imagen siguiente
 #define BTN_OK   5    // ruedita pulsada: activa o desactiva la presentacion automatica
 // Botones que despiertan la pantalla del sueno profundo (tienen que ser pines RTC)
-static const uint8_t BOTONES_DESPERTAR[3] = {BTN_HOME, BTN_EXIT, BTN_OK};
+static const uint8_t BOTONES_DESPERTAR[2] = {BTN_HOME, BTN_EXIT};  // solo «salir» enciende el WiFi
 
 WiFiServer servidor(PUERTO_TCP);
 WiFiClient cliente;
@@ -958,13 +971,20 @@ int pctDesdeMv(int mv) {
   return 100;
 }
 
-// Se lee antes de encender el WiFi, que hace caer el voltaje.
+// Se lee antes de encender el WiFi, que hace caer el voltaje. Las placas sin las
+// resistencias no informan nada: se descarga el pin y, si no vuelve solo a un
+// voltaje de bateria, es que no hay nada conectado.
 void leerBateria() {
 #if PIN_BAT >= 0
+  pinMode(PIN_BAT, OUTPUT);
+  digitalWrite(PIN_BAT, LOW);
+  delay(2);
+  pinMode(PIN_BAT, INPUT);
+  delay(60);
   uint32_t s = 0;
   for (int i = 0; i < 8; i++) s += analogReadMilliVolts(PIN_BAT);
   int mv = (int)((s / 8) * BAT_DIVISOR);
-  if (mv > 2500 && mv < 5000) {  // fuera de eso no hay bateria o la lectura no sirve
+  if (mv >= 3000 && mv <= 4400) {  // fuera de eso no hay divisor o la lectura no sirve
     batMv = mv;
     batPct = pctDesdeMv(mv);
   }
@@ -1072,7 +1092,7 @@ void configurarTls(WiFiClientSecure &tls) {
 // Al despertar: liberar el pin de la pantalla y los botones que se usaron para dormir.
 void soltarPinesDeDormir() {
   rtc_gpio_hold_dis((gpio_num_t)PIN_PWR);
-  for (int i = 0; i < 3; i++) rtc_gpio_deinit((gpio_num_t)BOTONES_DESPERTAR[i]);
+  for (int i = 0; i < 2; i++) rtc_gpio_deinit((gpio_num_t)BOTONES_DESPERTAR[i]);
 }
 
 // true si `pin` sigue pulsado (LOW) durante `ms` desde ahora.
@@ -1167,14 +1187,14 @@ void dormir(uint32_t s) {
   bool sueltos = false;
   while (!sueltos && millis() - t0 < 5000) {
     sueltos = true;
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
       pinMode(BOTONES_DESPERTAR[i], INPUT_PULLUP);
       if (!digitalRead(BOTONES_DESPERTAR[i])) sueltos = false;
     }
     if (!sueltos) delay(20);
   }
   if (sueltos) {
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 2; i++) {
       gpio_num_t g = (gpio_num_t)BOTONES_DESPERTAR[i];
       rtc_gpio_pullup_en(g);
       rtc_gpio_pulldown_dis(g);
@@ -1222,6 +1242,184 @@ void dibujarConfig() {
                 "Sin uso 10 min: vuelve sola");
 }
 
+// ---------------- Agenda del dia (sin WiFi) ----------------
+// El cuadro que toca a la hora dada: el ultimo que ya empezo.
+int cuadroDe(uint32_t ahora) {
+  int i = -1;
+  for (int k = 0; k < rtcCuadros; k++) {
+    if (rtcDesde[k] <= ahora + MARGEN_CUADRO_S) i = k;
+  }
+  return i;
+}
+
+// Pinta desde la memoria interna el cuadro que toca (si no es el que ya se ve).
+void pintarCuadro(bool siempre) {
+  int i = cuadroDe((uint32_t)time(nullptr));
+  if (i < 0 || (i == rtcPintado && !siempre)) return;
+  if (!LittleFS.begin(false)) return;
+  File f = LittleFS.open(ARCH_PLAN, FILE_READ);
+  bool ok = f && f.seek(16 + 4 * rtcCuadros + (size_t)i * IMG_BYTES) && f.read(img, IMG_BYTES) == IMG_BYTES;
+  if (f) f.close();
+  if (!ok) return;
+  epdPines();
+  delay(50);
+  epdMostrar(img);
+  rtcPintado = i;
+}
+
+// Duerme hasta el proximo cambio de la agenda o hasta la proxima conexion.
+void dormirHastaLoSiguiente() {
+  uint32_t ahora = (uint32_t)time(nullptr);
+  uint32_t proximo = rtcSincronizarEn;
+  int i = cuadroDe(ahora);
+  if (i + 1 < rtcCuadros && rtcDesde[i + 1] < proximo) proximo = rtcDesde[i + 1];
+  uint32_t falta = proximo > ahora ? proximo - ahora + MARGEN_DESPERTAR_S : 60;
+  dormir(constrain(falta, (uint32_t)60, (uint32_t)86400));
+}
+
+// Sin WiFi, sin servidor o sin clave. Si aun hay agenda vigente, se sigue con ella.
+// Si no: se reintenta 6:15, 6:30 y 7:00, y despues hasta el dia siguiente.
+void falloDeSincronizacion(const char *titulo, const String &l1, const String &l2) {
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  volverSiNoSeConfirmo();
+  uint32_t ahora = (uint32_t)time(nullptr);
+  if (rtcSinPlan) dormir(REINTENTO_FALLO_S);
+  if (rtcSincronizarEn > ahora) {
+    pintarCuadro(false);
+    dormirHastaLoSiguiente();
+  }
+  if (rtcFallos < 250) rtcFallos++;
+  rtcVersion[0] = 0;  // un aviso tapa la imagen: hay que volver a pedirla
+  if (rtcFallos <= 3) {
+    if (rtcCuadros == 0 && rtcFallos == 1) avisar(AVISO_RED, titulo, l1, l2, "Reintento en 15 min", "MENU 3 s = configurar");
+    dormir(rtcFallos == 3 ? 1800 : REINTENTO_FALLO_S);
+  }
+  avisar(AVISO_RED, titulo, l1, l2, "Pulsa SALIR para intentar", "de nuevo");
+  if (rtcSincronizarEn == 0) dormir(DESPERTAR_MAX);
+  while (rtcSincronizarEn <= ahora) rtcSincronizarEn += 86400;
+  rtcCuadros = 0;
+  rtcFallos = 0;
+  dormir(rtcSincronizarEn - ahora);
+}
+
+// Baja el paquete del dia a la memoria interna, lo comprueba, pone el reloj y
+// guarda las horas de cada cuadro. false = queda lo que habia.
+bool descargarPlan(HTTPClient &http, WiFiClientSecure &tls, const String &autorizacion, int &codigo) {
+  if (!LittleFS.begin(true)) return false;
+  LittleFS.remove(ARCH_PLAN_NUEVO);
+  http.begin(tls, API_BASE "/plan");
+  http.addHeader("Authorization", autorizacion);
+  codigo = http.GET();
+  int tam = codigo == 200 ? http.getSize() : 0;
+  bool ok = false;
+  if (codigo == 200) {
+    File f = LittleFS.open(ARCH_PLAN_NUEVO, FILE_WRITE);
+    int n = f ? http.writeToStream(&f) : -1;
+    if (f) f.close();
+    ok = n > 20 && (tam < 0 || n == tam);
+  }
+  http.end();
+  if (!ok) {
+    LittleFS.remove(ARCH_PLAN_NUEVO);
+    return false;
+  }
+
+  File f = LittleFS.open(ARCH_PLAN_NUEVO, FILE_READ);
+  uint32_t cab[4] = {0, 0, 0, 0};  // "FOS1", ahora, sincronizar en, n
+  ok = f && f.read((uint8_t *)cab, 16) == 16 && cab[0] == 0x31534F46 && cab[3] >= 1 && cab[3] <= MAX_CUADROS &&
+       f.size() == 20 + cab[3] * (4 + (size_t)IMG_BYTES);
+  uint32_t desde[MAX_CUADROS];
+  if (ok) ok = f.read((uint8_t *)desde, 4 * cab[3]) == 4 * cab[3];
+  if (ok) {  // CRC32 de todo menos sus 4 bytes finales
+    f.seek(0);
+    size_t quedan = f.size() - 4;
+    uint32_t crc = 0xFFFFFFFF;
+    while (ok && quedan > 0) {
+      size_t n = f.read(img, min(quedan, (size_t)IMG_BYTES));
+      if (n == 0) ok = false;
+      for (size_t i = 0; i < n; i++) {
+        crc ^= img[i];
+        for (int k = 0; k < 8; k++) crc = (crc >> 1) ^ (0xEDB88320 & (0 - (crc & 1)));
+      }
+      quedan -= n;
+    }
+    uint32_t esperado = 0;
+    ok = ok && f.read((uint8_t *)&esperado, 4) == 4 && esperado == ~crc;
+  }
+  if (f) f.close();
+  if (ok) {
+    LittleFS.remove(ARCH_PLAN);
+    ok = LittleFS.rename(ARCH_PLAN_NUEVO, ARCH_PLAN);
+  }
+  if (!ok) {
+    LittleFS.remove(ARCH_PLAN_NUEVO);
+    return false;
+  }
+
+  if (relojValido()) rtcDesfase = (int32_t)((int64_t)time(nullptr) - (int64_t)cab[1]);
+  struct timeval tv = { (time_t)cab[1], 0 };
+  settimeofday(&tv, nullptr);
+  rtcSincronizarEn = cab[2];
+  rtcCuadros = cab[3];
+  memcpy(rtcDesde, desde, 4 * cab[3]);
+  rtcPintado = -1;
+  rtcFallos = 0;
+  return true;
+}
+
+// Para un servidor que aun no tiene /plan: pinta la imagen de este momento y
+// vuelve cuando el diga (al cambiar la agenda o cada 6 h), como la Version 2.
+// Cada vez se vuelve a probar /plan, asi que pasa sola al modo de las 6:00.
+void cicloSinPlan(HTTPClient &http, WiFiClientSecure &tls, const String &autorizacion, const String &cuerpo) {
+  long despertar = jsonValor(cuerpo, "despertar_en").toInt();
+  if (despertar <= 0) despertar = REINTENTO_FALLO_S;
+  despertar = constrain(despertar, (long)DESPERTAR_MIN, (long)DESPERTAR_MAX);
+  String version = jsonValor(cuerpo, "version");
+  bool cambio = jsonValor(cuerpo, "cambio") != "false" || rtcVersion[0] == 0;
+
+  // Sin agenda del dia: nada que pintar entre conexiones.
+  rtcSinPlan = true;
+  rtcCuadros = 0;
+  rtcPintado = -1;
+  rtcFallos = 0;
+  rtcSincronizarEn = (uint32_t)time(nullptr) + despertar;
+
+  bool ok = !cambio;  // lo pintado ya es lo correcto
+  if (cambio) {
+    const char *encabezados[] = {"X-Version"};
+    http.begin(tls, API_BASE "/imagen");
+    http.addHeader("Authorization", autorizacion);
+    http.collectHeaders(encabezados, 1);
+    int codigo = http.GET();
+    String versionImg;
+    if (codigo == 200) {
+      int tam = http.getSize();
+      if (tam < 0 || tam == IMG_BYTES) {
+        DestinoBuffer destino(img, IMG_BYTES);
+        int n = http.writeToStream(&destino);
+        ok = n == IMG_BYTES && destino.n == IMG_BYTES;
+      }
+      versionImg = http.header("X-Version");
+    }
+    http.end();
+    Serial.printf("fabOS: /imagen -> %d %s\n", codigo, ok ? "OK" : "fallo");
+    if (ok) {
+      WiFi.disconnect(true);
+      WiFi.mode(WIFI_OFF);  // el refresco tarda unos segundos: sin radio gasta menos
+      epdPines();
+      delay(50);
+      epdMostrar(img);
+      guardarVersion(versionImg.length() ? versionImg : version);
+      rtcAviso = 0;
+    }
+  }
+  WiFi.disconnect(true);
+  WiFi.mode(WIFI_OFF);
+  if (!ok) falloDeSincronizacion("Sin imagen", "No se pudo descargar", "la imagen.");
+  dormirHastaLoSiguiente();
+}
+
 // Un ciclo completo contra fabOS. Siempre termina durmiendo.
 void cicloApi(esp_sleep_wakeup_cause_t causa, const String &red, const String &clave) {
   const char *motivo = "inicio";
@@ -1229,13 +1427,18 @@ void cicloApi(esp_sleep_wakeup_cause_t causa, const String &red, const String &c
   else if (causa == ESP_SLEEP_WAKEUP_TIMER && !rtcForzarInicio) motivo = "programado";
   bool inicio = strcmp(motivo, "inicio") == 0;
   rtcForzarInicio = false;
-  if (inicio) {  // lo que hay pintado puede no ser la agenda: pedirla completa
+  if (inicio) {  // se perdio el reloj o lo pintado no es la agenda: empezar de cero
     rtcVersion[0] = 0;
+    rtcSinPlan = false;
+    rtcSincronizarEn = 0;
+    rtcCuadros = 0;
+    rtcPintado = -1;
+    rtcFallos = 0;
     rtcAviso = 0;
   }
 
   leerBateria();
-  Serial.printf("fabOS: motivo=%s bateria=%d%% (%d mV) version=%s\n", motivo, batPct, batMv, rtcVersion);
+  Serial.printf("fabOS: sincronizando, motivo=%s bateria=%d%% (%d mV)\n", motivo, batPct, batMv);
 
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(NOMBRE_RED);
@@ -1244,28 +1447,23 @@ void cicloApi(esp_sleep_wakeup_cause_t causa, const String &red, const String &c
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < ESPERA_WIFI_API_MS) delay(50);
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("fabOS: sin WiFi");
-    WiFi.disconnect(true);
-    WiFi.mode(WIFI_OFF);
-    if (inicio) {
-      avisar(AVISO_RED, "Sin conexion", "No conecta a la red:", red.substring(0, 30),
-             "Reintento en 15 min", "MENU 3 s = configurar");
-    }
-    dormir(REINTENTO_FALLO_S);
+    falloDeSincronizacion("Sin conexion", "No conecta a la red:", red.substring(0, 30));
   }
 
   WiFiClientSecure tls;
   configurarTls(tls);
   HTTPClient http;
-  http.setReuse(true);  // la segunda peticion aprovecha la misma conexion TLS
+  http.setReuse(true);  // las peticiones siguientes aprovechan la misma conexion TLS
   http.setConnectTimeout(10000);
   http.setTimeout(15000);
   String autorizacion = "Bearer " + fabosToken;
 
-  // 1) Estado
+  // 1) Estado: contar la bateria y ver si hay programa nuevo
   String url = String(API_BASE "/estado?firmware=" FW_API "&motivo=") + motivo + "&rssi=" + String(WiFi.RSSI());
   if (batPct >= 0) url += "&bateria_pct=" + String(batPct) + "&bateria_mv=" + String(batMv);
   if (batCargando >= 0) url += "&cargando=" + String(batCargando);
-  if (rtcVersion[0]) url += "&version=" + String(rtcVersion);
+  if (rtcSinPlan && rtcVersion[0]) url += "&version=" + String(rtcVersion);
+  if (rtcDesfase != 0) url += "&desfase_s=" + String(constrain(rtcDesfase, -86400, 86400));
 
   http.begin(tls, url);
   http.addHeader("Authorization", autorizacion);
@@ -1277,13 +1475,17 @@ void cicloApi(esp_sleep_wakeup_cause_t causa, const String &red, const String &c
 
   if (codigo == 401) {
     Serial.println("fabOS: clave_invalida");
+    WiFi.disconnect(true);
+    WiFi.mode(WIFI_OFF);
     avisoClave();
+    rtcSincronizarEn = 0;
+    rtcCuadros = 0;
     dormir(DESPERTAR_MAX);
   }
   if (codigo == 429) dormir(ESPERA_429_S);
   if (codigo != 200) {
     if (codigo == 422) Serial.println("fabOS: parametro fuera de rango: " + cuerpo);
-    dormir(REINTENTO_FALLO_S);
+    falloDeSincronizacion("Sin servidor", "fabOS no respondio.", "");
   }
 
   confirmarFirmware();  // hablo con fabOS: esta version sirve
@@ -1293,52 +1495,24 @@ void cicloApi(esp_sleep_wakeup_cause_t causa, const String &red, const String &c
     actualizarFirmware(tls, http, nueva, jsonValor(cuerpo, "ota_md5"), jsonValor(cuerpo, "ota_bytes").toInt());
   }
 
-  long despertar = jsonValor(cuerpo, "despertar_en").toInt();
-  if (despertar <= 0) despertar = REINTENTO_FALLO_S;
-  despertar = constrain(despertar, (long)DESPERTAR_MIN, (long)DESPERTAR_MAX);
-  String version = jsonValor(cuerpo, "version");
-  bool cambio = jsonValor(cuerpo, "cambio") != "false" || rtcVersion[0] == 0;
-  Serial.println("fabOS: salon " + jsonValor(cuerpo, "salon") + " | " + jsonValor(cuerpo, "titulo") +
-                 " | cambio=" + (cambio ? "si" : "no") + " | despertar_en=" + String(despertar));
-
-  if (!cambio) dormir(despertar + MARGEN_DESPERTAR_S);  // lo pintado ya es lo correcto
-
-  // 2) Imagen
-  const char *encabezados[] = {"X-Version"};
-  http.begin(tls, API_BASE "/imagen");
-  http.addHeader("Authorization", autorizacion);
-  http.collectHeaders(encabezados, 1);
-  codigo = http.GET();
-  bool ok = false;
-  String versionImg;
-  if (codigo == 200) {
-    int tam = http.getSize();
-    if (tam < 0 || tam == IMG_BYTES) {
-      DestinoBuffer destino(img, IMG_BYTES);
-      int n = http.writeToStream(&destino);
-      ok = n == IMG_BYTES && destino.n == IMG_BYTES;
+  // 2) La agenda del dia
+  if (!descargarPlan(http, tls, autorizacion, codigo)) {
+    if (codigo == 404) {
+      tls.stop();  // conexion nueva: no arrastrar lo que quedo sin leer
+      cicloSinPlan(http, tls, autorizacion, cuerpo);
     }
-    versionImg = http.header("X-Version");
+    Serial.printf("fabOS: /plan -> %d fallo\n", codigo);
+    falloDeSincronizacion("Sin agenda", "No se pudo descargar", "la agenda del dia.");
   }
-  http.end();
   WiFi.disconnect(true);
-  WiFi.mode(WIFI_OFF);  // el refresco tarda unos segundos: sin radio gasta menos
-  Serial.printf("fabOS: /imagen -> %d %s\n", codigo, ok ? "OK" : "fallo");
+  WiFi.mode(WIFI_OFF);  // de aqui al proximo dia no se vuelve a encender
+  Serial.printf("fabOS: %u cuadros hasta %u\n", (unsigned)rtcCuadros, (unsigned)rtcSincronizarEn);
 
-  if (codigo == 401) {
-    avisoClave();
-    dormir(DESPERTAR_MAX);
-  }
-  if (codigo == 429) dormir(ESPERA_429_S);
-  if (!ok) dormir(REINTENTO_FALLO_S);
-
-  epdPines();
-  delay(50);
-  uint32_t ms = epdMostrar(img);
-  Serial.printf("fabOS: pintada en %u ms\n", (unsigned)ms);
-  guardarVersion(versionImg.length() ? versionImg : version);
+  rtcSinPlan = false;
+  rtcVersion[0] = 0;
   rtcAviso = 0;
-  dormir(despertar + MARGEN_DESPERTAR_S);
+  pintarCuadro(true);
+  dormirHastaLoSiguiente();
 }
 
 // Comando "TOKN" + clave + "\n" (clave vacia = quitarla). Responde "TOKEN OK" o "ERR ...".
@@ -1934,7 +2108,16 @@ void setup() {
   // Mantener pulsado "menu" al despertarla o encenderla abre la configuracion.
   if (fabosToken.length() > 0 && hayWifiGuardado) {
     bool pideConfig = causa != ESP_SLEEP_WAKEUP_TIMER && mantenidoAlArrancar(BTN_HOME, PULSACION_CONFIG_MS);
-    if (!pideConfig) cicloApi(causa, red, clave);
+    if (!pideConfig) {
+      // Solo se enciende el WiFi a la hora fijada, al pulsar «salir» o al encender.
+      bool salir = causa == ESP_SLEEP_WAKEUP_EXT1 && (esp_sleep_get_ext1_wakeup_status() & (1ULL << BTN_EXIT));
+      bool tocaPorHora = causa == ESP_SLEEP_WAKEUP_TIMER &&
+                         (rtcForzarInicio || (uint32_t)time(nullptr) + MARGEN_CUADRO_S >= rtcSincronizarEn);
+      bool botonSinPlan = rtcSinPlan && causa == ESP_SLEEP_WAKEUP_EXT1;  // como la Version 2
+      if (causa == ESP_SLEEP_WAKEUP_UNDEFINED || salir || tocaPorHora || botonSinPlan) cicloApi(causa, red, clave);
+      pintarCuadro(false);
+      dormirHastaLoSiguiente();
+    }
     epdPines();
     delay(50);
     dibujarLineas("Configuracion", "Conectando al WiFi...", "Suelta el boton", "", "");

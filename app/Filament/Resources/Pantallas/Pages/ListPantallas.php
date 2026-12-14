@@ -10,6 +10,7 @@ use App\Services\Iot\ImportadorDeAgenda;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -77,7 +78,7 @@ class ListPantallas extends ListRecords
 
                     Notification::make()
                         ->title('Agenda cargada')
-                        ->body($r['creadas'] . ' actividades nuevas' . ($r['actualizadas'] ? ' y ' . $r['actualizadas'] . ' actualizadas' : '') . '. Las pantallas las muestran la próxima vez que se actualicen.')
+                        ->body($r['creadas'] . ' actividades nuevas' . ($r['actualizadas'] ? ' y ' . $r['actualizadas'] . ' actualizadas' : '') . '. Las pantallas con Versión 3 la toman a las 6:00 o al pulsar «salir»; las demás, la próxima vez que se actualicen.')
                         ->success()
                         ->send();
                 }),
@@ -147,6 +148,23 @@ class ListPantallas extends ListRecords
 
                     Notification::make()->success()->title('Publicada la ' . Pantalla::nombreDeFirmware($version))
                         ->body('Ya se puede elegir al instalar o actualizar. Pruébala primero en una sola pantalla.')->send();
+                }),
+            Action::make('borrarVersion')
+                ->label('Borrar versión')
+                ->icon('heroicon-o-trash')
+                ->color('gray')
+                ->visible(fn () => (auth()->user()?->hasRole(User::ROL_SUPERADMIN) ?? false)
+                    && app(PublicadorDeFirmware::class)->subidas() !== [])
+                ->modalHeading('Borrar una versión subida')
+                ->modalDescription('Deja de ofrecerse y se anulan las actualizaciones pendientes. Las pantallas que ya la tengan siguen con ella hasta que les pidas otra.')
+                ->modalSubmitActionLabel('Borrar')
+                ->schema([
+                    Select::make('version')->label('Versión')->required()
+                        ->options(fn () => app(PublicadorDeFirmware::class)->subidas()),
+                ])
+                ->action(function (array $data): void {
+                    app(PublicadorDeFirmware::class)->borrar($data['version']);
+                    Notification::make()->success()->title('Versión borrada')->send();
                 }),
             CreateAction::make(),
         ];

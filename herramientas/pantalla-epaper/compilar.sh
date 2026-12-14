@@ -28,8 +28,13 @@ arduino-cli lib install "Adafruit GFX Library"
 nm=$(find /root/.arduino15/packages/esp32/tools -name 'xtensa*-elf-nm' | head -1)
 boot_app0=$(find /root/.arduino15/packages/esp32/hardware -name boot_app0.bin | head -1)
 
-for sketch in "$RAIZ/version-1/epaper_receptor" "$RAIZ/firmware/epaper_receptor"; do
+for sketch in "$RAIZ/version-1/epaper_receptor" "$RAIZ/version-2/epaper_receptor" "$RAIZ/firmware/epaper_receptor"; do
   version=$(sed -n 's/^#define FW_API *"\([^"]*\)".*/\1/p' "$sketch/epaper_receptor.ino")
+  # Lo publicado no se toca: las pantallas y el panel cuentan con esos bytes.
+  if [ -f "/repo/public/firmware/pantalla/$version/manifiesto.json" ]; then
+    echo "La $version ya está publicada"
+    continue
+  fi
   salida=/tmp/salida-$version
   arduino-cli compile --fqbn "$PLACA" --output-dir "$salida" "$sketch"
   rm -rf "$sketch/build"
