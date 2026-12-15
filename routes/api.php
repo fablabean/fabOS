@@ -52,6 +52,9 @@ Route::post('/iot/ttn/uplink', [\App\Http\Controllers\Api\TtnController::class, 
 Route::prefix('iot/led')->name('api.led.')->middleware('throttle:30,1')->group(function () {
     Route::get('/estado', [\App\Http\Controllers\Api\PanelLedController::class, 'estado'])->name('estado');
     Route::get('/imagen/{elemento}', [\App\Http\Controllers\Api\PanelLedController::class, 'imagen'])->whereNumber('elemento')->name('imagen');
+    Route::post('/reporte', [\App\Http\Controllers\Api\PanelLedController::class, 'reporte'])->name('reporte');
+    Route::post('/medio', [\App\Http\Controllers\Api\PanelLedController::class, 'medio'])->name('medio');
+    Route::get('/subida', [\App\Http\Controllers\Api\PanelLedController::class, 'subida'])->name('subida');
 });
 
 Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1')->group(function () {

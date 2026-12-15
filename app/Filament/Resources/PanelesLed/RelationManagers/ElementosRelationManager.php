@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\PanelesLed\RelationManagers;
 
 use App\Models\Iot\ElementoDePanelLed;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -13,6 +14,7 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
@@ -39,20 +41,26 @@ class ElementosRelationManager extends RelationManager
                 ->maxLength(250)->columnSpanFull()
                 ->visible(fn ($get) => $get('tipo') === 'texto')
                 ->required(fn ($get) => $get('tipo') === 'texto'),
-            ColorPicker::make('color')->label('Color del texto')->default('#ffcc00')
-                ->visible(fn ($get) => $get('tipo') === 'texto'),
+            ColorPicker::make('color')->label('Color')->default('#ffcc00')
+                ->visible(fn ($get) => in_array($get('tipo'), ['texto', 'reloj'], true)),
             ColorPicker::make('fondo')->label('Fondo')->default('#000000')
                 ->visible(fn ($get) => $get('tipo') === 'texto'),
+            Select::make('medio')->label('O una imagen que ya está en el panel')
+                ->options(fn () => collect($this->getOwnerRecord()->reportado['medios'] ?? [])->mapWithKeys(fn ($m) => [$m => $m])->all())
+                ->searchable()->placeholder('Ninguna: subir una')
+                ->helperText('La biblioteca la cuenta el programa de la Raspberry.')
+                ->columnSpanFull()
+                ->visible(fn ($get) => $get('tipo') === 'imagen'),
             FileUpload::make('imagen_path')
                 ->label('Imagen')
-                ->helperText('PNG, JPG o GIF. El panel es cuadrado: lo mejor es una imagen cuadrada.')
+                ->helperText('PNG, JPG, GIF, WEBP o BMP. El panel es cuadrado: lo mejor es una imagen cuadrada.')
                 ->disk('public')
                 ->directory('paneles-led')
-                ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/gif'])
+                ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp'])
                 ->maxSize(4096)
                 ->columnSpanFull()
                 ->visible(fn ($get) => $get('tipo') === 'imagen')
-                ->required(fn ($get) => $get('tipo') === 'imagen'),
+                ->required(fn ($get) => $get('tipo') === 'imagen' && blank($get('medio'))),
             TextInput::make('duracion')->label('Segundos en pantalla')->numeric()->minValue(3)->maxValue(600)->default(15)->required(),
             TextInput::make('orden')->numeric()->default(0)->helperText('Los de número menor salen primero.'),
             DateTimePicker::make('desde_at')->label('Desde')->seconds(false)->timezone($tz)
@@ -71,7 +79,11 @@ class ElementosRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('tipo')->badge()->formatStateUsing(fn ($state) => ElementoDePanelLed::TIPOS[$state] ?? $state),
                 TextColumn::make('texto')->label('Contenido')->wrap()
-                    ->state(fn (ElementoDePanelLed $e) => $e->tipo === 'texto' ? $e->texto : basename((string) $e->imagen_path)),
+                    ->state(fn (ElementoDePanelLed $e) => match ($e->tipo) {
+                        'texto' => $e->texto,
+                        'reloj' => 'Reloj y fecha',
+                        default => $e->medio ?: basename((string) $e->imagen_path),
+                    }),
                 TextColumn::make('duracion')->label('Segundos'),
                 TextColumn::make('desde_at')->label('Cuándo')
                     ->state(fn (ElementoDePanelLed $e) => match (true) {
@@ -84,7 +96,16 @@ class ElementosRelationManager extends RelationManager
                     ->state(fn (ElementoDePanelLed $e) => $e->estaActivo(now())),
             ])
             ->headerActions([CreateAction::make()->label('Agregar')])
-            ->recordActions([EditAction::make(), DeleteAction::make()])
+            ->recordActions([
+                Action::make('reproducir')->label('Reproducir ahora')->icon('heroicon-o-play')->iconButton()
+                    ->visible(fn (ElementoDePanelLed $e) => $e->estaActivo(now()))
+                    ->action(function (ElementoDePanelLed $e): void {
+                        $this->getOwnerRecord()->ordenarReproducir("fabos-{$e->id}");
+                        Notification::make()->success()->title('Pedido enviado')->send();
+                    }),
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
             ->toolbarActions([DeleteBulkAction::make()]);
     }
 }
