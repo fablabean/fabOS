@@ -62,12 +62,13 @@ class PanelLedResource extends Resource
                 ->columnSpanFull()
                 ->visible(fn (string $operation) => $operation === 'edit'),
             Section::make('Orden de la lista')
-                ->description('Arrastra para ordenar todo lo que muestra el panel, también lo que ya tenía. Se aplica al guardar.')
+                ->description('Arrastra para ordenar todo lo que muestra el panel, también lo que ya tenía; con la papelera lo quitas de la lista. Se aplica al guardar.')
                 ->schema([
                     Repeater::make('orden_lista')->hiddenLabel()
                         ->schema([Hidden::make('id'), Hidden::make('tipo'), Hidden::make('nombre')])
                         ->itemLabel(fn (array $state): string => (['text' => 'Texto', 'image' => 'Imagen', 'clock' => 'Reloj'][$state['tipo'] ?? ''] ?? '') . ' · ' . ($state['nombre'] ?? ''))
-                        ->reorderableWithDragAndDrop()->addable(false)->deletable(false)->collapsed()
+                        ->reorderableWithDragAndDrop()->addable(false)->collapsed()
+                        ->deleteAction(fn ($action) => $action->requiresConfirmation()->modalDescription('Se quita de la lista del panel al guardar. Si es un archivo de la biblioteca, el archivo no se borra.'))
                         ->helperText('Si el panel no ha contado su lista, aquí no hay nada que ordenar.'),
                 ])->columnSpanFull()
                 ->visible(fn (string $operation) => $operation === 'edit'),
