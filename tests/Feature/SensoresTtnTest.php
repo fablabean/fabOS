@@ -10,6 +10,7 @@ use App\Services\Auth\TwoFactorService;
 use App\Services\Iot\DecodificadorMilesight;
 use App\Support\FactoresDeSesion;
 use App\Support\GraficaDeLinea;
+use App\Support\SieteSegmentos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -199,5 +200,47 @@ class SensoresTtnTest extends TestCase
         // Sin rol, no entra.
         $this->actingAs(User::create(['name' => 'Sin rol', 'email' => 'x@lab.co', 'status' => 'activo']));
         Livewire::test(VerSensor::class, ['record' => $s->id])->assertForbidden();
+    }
+
+    public function test_la_portada_muestra_la_temperatura_del_sensor_marcado(): void
+    {
+        $this->enviar($this->mensaje())->assertOk();
+        $s = Sensor::sole();
+
+        // Sin marcar, la portada no la muestra.
+        $this->get('/')->assertOk()->assertDontSee('Ahora en el FabLab');
+        $this->get(route('publico.clima'))->assertOk()->assertDontSee('class="clima"', false);
+
+        $s->update(['en_portada' => true]);
+        $this->get('/')->assertOk()
+            ->assertSee('Ahora en el FabLab')
+            ->assertSee('Temperatura en el FabLab: 27,2 °C, humedad 52 %', false);
+        $this->get(route('publico.clima'))->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private')
+            ->assertSee('class="clima"', false);
+
+        // Un dato de hace tres horas ya no sale.
+        $this->travel(3)->hours();
+        $this->get('/')->assertOk()->assertDontSee('Ahora en el FabLab');
+
+        // Apagado tampoco.
+        $this->travelBack();
+        $s->update(['activo' => false]);
+        $this->get('/')->assertOk()->assertDontSee('Ahora en el FabLab');
+    }
+
+    public function test_los_siete_segmentos(): void
+    {
+        $encendidos = fn (float $t) => substr_count(SieteSegmentos::temperatura($t)['svg'], 'class="on"');
+        // « 23.4»: 2(5) + 3(5) + 4(4) + punto; el blanco de las decenas no enciende nada.
+        $this->assertSame(5 + 4 + 1, $encendidos(3.4));
+        $this->assertSame(5 + 5 + 4 + 1, $encendidos(23.4));
+        $this->assertSame(1 + 7 + 6 + 1, $encendidos(-8.0));
+        $this->assertSame(3, $encendidos(150));
+        // El mercurio sube con la temperatura.
+        $this->assertGreaterThan(
+            substr_count(SieteSegmentos::termometro(12), 'mercurio'),
+            substr_count(SieteSegmentos::termometro(28), 'mercurio'),
+        );
     }
 }

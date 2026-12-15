@@ -87,6 +87,42 @@
     }
     .barra{flex:1;min-width:10rem;height:5px;background:var(--rule);border-radius:3px;overflow:hidden}
     .barra i{display:block;height:100%;background:var(--accent)}
+
+    /* ---------- la temperatura del laboratorio ----------
+       Un display de siete segmentos con su termómetro en píxeles. La pantalla
+       es oscura en los dos temas, como un LCD de verdad. */
+    .ahora{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;flex-wrap:wrap}
+    .ahora .txt{flex:1;min-width:14rem}
+    .ahora .txt p{margin:.2rem 0 0;color:var(--muted);font-size:.9rem;max-width:30rem}
+    .clima{
+        background:#0B1410;border:1px solid #23362D;border-radius:10px;padding:.7rem .95rem .55rem;
+        box-shadow:inset 0 0 0 3px #101C17, inset 0 0 22px rgba(92,201,184,.08);
+        position:relative;overflow:hidden;
+    }
+    /* Las líneas de barrido de una pantalla vieja, muy suaves. */
+    .clima::after{
+        content:"";position:absolute;inset:0;pointer-events:none;
+        background:repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
+    }
+    .clima .lcd{display:flex;align-items:flex-end;gap:.7rem}
+    .clima .pix{width:1.7rem;height:3.4rem;flex:none}
+    .clima .pix .borde{fill:#9FB8AE}
+    .clima .pix .mercurio{fill:#FF6B4A}
+    .clima .dig{height:3.4rem;width:auto;display:block}
+    .clima .dig .on{fill:#5CF2D6;filter:drop-shadow(0 0 3px rgba(92,242,214,.55))}
+    .clima .dig .off{fill:#5CF2D6;opacity:.07}
+    .clima .unidad{
+        font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:1.1rem;
+        color:#5CF2D6;align-self:flex-start;margin-top:.1rem;text-shadow:0 0 6px rgba(92,242,214,.5);
+    }
+    .clima .lcd-pie{
+        display:flex;gap:.9rem;margin-top:.45rem;
+        font-family:ui-monospace,Consolas,monospace;font-size:.62rem;letter-spacing:.14em;color:#7FA79B;
+    }
+    .clima .vivo{display:inline-flex;align-items:center;gap:.35rem;color:#5CF2D6}
+    .clima .vivo i{width:6px;height:6px;background:#FF6B4A;display:inline-block;animation:parpadeo 1.2s steps(2,start) infinite}
+    @keyframes parpadeo{to{visibility:hidden}}
+    @media (prefers-reduced-motion:reduce){.clima .vivo i{animation:none}}
 @endsection
 
 @section('content')
@@ -110,6 +146,33 @@
                 </article>
             @endforeach
         </section>
+    @endif
+
+    {{-- La temperatura del laboratorio, de su sensor LoRaWAN. Se refresca
+         sola cada minuto; sin dato reciente la franja no aparece. --}}
+    @if ($clima)
+        <section class="ahora" style="padding-bottom:0">
+            <div class="txt">
+                <p class="rotulo">Ahora en el FabLab</p>
+                <p>Así está el laboratorio en este momento, según el sensor del piso 3 que nos habla por LoRaWAN.</p>
+            </div>
+            <div id="clima-portada" data-url="{{ route('publico.clima') }}">
+                @include('publico.clima')
+            </div>
+        </section>
+        <script>
+            (() => {
+                const caja = document.getElementById('clima-portada');
+                const refrescar = async () => {
+                    if (document.hidden) return;
+                    try {
+                        const r = await fetch(caja.dataset.url + '?t=' + Date.now(), {headers: {'X-Requested-With': 'fetch'}});
+                        if (r.ok) caja.innerHTML = await r.text();
+                    } catch (e) {}
+                };
+                setInterval(refrescar, 60000);
+            })();
+        </script>
     @endif
 
     {{-- La guía de reservas, también aquí: es la primera pregunta de quien

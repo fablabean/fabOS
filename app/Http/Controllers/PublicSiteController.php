@@ -46,7 +46,18 @@ class PublicSiteController extends Controller
             'anuncios'  => \App\Models\Anuncio::paraLaPortada(),
             'areas'     => $areas,
             'destacados' => $this->destacados(),
+            // La temperatura del laboratorio, del sensor LoRaWAN marcado para
+            // la portada. Sin dato reciente, no sale.
+            'clima'     => \App\Models\Iot\Sensor::paraLaPortada(),
         ]);
+    }
+
+    /** Solo el display de la temperatura, para refrescarlo sin recargar la portada. */
+    public function clima()
+    {
+        return response()
+            ->view('publico.clima', ['clima' => \App\Models\Iot\Sensor::paraLaPortada()])
+            ->header('Cache-Control', 'no-store, max-age=0');
     }
 
     /** Catálogo completo, agrupado por área. */

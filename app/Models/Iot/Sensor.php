@@ -22,15 +22,48 @@ class Sensor extends Model
 
     protected $attributes = ['activo' => true];
 
-    protected $fillable = ['nombre', 'ubicacion', 'notas', 'activo'];
+    protected $fillable = ['nombre', 'ubicacion', 'notas', 'activo', 'en_portada'];
 
     protected function casts(): array
     {
         return [
             'activo' => 'boolean',
+            'en_portada' => 'boolean',
             'ultimos_valores' => 'array',
             'ultima_lectura_at' => 'datetime',
             'snr' => 'float',
+        ];
+    }
+
+    /** Más viejo que esto, la portada no muestra el dato: mejor nada que una temperatura de ayer. */
+    public const HORAS_EN_PORTADA = 2;
+
+    /**
+     * La temperatura de la portada: la del sensor marcado «en la portada», si
+     * está encendido y su dato es reciente. `null` si no hay qué mostrar.
+     *
+     * @return ?array{temperatura:float,humedad:?float,cuando:Carbon,lugar:?string}
+     */
+    public static function paraLaPortada(): ?array
+    {
+        $s = static::query()
+            ->where('activo', true)->where('en_portada', true)
+            ->where('ultima_lectura_at', '>=', now()->subHours(self::HORAS_EN_PORTADA))
+            ->latest('ultima_lectura_at')
+            ->get()
+            ->first(fn (self $s) => is_numeric($s->ultimos_valores['temperature'] ?? null));
+
+        if (! $s) {
+            return null;
+        }
+
+        $humedad = $s->ultimos_valores['humidity'] ?? null;
+
+        return [
+            'temperatura' => (float) $s->ultimos_valores['temperature'],
+            'humedad' => is_numeric($humedad) ? (float) $humedad : null,
+            'cuando' => $s->ultima_lectura_at,
+            'lugar' => $s->ubicacion,
         ];
     }
 

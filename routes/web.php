@@ -67,6 +67,7 @@ Route::get('/zonas/{zona}/{modulo}', [\App\Http\Controllers\ZonaController::clas
 
 // Cara publica: no exige sesion (§3, portal publico).
 Route::get('/', [PublicSiteController::class, 'home'])->name('publico.home');
+Route::get('/ahora/clima', [PublicSiteController::class, 'clima'])->name('publico.clima');
 
 // Lo que leen los buscadores y los asistentes de IA antes que nada (§20).
 Route::get('/robots.txt', [\App\Http\Controllers\BuscadoresController::class, 'robots'])->name('buscadores.robots');

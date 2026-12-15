@@ -75,6 +75,10 @@ class SensorResource extends Resource
                     Toggle::make('activo')
                         ->default(true)->inline(false)
                         ->helperText('Apagado, lo que mande se ignora (TTN recibe un 202) y no se guarda.'),
+                    Toggle::make('en_portada')
+                        ->label('Su temperatura, en la portada del sitio')
+                        ->inline(false)
+                        ->helperText('Se ve en fablabean.com mientras el dato tenga menos de dos horas. Si hay varios marcados, sale el más reciente.'),
                     Textarea::make('notas')->rows(2)->columnSpanFull(),
                 ]),
         ]);
