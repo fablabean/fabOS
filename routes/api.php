@@ -45,6 +45,15 @@ Route::get('/iot/dispositivo/estado', [\App\Http\Controllers\Api\DispositivoCont
 Route::post('/iot/ttn/uplink', [\App\Http\Controllers\Api\TtnController::class, 'uplink'])
     ->middleware('throttle:240,1')->name('api.iot.ttn');
 
+/*
+ * El puente del panel de LEDs (docs/PANEL-LED.md): pregunta qué mostrar y baja
+ * las imágenes. Se identifica con la clave que se genera en el panel.
+ */
+Route::prefix('iot/led')->name('api.led.')->middleware('throttle:30,1')->group(function () {
+    Route::get('/estado', [\App\Http\Controllers\Api\PanelLedController::class, 'estado'])->name('estado');
+    Route::get('/imagen/{elemento}', [\App\Http\Controllers\Api\PanelLedController::class, 'imagen'])->whereNumber('elemento')->name('imagen');
+});
+
 Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1')->group(function () {
     Route::get('/estado', [\App\Http\Controllers\Api\PantallaController::class, 'estado'])->name('estado');
     Route::get('/imagen', [\App\Http\Controllers\Api\PantallaController::class, 'imagen'])->name('imagen');

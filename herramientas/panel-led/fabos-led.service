@@ -1,0 +1,16 @@
+[Unit]
+Description=Puente entre fabOS y el panel de LEDs
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/fabos-led/agente.py /etc/fabos-led.json
+Restart=always
+RestartSec=10
+# Solo necesita escribir su memoria de imagenes.
+StateDirectory=fabos-led
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
