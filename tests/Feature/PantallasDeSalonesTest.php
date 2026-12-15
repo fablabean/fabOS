@@ -127,20 +127,20 @@ class PantallasDeSalonesTest extends TestCase
         $sinDato = $dibujo->png($p);
 
         $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=78&cargando=0', $auth)->json('version');
-        $this->assertSame(['nivel' => 70, 'cargando' => false, 'baja' => false], $dibujo->bateria($p->refresh()));
+        $this->assertSame(['nivel' => 78, 'cargando' => false, 'baja' => false], $dibujo->bateria($p->refresh()));
         $this->assertNotSame($sinDato, $dibujo->png($p));
 
-        // Dentro del mismo nivel no hay que redibujar.
-        $this->getJson('/api/iot/pantalla/estado?bateria_pct=71&version=' . $version, $auth)
+        // Con el mismo porcentaje no hay que redibujar.
+        $this->getJson('/api/iot/pantalla/estado?bateria_pct=78&version=' . $version, $auth)
             ->assertJsonPath('cambio', false);
 
         // Al bajar de nivel se redibuja en esa misma consulta, no en la siguiente.
-        $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=69&version=' . $version, $auth)
+        $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=77&version=' . $version, $auth)
             ->assertJsonPath('cambio', true)
             ->json('version');
 
         // Conectarla también se ve.
-        $this->getJson('/api/iot/pantalla/estado?bateria_pct=69&cargando=1&version=' . $version, $auth)
+        $this->getJson('/api/iot/pantalla/estado?bateria_pct=77&cargando=1&version=' . $version, $auth)
             ->assertJsonPath('cambio', true);
     }
 
