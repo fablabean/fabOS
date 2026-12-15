@@ -286,6 +286,14 @@ return [
     ],
 
     /*
+     * Sensores LoRaWAN por The Things Network (docs/IOT-TTN.md). La clave va en
+     * el webhook de TTN como encabezado «Authorization: Bearer <clave>».
+     */
+    'iot' => [
+        'ttn_clave' => env('TTN_WEBHOOK_CLAVE'),
+    ],
+
+    /*
      * Impresión y escaneo: la multifuncional del laboratorio (HP Deskjet 4640),
      * por Wi-Fi en la misma red que el servidor. fabOS le habla directo:
      * imprime por IPP, escanea por eSCL y lee su estado por LEDM. Sin drivers.

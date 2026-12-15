@@ -38,6 +38,13 @@ Route::get('/iot/dispositivo/estado', [\App\Http\Controllers\Api\DispositivoCont
  * pantalla cuenta su batería, sabe si algo cambió y cuándo volver a despertar,
  * y baja la imagen ya dibujada. Se identifica con la clave del panel.
  */
+/*
+ * El webhook de The Things Network (docs/IOT-TTN.md): TTN manda cada dato de
+ * los sensores LoRaWAN, con la clave TTN_WEBHOOK_CLAVE en `Authorization`.
+ */
+Route::post('/iot/ttn/uplink', [\App\Http\Controllers\Api\TtnController::class, 'uplink'])
+    ->middleware('throttle:240,1')->name('api.iot.ttn');
+
 Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1')->group(function () {
     Route::get('/estado', [\App\Http\Controllers\Api\PantallaController::class, 'estado'])->name('estado');
     Route::get('/imagen', [\App\Http\Controllers\Api\PantallaController::class, 'imagen'])->name('imagen');
