@@ -59,7 +59,10 @@
         .arq .diagrama .g{font-size:12px;font-weight:700;fill:var(--primary-600)}
         .arq .desplazable{overflow-x:auto}
         @media print{
-            .fi-sidebar,.fi-topbar,.fi-header-actions-ctn{display:none!important}
+            /* La hoja es angosta y Filament pasa a su diseño de celular: con el menú
+               abierto, tiende una capa oscura encima de todo. Sin gráficos de fondo,
+               esa capa dejaba el PDF en blanco. */
+            .fi-sidebar,.fi-topbar,.fi-header-actions-ctn,.fi-sidebar-close-overlay{display:none!important}
             .fi-main-ctn,.fi-main{margin:0!important;padding:0!important;max-width:none!important}
             .arq .desplazable{overflow:visible}
             .arq .diagrama{min-width:0!important}
