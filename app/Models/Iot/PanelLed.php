@@ -29,7 +29,7 @@ class PanelLed extends Model
     {
         return [
             'activo' => 'boolean', 'visto_at' => 'datetime', 'vista_at' => 'datetime',
-            'brillos' => 'array', 'reportado' => 'array', 'biblioteca' => 'array', 'orden_lista' => 'array', 'borrar_medios' => 'array', 'subir_medios' => 'array',
+            'brillos' => 'array', 'reportado' => 'array', 'biblioteca' => 'array', 'orden_lista' => 'array', 'borrar_medios' => 'array', 'subir_medios' => 'array', 'quitar_items' => 'array',
         ];
     }
 
@@ -106,6 +106,31 @@ class PanelLed extends Model
     public function medioEnUso(string $nombre): bool
     {
         return collect($this->listaDelPanel())->contains(fn ($i) => ($i['tipo'] ?? '') === 'image' && ($i['nombre'] ?? '') === $nombre);
+    }
+
+    /**
+     * Quita de la lista lo que ya no está en el orden enviado: lo que el panel ya tenía se le
+     * pide al puente; lo de fabOS se borra aquí. Devuelve cuántos.
+     *
+     * @param list<string> $conservar ids que se quedan
+     */
+    public function quitarDeLaLista(array $conservar): int
+    {
+        $quitados = collect($this->listaDelPanel())->pluck('id')->map(fn ($id) => (string) $id)->diff($conservar)->values();
+        $propios = $quitados->filter(fn ($id) => str_starts_with($id, 'fabos-'));
+        $ajenos = $quitados->reject(fn ($id) => str_starts_with($id, 'fabos-'))->values();
+
+        $this->elementos()->whereIn('id', $propios->map(fn ($id) => (int) substr($id, 6))->all())->get()->each->delete();
+
+        $reportado = $this->reportado ?? [];
+        $reportado['lista'] = collect($reportado['lista'] ?? [])->reject(fn ($i) => $quitados->contains((string) $i['id']))->values()->all();
+
+        $this->forceFill([
+            'quitar_items' => $ajenos->merge($this->quitar_items ?? [])->unique()->values()->all(),
+            'reportado' => $reportado,
+        ])->save();
+
+        return $quitados->count();
     }
 
     /** Un nombre que el panel acepta tal cual: sin espacios ni rarezas. */

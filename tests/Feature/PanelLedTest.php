@@ -319,4 +319,34 @@ class PanelLedTest extends TestCase
         $this->assertSame([], $this->getJson('/api/iot/led/estado', $auth)->json('subir'));
         Storage::disk('public')->assertMissing($ruta);
     }
+
+    public function test_quitar_de_la_lista_pide_al_puente_lo_que_ya_tenia_y_borra_lo_de_fabos(): void
+    {
+        $u = User::create(['name' => 'Coordinación', 'email' => 'c@lab.co', 'status' => 'activo']);
+        $u->assignRole(Role::findOrCreate(User::ROL_SUPERADMIN, 'web'));
+        $servicio = app(TwoFactorService::class);
+        $servicio->confirmar($u, app(Google2FA::class)->getCurrentOtp($servicio->generarSecreto($u)));
+        $this->actingAs($u->fresh())->withSession([FactoresDeSesion::CLAVE_PRUEBAS => ['correo' => true, 'app' => true]]);
+
+        [$panel, $auth] = $this->panel();
+        $propio = $this->texto($panel);
+        $panel->forceFill(['reportado' => ['lista' => [
+            ['id' => 'a', 'tipo' => 'image', 'nombre' => 'logo.png'],
+            ['id' => 'b', 'tipo' => 'text', 'nombre' => 'Hola'],
+            ['id' => "fabos-{$propio->id}", 'tipo' => 'text', 'nombre' => '¡Bienvenidos!'],
+        ], 'medios' => []]])->save();
+
+        // Se quitan «a» (del panel) y el de fabOS; queda «b».
+        Livewire::test(EditPanelLed::class, ['record' => $panel->getRouteKey()])
+            ->fillForm(['orden_lista' => [['id' => 'b', 'tipo' => 'text', 'nombre' => 'Hola']]])
+            ->call('save');
+
+        $this->assertSame(['a'], $this->getJson('/api/iot/led/estado', $auth)->json('quitar'));
+        $this->assertSame(0, $panel->elementos()->count());
+        $this->assertNull($panel->refresh()->orden_lista);  // lo que queda ya está en su orden
+
+        // Cuando el panel cuenta que «a» ya no está, la orden se da por cumplida.
+        $this->postJson('/api/iot/led/reporte', ['lista' => [['id' => 'b', 'tipo' => 'text', 'nombre' => 'Hola']], 'medios' => []], $auth)->assertOk();
+        $this->assertSame([], $this->getJson('/api/iot/led/estado', $auth)->json('quitar'));
+    }
 }

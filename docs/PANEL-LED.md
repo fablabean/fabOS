@@ -26,14 +26,16 @@ Al editar el panel también se ve y se controla lo que tiene el panel nativo (el
 - Elementos de tipo **Reloj y fecha**, imágenes **GIF/WEBP/BMP**, y la opción de **usar una imagen que
   ya está en la biblioteca del panel** (sin subirla otra vez).
 
-- **Orden de la lista**: arrastrar para ordenar todo lo del panel, también lo que ya tenía.
+- **Orden de la lista**: arrastrar para ordenar todo lo del panel, también lo que ya tenía, y la papelera
+  para quitar algo de la lista (lo de fabOS se borra; lo que el panel ya tenía se le pide quitar al
+  puente; el archivo de la biblioteca no se borra).
 - **Biblioteca del panel**: miniaturas de sus archivos (las manda el puente; con Pillow en la
   Raspberry salen reducidas, sin él solo las de menos de 1 MB), «+ A la lista» y **Borrar** (no
   borra lo que la lista usa).
 - **Subir imágenes o GIFs** (botón del panel): van a la biblioteca del panel y, si se quiere, a la lista.
 
 Todo llega con el ritmo del puente (cada 30 s): lo que se pide aquí tarda hasta ese tiempo en verse.
-Apagar o quitar de la lista los elementos que el panel ya tenía, y los ajustes de calidad, se siguen haciendo en su IP.
+Apagar elementos que el panel ya tenía, y los ajustes de calidad, se siguen haciendo en su IP.
 
 La lista del panel muestra si está **Al día**, **Actualizándose**, **Sin señal** (5 minutos sin
 noticias del puente) o **Con error** (con el motivo).
@@ -75,7 +77,7 @@ Con `Authorization: Bearer <clave>`.
   `reproducir` (`id` y `n`, un número que sube con cada orden).
 - `POST /api/iot/led/reporte`: el puente cuenta qué se ve (`ahora`, `actual`, `lista`, `medios`,
   `brillo`, `brillos`, `solo_panel`) y una foto PNG en base64 (`vista`).
-  También `orden` (`ids`, `huella`), `borrar` (nombres) y `subir` (`nombre`, `md5`).
+  También `orden` (`ids`, `huella`), `quitar` (ids a quitar de la lista), `borrar` (nombres) y `subir` (`nombre`, `md5`).
 - `GET /api/iot/led/subida?nombre=…`: el archivo que fabOS quiere pasar a la biblioteca.
 - `POST /api/iot/led/medio?nombre=…&mtime=…`: la miniatura de un archivo de la biblioteca (cuerpo: la imagen).
 - `GET /api/iot/led/imagen/{n}`: los bytes de la imagen del elemento `n`.

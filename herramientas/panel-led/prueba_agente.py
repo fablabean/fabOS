@@ -33,6 +33,7 @@ class Mundo:
         self.orden = None
         self.borrar = []
         self.subir = []
+        self.quitar = []
         self.miniaturas = {}
         self.reportes = []
         self.config_extra = {'brightness': 100, 'panel_brightness': [100] * 4, 'layout': {'mode': 'full', 'panel': 0}}
@@ -90,7 +91,7 @@ def servidor(mundo, es_panel):
                     huella = hashlib.md5(json.dumps(mundo.elementos).encode()).hexdigest()
                     return self.responder(200, {'huella': huella, 'elementos': mundo.elementos,
                                                 'ajustes': mundo.ajustes, 'reproducir': mundo.reproducir,
-                                                'orden': mundo.orden, 'borrar': mundo.borrar, 'subir': mundo.subir})
+                                                'orden': mundo.orden, 'borrar': mundo.borrar, 'subir': mundo.subir, 'quitar': mundo.quitar})
                 if ruta.path == '/api/iot/led/reporte' and metodo == 'POST':
                     mundo.reportes.append(json.loads(cuerpo))
                     return self.responder(200, {'ok': True, 'faltan': [m for m in mundo.media if m not in mundo.miniaturas][:4]})
@@ -263,6 +264,14 @@ class PruebaPuente(unittest.TestCase):
         self.assertEqual(self.m.reportes[-1]['subidas_hechas'], ['nuevo.gif'])  # fabOS se entera en la vuelta siguiente
         self.p.ciclo()
         self.assertEqual(len([c for c in self.m.llamadas if c[2] == '/api/upload']), 1)  # y no se sube otra vez
+
+    def test_quita_de_la_lista_lo_pedido_pero_no_toca_lo_demas_ni_lo_de_fabos(self):
+        self.m.elementos = [TEXTO]
+        self.p.ciclo()
+        self.m.quitar = ['72a7752e', 'fabos-1']  # la bienvenida del panel se va; lo de fabOS se maneja desde fabOS
+        self.p.ciclo()
+        self.assertEqual([i['id'] for i in self.m.playlist], ['f17c0590', 'fabos-1'])
+        self.assertIn('logofablab27.png', self.m.media)  # el archivo de la biblioteca no se borra
 
 
 if __name__ == '__main__':

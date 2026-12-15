@@ -51,6 +51,7 @@ class PanelLedController extends Controller
             'ajustes' => $panel->ajustes(),
             'orden' => $panel->orden(),
             'borrar' => array_values($panel->borrar_medios ?? []),
+            'quitar' => array_values($panel->quitar_items ?? []),
             'subir' => collect($panel->subir_medios ?? [])->filter(fn ($m) => Storage::disk('public')->exists($m['path']))
                 ->map(fn ($m) => ['nombre' => $m['nombre'], 'md5' => md5(Storage::disk('public')->get($m['path']))])->values()->all(),
             'reproducir' => $panel->reproducir_id ? ['id' => $panel->reproducir_id, 'n' => $panel->reproducir_n] : null,
@@ -112,6 +113,9 @@ class PanelLedController extends Controller
 
         // Lo pedido que el panel ya no tiene deja de estar pedido.
         $cambios['borrar_medios'] = array_values(array_intersect($panel->borrar_medios ?? [], $d['medios'] ?? []));
+
+        // Lo que se pidió quitar y ya no está en la lista del panel deja de estar pedido.
+        $cambios['quitar_items'] = array_values(array_intersect($panel->quitar_items ?? [], array_column($d['lista'] ?? [], 'id')));
 
         // Lo que el puente ya pasó al panel sale de la cola y su copia se borra.
         $cola = collect($panel->subir_medios ?? []);

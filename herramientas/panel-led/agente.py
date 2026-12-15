@@ -301,6 +301,8 @@ class Puente:
             if orden and orden['huella'] != self.guardado.get('orden'):
                 nueva = reordenar(nueva, orden['ids'])
                 self.guardado['orden'] = orden['huella']
+            quitar = {str(i) for i in pedido.get('quitar') or [] if not str(i).startswith(PREFIJO)}
+            nueva = [i for i in nueva if str(i.get('id')) not in quitar]  # lo que fabOS pidio quitar de la lista
             if not lo_nuestro_ya_esta(lista, deseados) or [i.get('id') for i in nueva] != [i.get('id') for i in lista]:
                 json_de(self.panel + '/api/playlist', 'PUT', json.dumps(nueva).encode(),
                         {'Content-Type': 'application/json'})

@@ -33,9 +33,18 @@ class EditPanelLed extends EditRecord
     /** Solo se manda un orden si es distinto del que el panel ya tiene: así guardar el brillo no lo pisa. */
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $pedido = array_column($data['orden_lista'] ?? [], 'id');
+        $pedido = array_map('strval', array_column($data['orden_lista'] ?? [], 'id'));
 
-        if ($pedido === array_column($this->record->listaDelPanel(), 'id')) {
+        // Con la lista ya contada, lo que falta en el orden es lo que se quitó con la papelera.
+        $actuales = array_map('strval', array_column($this->record->listaDelPanel(), 'id'));
+
+        if ($actuales !== [] && array_diff($actuales, $pedido) !== []) {
+            $n = $this->record->quitarDeLaLista($pedido);
+            Notification::make()->warning()->title("Se quitan {$n} elemento(s) de la lista")->body('El panel los quita en menos de un minuto.')->send();
+            $actuales = array_values(array_intersect($actuales, $pedido));
+        }
+
+        if ($pedido === $actuales) {
             $data['orden_lista'] = null;
         }
 
