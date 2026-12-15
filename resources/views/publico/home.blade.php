@@ -94,33 +94,53 @@
     .ahora{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;flex-wrap:wrap}
     .ahora .txt{flex:1;min-width:14rem}
     .ahora .txt p{margin:.2rem 0 0;color:var(--muted);font-size:.9rem;max-width:30rem}
+    /* En claro, una pantalla LCD reflectiva, como la de una calculadora; en
+       oscuro, la de segmentos que brillan. */
     .clima{
-        background:#0B1410;border:1px solid #23362D;border-radius:10px;padding:.7rem .95rem .55rem;
-        box-shadow:inset 0 0 0 3px #101C17, inset 0 0 22px rgba(92,201,184,.08);
+        --lcd-fondo:#C9D3B6; --lcd-borde:#9AA68A; --lcd-marco:#B8C3A4; --lcd-seg:#1F2A1C;
+        --lcd-fantasma:.1; --lcd-brillo:none; --lcd-texto:#3E4A38; --lcd-vivo:#1F2A1C;
+        --lcd-termo:#2E3A2B; --lcd-mercurio:#C4391F; --lcd-barrido:rgba(0,0,0,.03);
+        --lcd-luz:inset 0 2px 6px rgba(0,0,0,.18);
+        background:var(--lcd-fondo);border:1px solid var(--lcd-borde);border-radius:10px;padding:.7rem .95rem .55rem;
+        box-shadow:inset 0 0 0 3px var(--lcd-marco), var(--lcd-luz);
         position:relative;overflow:hidden;
     }
-    /* Las líneas de barrido de una pantalla vieja, muy suaves. */
+    @media (prefers-color-scheme:dark){
+        :root:not([data-theme="light"]) .clima{
+            --lcd-fondo:#0B1410; --lcd-borde:#23362D; --lcd-marco:#101C17; --lcd-seg:#5CF2D6;
+            --lcd-fantasma:.07; --lcd-brillo:drop-shadow(0 0 3px rgba(92,242,214,.55)); --lcd-texto:#7FA79B; --lcd-vivo:#5CF2D6;
+            --lcd-termo:#9FB8AE; --lcd-mercurio:#FF6B4A; --lcd-barrido:rgba(255,255,255,.035);
+            --lcd-luz:inset 0 0 22px rgba(92,201,184,.08);
+        }
+    }
+    :root[data-theme="dark"] .clima{
+        --lcd-fondo:#0B1410; --lcd-borde:#23362D; --lcd-marco:#101C17; --lcd-seg:#5CF2D6;
+        --lcd-fantasma:.07; --lcd-brillo:drop-shadow(0 0 3px rgba(92,242,214,.55)); --lcd-texto:#7FA79B; --lcd-vivo:#5CF2D6;
+        --lcd-termo:#9FB8AE; --lcd-mercurio:#FF6B4A; --lcd-barrido:rgba(255,255,255,.035);
+        --lcd-luz:inset 0 0 22px rgba(92,201,184,.08);
+    }
+    /* Las líneas de barrido de una pantalla, muy suaves. */
     .clima::after{
         content:"";position:absolute;inset:0;pointer-events:none;
-        background:repeating-linear-gradient(to bottom, rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
+        background:repeating-linear-gradient(to bottom, var(--lcd-barrido) 0 1px, transparent 1px 3px);
     }
     .clima .lcd{display:flex;align-items:flex-end;gap:.7rem}
     .clima .pix{width:1.7rem;height:3.4rem;flex:none}
-    .clima .pix .borde{fill:#9FB8AE}
-    .clima .pix .mercurio{fill:#FF6B4A}
+    .clima .pix .borde{fill:var(--lcd-termo)}
+    .clima .pix .mercurio{fill:var(--lcd-mercurio)}
     .clima .dig{height:3.4rem;width:auto;display:block}
-    .clima .dig .on{fill:#5CF2D6;filter:drop-shadow(0 0 3px rgba(92,242,214,.55))}
-    .clima .dig .off{fill:#5CF2D6;opacity:.07}
+    .clima .dig .on{fill:var(--lcd-seg);filter:var(--lcd-brillo)}
+    .clima .dig .off{fill:var(--lcd-seg);opacity:var(--lcd-fantasma)}
     .clima .unidad{
         font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:1.1rem;
-        color:#5CF2D6;align-self:flex-start;margin-top:.1rem;text-shadow:0 0 6px rgba(92,242,214,.5);
+        color:var(--lcd-seg);align-self:flex-start;margin-top:.1rem;
     }
     .clima .lcd-pie{
         display:flex;gap:.9rem;margin-top:.45rem;
-        font-family:ui-monospace,Consolas,monospace;font-size:.62rem;letter-spacing:.14em;color:#7FA79B;
+        font-family:ui-monospace,Consolas,monospace;font-size:.62rem;letter-spacing:.14em;color:var(--lcd-texto);
     }
-    .clima .vivo{display:inline-flex;align-items:center;gap:.35rem;color:#5CF2D6}
-    .clima .vivo i{width:6px;height:6px;background:#FF6B4A;display:inline-block;animation:parpadeo 1.2s steps(2,start) infinite}
+    .clima .vivo{display:inline-flex;align-items:center;gap:.35rem;color:var(--lcd-vivo);font-weight:700}
+    .clima .vivo i{width:6px;height:6px;background:var(--lcd-mercurio);display:inline-block;animation:parpadeo 1.2s steps(2,start) infinite}
     @keyframes parpadeo{to{visibility:hidden}}
     @media (prefers-reduced-motion:reduce){.clima .vivo i{animation:none}}
 @endsection

@@ -46,7 +46,9 @@
         .arq .tenue{color:rgb(107 114 128);font-size:.8rem}
         .arq .ok{color:#0D6E63;font-weight:600}
         .arq .alerta{color:#b45309;font-weight:600}
-        .arq .diagrama{width:100%;height:auto;color:inherit;margin-top:.5rem}
+        /* Tope de ancho: a todo lo ancho de un monitor grande, el texto del
+           esquema crecía con él y quedaba más grande que los títulos. */
+        .arq .diagrama{width:100%;max-width:860px;height:auto;color:inherit;margin:.5rem auto 0;display:block}
         .arq .diagrama text{fill:currentColor;font-family:inherit}
         .arq .diagrama .caja{fill:#fff;stroke:currentColor;stroke-opacity:.45;stroke-width:1.2}
         .dark .arq .diagrama .caja{fill:rgb(24 24 27)}
