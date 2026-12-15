@@ -36,7 +36,7 @@ El wifi solo se enciende a las **6:00**, al pulsar **«salir»** o al encenderla
 
 Arriba a la derecha, bajo la fecha, sale una pila con su nivel. No hay que programar nada: basta con mandar `bateria_pct` (y `cargando`) en `/estado`.
 
-- Se muestra **de 10 en 10, hacia abajo** (un 78 % se ve como 70 %), para no redibujar por cada punto que baja.
+- Se muestra el **porcentaje exacto**; cada punto que cambia redibuja la pantalla.
 - Con menos de 20 % y sin estar conectada dice **CARGAR**; conectada, dice **Cargando**.
 - Si la pantalla nunca ha mandado `bateria_pct`, no se dibuja nada. **Solo con `bateria_mv` no basta.**
 - La tinta conserva la imagen sin energía: una pantalla apagada se queda mostrando el último nivel. Para saber si sigue viva está el panel.

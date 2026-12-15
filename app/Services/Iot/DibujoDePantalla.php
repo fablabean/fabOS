@@ -27,13 +27,13 @@ class DibujoDePantalla
     public const ALTO = 300;
 
     /** Sube cuando cambia el diseño: todas las pantallas se redibujan. */
-    private const DISENO = 3;
+    private const DISENO = 4;
 
     /**
      * La batería se muestra de 10 en 10: cada cambio obliga a redibujar, y
      * redibujar es justo lo que la gasta.
      */
-    private const PASO_DE_BATERIA = 10;
+    private const PASO_DE_BATERIA = 1;
 
     private GdImage $img;
 
@@ -143,7 +143,7 @@ class DibujoDePantalla
 
     /**
      * Lo que se dibuja de la batería; `null` si la pantalla no la ha contado.
-     * El nivel se redondea hacia abajo: mejor quedarse corto que prometer de más.
+     * Se muestra el porcentaje exacto; cada cambio de un punto redibuja la pantalla.
      *
      * @return ?array{nivel:int,cargando:bool,baja:bool}
      */
