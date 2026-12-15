@@ -183,8 +183,9 @@
                 <text class="s" x="850" y="169" text-anchor="middle">aforo y capturas</text>
 
                 <rect class="caja" x="455" y="198" width="150" height="62" rx="8"/>
-                <text class="t" x="530" y="222" text-anchor="middle">PostgreSQL 18</text>
-                <text class="s" x="530" y="240" text-anchor="middle">datos, sesiones, caché · {{ $peso($base['tamano']) }}</text>
+                <text class="t" x="530" y="218" text-anchor="middle">PostgreSQL 18</text>
+                <text class="s" x="530" y="235" text-anchor="middle">datos, sesiones, caché</text>
+                <text class="s" x="530" y="250" text-anchor="middle">{{ $peso($base['tamano']) }}</text>
 
                 <rect class="caja" x="615" y="198" width="150" height="62" rx="8"/>
                 <text class="t" x="690" y="222" text-anchor="middle">Redis</text>
