@@ -18,7 +18,7 @@ class PanelLed extends Model
 {
     protected $table = 'paneles_led';
 
-    protected $fillable = ['nombre', 'activo'];
+    protected $fillable = ['nombre', 'activo', 'brillo', 'brillos', 'solo_panel', 'orden_lista'];
 
     protected $hidden = ['clave_hash'];
 
@@ -27,7 +27,10 @@ class PanelLed extends Model
 
     protected function casts(): array
     {
-        return ['activo' => 'boolean', 'visto_at' => 'datetime'];
+        return [
+            'activo' => 'boolean', 'visto_at' => 'datetime', 'vista_at' => 'datetime',
+            'brillos' => 'array', 'reportado' => 'array', 'biblioteca' => 'array', 'orden_lista' => 'array', 'borrar_medios' => 'array', 'subir_medios' => 'array',
+        ];
     }
 
     public function elementos(): HasMany
@@ -69,6 +72,88 @@ class PanelLed extends Model
     public static function huellaDe(array $lista): string
     {
         return md5(json_encode($lista, JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * Los ajustes que fabOS manda (brillo, paneles), o null si no maneja ninguno.
+     * Cambia la huella y el puente los aplica una vez; si alguien los cambia a
+     * mano en el panel, no se pisan hasta que fabOS cambie algo.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function ajustes(): ?array
+    {
+        $brillos = collect($this->brillos ?? [])->filter(fn ($v) => $v !== null && $v !== '')->map(fn ($v) => (int) $v)->values();
+
+        $ajustes = array_filter([
+            'brillo' => $this->brillo,
+            'brillos' => $brillos->count() === 4 ? $brillos->all() : null,
+            'solo_panel' => $this->solo_panel,
+        ], fn ($v) => $v !== null);
+
+        return $ajustes === [] ? null : $ajustes + ['huella' => md5(json_encode($ajustes))];
+    }
+
+    /** El orden pedido para la lista del panel, con su huella; null si fabOS no lo maneja. */
+    public function orden(): ?array
+    {
+        $ids = array_values(array_filter(array_column($this->orden_lista ?? [], 'id')));
+
+        return $ids === [] ? null : ['ids' => $ids, 'huella' => md5(json_encode($ids))];
+    }
+
+    /** Si una imagen de la biblioteca la usa algún elemento de la lista: esa no se borra. */
+    public function medioEnUso(string $nombre): bool
+    {
+        return collect($this->listaDelPanel())->contains(fn ($i) => ($i['tipo'] ?? '') === 'image' && ($i['nombre'] ?? '') === $nombre);
+    }
+
+    /** Un nombre que el panel acepta tal cual: sin espacios ni rarezas. */
+    public static function nombreDeMedio(string $nombre): string
+    {
+        return trim(preg_replace('/[^A-Za-z0-9._-]+/', '-', $nombre), '.-') ?: 'imagen';
+    }
+
+    /** Deja un archivo ya guardado en fabOS esperando a que el puente lo suba a la biblioteca del panel. */
+    public function pedirSubirMedio(string $path): string
+    {
+        $nombre = static::nombreDeMedio(basename($path));
+        $cola = collect($this->subir_medios ?? [])->reject(fn ($s) => $s['nombre'] === $nombre)->push(['nombre' => $nombre, 'path' => $path]);
+        $this->forceFill(['subir_medios' => $cola->values()->all()])->save();
+
+        return $nombre;
+    }
+
+    /** Pide borrar un archivo de la biblioteca del panel. */
+    public function pedirBorrarMedio(string $nombre): bool
+    {
+        if ($this->medioEnUso($nombre) || str_starts_with($nombre, 'fabos-')) {
+            return false;
+        }
+
+        $this->forceFill(['borrar_medios' => array_values(array_unique([...($this->borrar_medios ?? []), $nombre]))])->save();
+
+        return true;
+    }
+
+    /** La lista que el panel contó, en el orden en que la tiene. */
+    public function listaDelPanel(): array
+    {
+        return $this->reportado['lista'] ?? [];
+    }
+
+    /** Ruta de la miniatura guardada de una imagen de la biblioteca del panel, si la hay. */
+    public function miniatura(string $nombre): ?string
+    {
+        $m = $this->biblioteca[$nombre] ?? null;
+
+        return $m ? "paneles-led/biblioteca/{$this->id}/" . sha1($nombre) . '.' . $m[1] : null;
+    }
+
+    /** «Reproducir ahora» un elemento de la lista del panel (suyo o de fabOS). */
+    public function ordenarReproducir(string $id): void
+    {
+        $this->forceFill(['reproducir_id' => $id, 'reproducir_n' => $this->reproducir_n + 1])->save();
     }
 
     public function sinSenal(): bool

@@ -15,13 +15,13 @@ class ElementoDePanelLed extends Model
 
     protected $fillable = [
         'panel_led_id', 'tipo', 'texto', 'imagen_path', 'color', 'fondo',
-        'duracion', 'activo', 'desde_at', 'hasta_at', 'orden',
+        'duracion', 'activo', 'desde_at', 'hasta_at', 'orden', 'medio',
     ];
 
-    public const TIPOS = ['texto' => 'Texto', 'imagen' => 'Imagen'];
+    public const TIPOS = ['texto' => 'Texto', 'imagen' => 'Imagen', 'reloj' => 'Reloj y fecha'];
 
     /** Lo que el panel sabe mostrar. */
-    public const EXTENSIONES = ['png', 'jpg', 'jpeg', 'gif'];
+    public const EXTENSIONES = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp'];
 
     protected function casts(): array
     {
@@ -66,7 +66,11 @@ class ElementoDePanelLed extends Model
             return false;
         }
 
-        return $this->tipo === 'texto' ? filled($this->texto) : $this->tieneImagen();
+        return match ($this->tipo) {
+            'texto' => filled($this->texto),
+            'reloj' => true,
+            default => filled($this->medio) || $this->tieneImagen(),
+        };
     }
 
     /** @return array<string,mixed> */
@@ -76,6 +80,15 @@ class ElementoDePanelLed extends Model
 
         if ($this->tipo === 'texto') {
             return $base + ['texto' => (string) $this->texto, 'color' => $this->color, 'fondo' => $this->fondo];
+        }
+
+        if ($this->tipo === 'reloj') {
+            return $base + ['color' => $this->color];
+        }
+
+        // Una imagen que ya está en la biblioteca del panel: no hay nada que subir.
+        if (filled($this->medio)) {
+            return $base + ['medio' => $this->medio];
         }
 
         $disco = Storage::disk('public');

@@ -15,6 +15,26 @@ fabOS (internet)  ←── el puente pregunta cada 30 s ──  Raspberry  ─�
 agregar elementos: textos (con color y fondo) o imágenes (PNG, JPG o GIF), cada uno con segundos en
 pantalla, orden y, si se quiere, «Desde» y «Hasta» en la hora del laboratorio.
 
+Al editar el panel también se ve y se controla lo que tiene el panel nativo (el de su IP):
+
+- **Vista en vivo**: una foto del panel que se renueva sola, qué se muestra ahora, la lista completa
+  (la de fabOS y la que ya tenía) y su biblioteca de imágenes.
+- **Pantalla**: brillo general, brillo de cada uno de los 4 paneles y «solo el panel N / los 4».
+  Vacío = no tocar. Se aplican una vez al guardar; si luego alguien los cambia a mano en el panel,
+  fabOS no los pisa hasta que él cambie algo.
+- **Reproducir ahora** (botón del panel y de cada elemento): muestra ese elemento ya.
+- Elementos de tipo **Reloj y fecha**, imágenes **GIF/WEBP/BMP**, y la opción de **usar una imagen que
+  ya está en la biblioteca del panel** (sin subirla otra vez).
+
+- **Orden de la lista**: arrastrar para ordenar todo lo del panel, también lo que ya tenía.
+- **Biblioteca del panel**: miniaturas de sus archivos (las manda el puente; con Pillow en la
+  Raspberry salen reducidas, sin él solo las de menos de 1 MB), «+ A la lista» y **Borrar** (no
+  borra lo que la lista usa).
+- **Subir imágenes o GIFs** (botón del panel): van a la biblioteca del panel y, si se quiere, a la lista.
+
+Todo llega con el ritmo del puente (cada 30 s): lo que se pide aquí tarda hasta ese tiempo en verse.
+Apagar o quitar de la lista los elementos que el panel ya tenía, y los ajustes de calidad, se siguen haciendo en su IP.
+
 La lista del panel muestra si está **Al día**, **Actualizándose**, **Sin señal** (5 minutos sin
 noticias del puente) o **Con error** (con el motivo).
 
@@ -51,6 +71,13 @@ Con `Authorization: Bearer <clave>`.
   (`elementos`, cada uno con `id`, `tipo`, `duracion` y `texto/color/fondo` o `archivo/md5/bytes`) y
   la `huella` de la lista. Cada pregunta es la señal de vida; con `huella` el puente cuenta lo que
   dejó puesto, y con `error`, por qué no pudo.
+  Trae además `ajustes` (brillo, brillos, solo_panel y su `huella`; null si fabOS no maneja ninguno) y
+  `reproducir` (`id` y `n`, un número que sube con cada orden).
+- `POST /api/iot/led/reporte`: el puente cuenta qué se ve (`ahora`, `actual`, `lista`, `medios`,
+  `brillo`, `brillos`, `solo_panel`) y una foto PNG en base64 (`vista`).
+  También `orden` (`ids`, `huella`), `borrar` (nombres) y `subir` (`nombre`, `md5`).
+- `GET /api/iot/led/subida?nombre=…`: el archivo que fabOS quiere pasar a la biblioteca.
+- `POST /api/iot/led/medio?nombre=…&mtime=…`: la miniatura de un archivo de la biblioteca (cuerpo: la imagen).
 - `GET /api/iot/led/imagen/{n}`: los bytes de la imagen del elemento `n`.
 
 ## Probar el puente sin el panel

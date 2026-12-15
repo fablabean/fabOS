@@ -28,6 +28,14 @@ class Mundo:
         self.panel_caido = False
         self.llamadas = []   # (metodo, ruta)
         self.informes = []   # consultas de fabOS con huella o error
+        self.ajustes = None
+        self.reproducir = None
+        self.orden = None
+        self.borrar = []
+        self.subir = []
+        self.miniaturas = {}
+        self.reportes = []
+        self.config_extra = {'brightness': 100, 'panel_brightness': [100] * 4, 'layout': {'mode': 'full', 'panel': 0}}
 
 
 def servidor(mundo, es_panel):
@@ -51,7 +59,18 @@ def servidor(mundo, es_panel):
                 return self.responder(500, {})
             if es_panel:
                 if ruta.path == '/api/state':
-                    return self.responder(200, {'config': {'playlist': mundo.playlist}, 'media': [{'name': m} for m in mundo.media]})
+                    return self.responder(200, {'config': {'playlist': mundo.playlist, **mundo.config_extra}, 'current': 'f17c0590',
+                                                'media': [{'name': m} for m in mundo.media]})
+                if ruta.path == '/api/settings' and metodo == 'POST':
+                    cambios = json.loads(cuerpo)
+                    mundo.config_extra.update(cambios)
+                    return self.responder(200, {'ok': True})
+                if ruta.path.startswith('/api/play/') and metodo == 'POST':
+                    return self.responder(200, {'ok': True})
+                if ruta.path.startswith('/media/'):
+                    return self.responder(200, b'GIF8-chica')
+                if ruta.path == '/api/preview.png':
+                    return self.responder(200, b'\x89PNGfoto')
                 if ruta.path == '/api/playlist' and metodo == 'PUT':
                     mundo.playlist = json.loads(cuerpo)
                     return self.responder(200, {'ok': True})
@@ -69,7 +88,17 @@ def servidor(mundo, es_panel):
                     if q:
                         mundo.informes.append({k: v[0] for k, v in q.items()})
                     huella = hashlib.md5(json.dumps(mundo.elementos).encode()).hexdigest()
-                    return self.responder(200, {'huella': huella, 'elementos': mundo.elementos})
+                    return self.responder(200, {'huella': huella, 'elementos': mundo.elementos,
+                                                'ajustes': mundo.ajustes, 'reproducir': mundo.reproducir,
+                                                'orden': mundo.orden, 'borrar': mundo.borrar, 'subir': mundo.subir})
+                if ruta.path == '/api/iot/led/reporte' and metodo == 'POST':
+                    mundo.reportes.append(json.loads(cuerpo))
+                    return self.responder(200, {'ok': True, 'faltan': [m for m in mundo.media if m not in mundo.miniaturas][:4]})
+                if ruta.path == '/api/iot/led/medio' and metodo == 'POST':
+                    mundo.miniaturas[urllib.parse.parse_qs(ruta.query)['nombre'][0]] = cuerpo
+                    return self.responder(200, {'ok': True})
+                if ruta.path == '/api/iot/led/subida':
+                    return self.responder(200, IMAGEN)
                 if ruta.path.startswith('/api/iot/led/imagen/'):
                     return self.responder(200, IMAGEN)
             self.responder(404, {})
@@ -151,6 +180,89 @@ class PruebaPuente(unittest.TestCase):
         self.p.ciclo()
         self.assertEqual([i['id'] for i in self.m.playlist], ['f17c0590', '72a7752e', 'fabos-1'])
         self.assertIn('incompleta', self.m.informes[-1]['error'])
+
+    def test_ajustes_de_pantalla_se_aplican_una_vez_y_no_pisan_lo_hecho_a_mano(self):
+        self.m.ajustes = {'huella': 'a1', 'brillo': 40, 'solo_panel': 2}
+        self.p.ciclo()
+        self.assertEqual(self.m.config_extra['brightness'], 40)
+        self.assertEqual(self.m.config_extra['layout'], {'mode': 'single', 'panel': 1})  # el panel 2 es el indice 1
+
+        self.m.config_extra['brightness'] = 75  # alguien lo cambia desde la IP del panel
+        self.p.ciclo()
+        self.assertEqual(self.m.config_extra['brightness'], 75)  # misma huella: no se pisa
+
+        self.m.ajustes = {'huella': 'a2', 'brillos': [10, 20, 30, 40], 'solo_panel': 0}
+        self.p.ciclo()
+        self.assertEqual(self.m.config_extra['panel_brightness'], [10, 20, 30, 40])
+        self.assertEqual(self.m.config_extra['layout']['mode'], 'full')
+
+    def test_reproducir_ahora_una_vez_por_orden(self):
+        self.m.reproducir = {'id': 'f17c0590', 'n': 1}
+        self.p.ciclo()
+        self.p.ciclo()
+        self.assertEqual([c for c in self.m.llamadas if '/api/play/' in c[2]], [('panel', 'POST', '/api/play/f17c0590')])
+        self.m.reproducir = {'id': 'f17c0590', 'n': 2}
+        self.p.ciclo()
+        self.assertEqual(len([c for c in self.m.llamadas if '/api/play/' in c[2]]), 2)
+
+    def test_reloj_y_imagen_de_la_biblioteca(self):
+        self.m.media.append('gaf10.gif')
+        self.m.elementos = [{'id': 'fabos-3', 'tipo': 'reloj', 'duracion': 8, 'color': '#00d0ff'},
+                            {'id': 'fabos-4', 'tipo': 'imagen', 'duracion': 7, 'medio': 'gaf10.gif'}]
+        self.p.ciclo()
+        self.assertEqual(self.m.playlist[2], {'id': 'fabos-3', 'type': 'clock', 'color': '#00d0ff', 'duration': 8, 'enabled': True})
+        self.assertEqual(self.m.playlist[3]['file'], 'gaf10.gif')
+        self.assertEqual([c for c in self.escrituras() if c[2] == '/api/upload'], [])  # nada que subir
+        antes = len(self.escrituras())
+        self.p.ciclo()
+        self.assertEqual(len(self.escrituras()), antes)
+
+    def test_le_cuenta_a_fabos_que_se_ve_en_el_panel(self):
+        self.p.ciclo()
+        r = self.m.reportes[-1]
+        self.assertEqual(r['actual'], 'f17c0590')
+        self.assertEqual(r['ahora'], 'logofablab27.png')
+        self.assertEqual([i['id'] for i in r['lista']], ['f17c0590', '72a7752e'])
+        self.assertEqual(r['medios'], ['logofablab27.png'])
+        self.assertEqual(r['brillo'], 100)
+        self.assertTrue(r['vista'])
+
+    def test_orden_de_la_lista_se_aplica_una_vez_y_lo_nuevo_no_rompe_el_sitio(self):
+        self.m.elementos = [TEXTO]
+        self.p.ciclo()  # logo, bienvenida, fabos-1
+        self.m.orden = {'huella': 'o1', 'ids': ['fabos-1', 'f17c0590', '72a7752e']}
+        self.p.ciclo()
+        self.assertEqual([i['id'] for i in self.m.playlist], ['fabos-1', 'f17c0590', '72a7752e'])
+        antes = len(self.escrituras())
+        self.p.ciclo()
+        self.assertEqual(len(self.escrituras()), antes)  # misma orden: nada que escribir
+
+        self.m.elementos = [dict(TEXTO, texto='Otro')]  # cambia un elemento de fabOS: se queda donde estaba
+        self.p.ciclo()
+        self.assertEqual([i['id'] for i in self.m.playlist], ['fabos-1', 'f17c0590', '72a7752e'])
+        self.assertEqual(self.m.playlist[0]['text'], 'Otro')
+
+    def test_las_miniaturas_de_la_biblioteca_suben_a_fabos(self):
+        self.p.ciclo()
+        self.assertEqual(self.m.miniaturas, {'logofablab27.png': b'GIF8-chica'})
+
+    def test_borra_de_la_biblioteca_lo_pedido_pero_nunca_lo_que_la_lista_usa(self):
+        self.m.media += ['sobra.gif']
+        self.m.borrar = ['sobra.gif', 'logofablab27.png', 'no-existe.png']
+        self.p.ciclo()
+        self.assertEqual(self.m.media, ['logofablab27.png'])  # el logo esta en la lista: se queda
+
+    def test_lo_subido_en_fabos_va_a_la_biblioteca_una_vez_y_se_cuenta(self):
+        self.m.subir = [{'nombre': 'nuevo.gif', 'md5': hashlib.md5(IMAGEN).hexdigest()}]
+        self.m.elementos = [{'id': 'fabos-9', 'tipo': 'imagen', 'duracion': 5, 'medio': 'nuevo.gif'}]  # se agrega ya a la lista
+        self.p.ciclo()
+        self.assertIn('nuevo.gif', self.m.media)
+        self.assertEqual(self.m.playlist[-1]['file'], 'nuevo.gif')
+        self.assertEqual(len([c for c in self.m.llamadas if c[2] == '/api/upload']), 1)
+        self.p.ciclo()
+        self.assertEqual(self.m.reportes[-1]['subidas_hechas'], ['nuevo.gif'])  # fabOS se entera en la vuelta siguiente
+        self.p.ciclo()
+        self.assertEqual(len([c for c in self.m.llamadas if c[2] == '/api/upload']), 1)  # y no se sube otra vez
 
 
 if __name__ == '__main__':

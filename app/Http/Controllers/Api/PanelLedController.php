@@ -48,7 +48,139 @@ class PanelLedController extends Controller
             'ahora' => now()->toIso8601String(),
             'huella' => PanelLed::huellaDe($lista),
             'elementos' => $lista,
+            'ajustes' => $panel->ajustes(),
+            'orden' => $panel->orden(),
+            'borrar' => array_values($panel->borrar_medios ?? []),
+            'subir' => collect($panel->subir_medios ?? [])->filter(fn ($m) => Storage::disk('public')->exists($m['path']))
+                ->map(fn ($m) => ['nombre' => $m['nombre'], 'md5' => md5(Storage::disk('public')->get($m['path']))])->values()->all(),
+            'reproducir' => $panel->reproducir_id ? ['id' => $panel->reproducir_id, 'n' => $panel->reproducir_n] : null,
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /** Lo que el puente cuenta del panel: qué se ve, su lista, su biblioteca y una foto. */
+    public function reporte(Request $request): JsonResponse
+    {
+        $panel = $this->panel($request);
+
+        if ($panel instanceof JsonResponse) {
+            return $panel;
+        }
+
+        $d = $request->validate([
+            'ahora' => ['nullable', 'string', 'max:250'],
+            'actual' => ['nullable', 'string', 'max:40'],
+            'lista' => ['array', 'max:200'],
+            'lista.*.id' => ['required', 'string', 'max:40'],
+            'lista.*.tipo' => ['required', 'string', 'max:10'],
+            'lista.*.nombre' => ['nullable', 'string', 'max:250'],
+            'lista.*.duracion' => ['nullable', 'numeric'],
+            'lista.*.activo' => ['nullable', 'boolean'],
+            'medios' => ['array', 'max:500'],
+            'medios.*' => ['string', 'max:200'],
+            'subidas_hechas' => ['array', 'max:50'],
+            'subidas_hechas.*' => ['string', 'max:200'],
+            'medios_info' => ['array', 'max:500'],
+            'medios_info.*.name' => ['required', 'string', 'max:200'],
+            'medios_info.*.mtime' => ['nullable', 'numeric'],
+            'brillo' => ['nullable', 'integer', 'between:0,100'],
+            'brillos' => ['nullable', 'array', 'max:8'],
+            'brillos.*' => ['integer', 'between:0,100'],
+            'solo_panel' => ['nullable', 'integer', 'between:0,16'],
+            'vista' => ['nullable', 'string', 'max:400000'],
+        ]);
+
+        $cambios = ['visto_at' => now(), 'reportado' => collect($d)->except('vista')->all()];
+
+        $png = isset($d['vista']) ? base64_decode($d['vista'], true) : false;
+
+        if ($png !== false && str_starts_with($png, "\x89PNG")) {
+            Storage::disk('public')->put("paneles-led/vista-{$panel->id}.png", $png);
+            $cambios['vista_at'] = now();
+        }
+
+        // Miniaturas: las de lo que ya no está se borran; se piden las que faltan o cambiaron (pocas por vuelta).
+        $biblioteca = $panel->biblioteca ?? [];
+        $info = collect($d['medios_info'] ?? [])->keyBy('name');
+
+        foreach (array_diff_key($biblioteca, $info->all()) as $nombre => $m) {
+            Storage::disk('public')->delete($panel->miniatura($nombre));
+            unset($biblioteca[$nombre]);
+        }
+
+        $faltan = $info->filter(fn ($i) => (int) ($biblioteca[$i['name']][0] ?? -1) !== (int) ($i['mtime'] ?? 0))
+            ->keys()->take(4)->values()->all();
+
+        // Lo pedido que el panel ya no tiene deja de estar pedido.
+        $cambios['borrar_medios'] = array_values(array_intersect($panel->borrar_medios ?? [], $d['medios'] ?? []));
+
+        // Lo que el puente ya pasó al panel sale de la cola y su copia se borra.
+        $cola = collect($panel->subir_medios ?? []);
+        $cola->filter(fn ($m) => in_array($m['nombre'], $d['subidas_hechas'] ?? [], true))
+            ->each(fn ($m) => Storage::disk('public')->delete($m['path']));
+        $cambios['subir_medios'] = $cola->reject(fn ($m) => in_array($m['nombre'], $d['subidas_hechas'] ?? [], true))->values()->all();
+
+        $panel->forceFill($cambios + ['biblioteca' => $biblioteca])->saveQuietly();
+
+        return response()->json(['ok' => true, 'faltan' => $faltan])->header('Cache-Control', 'no-store');
+    }
+
+    /** El archivo que fabOS quiere pasar a la biblioteca del panel. */
+    public function subida(Request $request): Response|JsonResponse
+    {
+        $panel = $this->panel($request);
+
+        if ($panel instanceof JsonResponse) {
+            return $panel;
+        }
+
+        $m = collect($panel->subir_medios ?? [])->firstWhere('nombre', (string) $request->query('nombre'));
+
+        if (! $m || ! Storage::disk('public')->exists($m['path'])) {
+            return response()->json(['error' => 'no_existe'], 404);
+        }
+
+        $bytes = Storage::disk('public')->get($m['path']);
+
+        return response($bytes, 200, ['Content-Type' => 'application/octet-stream', 'Content-Length' => (string) strlen($bytes), 'Cache-Control' => 'no-store']);
+    }
+
+    /** La miniatura (o la imagen, si es pequeña) de un archivo de la biblioteca del panel. */
+    public function medio(Request $request): JsonResponse
+    {
+        $panel = $this->panel($request);
+
+        if ($panel instanceof JsonResponse) {
+            return $panel;
+        }
+
+        $nombre = (string) $request->query('nombre');
+        $bytes = $request->getContent();
+        $ext = match (true) {
+            str_starts_with($bytes, "\x89PNG") => 'png',
+            str_starts_with($bytes, 'GIF8') => 'gif',
+            str_starts_with($bytes, "\xFF\xD8") => 'jpg',
+            str_starts_with($bytes, 'BM') => 'bmp',
+            str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP' => 'webp',
+            default => null,
+        };
+
+        if ($nombre === '' || strlen($nombre) > 200 || $ext === null || strlen($bytes) > 1_500_000) {
+            return response()->json(['error' => 'medio_invalido'], 422);
+        }
+
+        $biblioteca = $panel->biblioteca ?? [];
+        $anterior = $panel->miniatura($nombre);
+        $biblioteca[$nombre] = [(int) $request->query('mtime'), $ext];
+        $panel->biblioteca = $biblioteca;
+
+        if ($anterior) {
+            Storage::disk('public')->delete($anterior);
+        }
+
+        Storage::disk('public')->put($panel->miniatura($nombre), $bytes);
+        $panel->saveQuietly();
+
+        return response()->json(['ok' => true]);
     }
 
     /** La imagen de un elemento, para que el puente la baje solo si cambió su md5. */

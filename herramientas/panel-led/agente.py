@@ -12,6 +12,7 @@ se deja exactamente como esta. Si fabOS no responde, el panel sigue como esta.
 
 Solo libreria estandar: no hay nada que instalar con pip.
 """
+import base64
 import hashlib
 import json
 import logging
@@ -27,6 +28,7 @@ PREFIJO = 'fabos-'
 AGENTE = 'fabos-led-puente/1'
 CLAVES_TEXTO = ('type', 'text', 'color', 'bg', 'duration', 'enabled')
 CLAVES_IMAGEN = ('type', 'file', 'duration', 'enabled')
+CLAVES_RELOJ = ('type', 'color', 'duration', 'enabled')
 
 log = logging.getLogger('fabos-led')
 
@@ -57,24 +59,56 @@ def a_elemento_del_panel(e, archivo=None):
     if e['tipo'] == 'texto':
         return {'id': e['id'], 'type': 'text', 'text': e['texto'], 'color': e['color'], 'bg': e['fondo'],
                 'size': 24, 'speed': 40, 'duration': e['duracion'], 'enabled': True}
+    if e['tipo'] == 'reloj':
+        return {'id': e['id'], 'type': 'clock', 'color': e['color'], 'duration': e['duracion'], 'enabled': True}
     return {'id': e['id'], 'type': 'image', 'file': archivo, 'fit': 'contain', 'duration': e['duracion'], 'enabled': True}
 
 
 def lo_nuestro_ya_esta(actual, deseados):
-    """Si lo de fabOS en la lista del panel ya es lo deseado (mismo orden, mismos valores)."""
-    propios = [i for i in actual if str(i.get('id', '')).startswith(PREFIJO)]
-    if len(propios) != len(deseados):
+    """Si lo de fabOS en la lista del panel ya es lo deseado (mismos elementos, mismos valores)."""
+    propios = {str(i.get('id')): i for i in actual if str(i.get('id', '')).startswith(PREFIJO)}
+    if set(propios) != {d['id'] for d in deseados}:
         return False
-    for p, d in zip(propios, deseados):
-        claves = CLAVES_TEXTO if d['type'] == 'text' else CLAVES_IMAGEN
-        if any(p.get(k) != d.get(k) for k in claves) or p.get('id') != d['id']:
+    for d in deseados:
+        claves = {'text': CLAVES_TEXTO, 'clock': CLAVES_RELOJ}.get(d['type'], CLAVES_IMAGEN)
+        if any(propios[d['id']].get(k) != d.get(k) for k in claves):
             return False
     return True
 
 
 def fusionar(actual, deseados):
-    """Lo ajeno intacto y en su sitio; lo de fabOS, al final y como toca."""
-    return [i for i in actual if not str(i.get('id', '')).startswith(PREFIJO)] + deseados
+    """Lo ajeno intacto y en su sitio; lo de fabOS cambia donde esta y lo nuevo va al final."""
+    por_id, puestos, lista = {d['id']: d for d in deseados}, set(), []
+    for i in actual:
+        iden = str(i.get('id', ''))
+        if not iden.startswith(PREFIJO):
+            lista.append(i)
+        elif iden in por_id:
+            lista.append(por_id[iden])
+            puestos.add(iden)
+    return lista + [d for d in deseados if d['id'] not in puestos]
+
+
+def reordenar(lista, ids):
+    """La lista en el orden pedido; lo que no se nombra va detras, en su orden."""
+    posicion = {str(i): n for n, i in enumerate(ids)}
+    return sorted(lista, key=lambda i: posicion.get(str(i.get('id')), len(posicion)))
+
+
+def miniatura(datos):
+    """Una imagen chica para fabOS. Con Pillow se reduce; sin el, solo se manda si ya es pequena."""
+    try:
+        import io
+        from PIL import Image
+        with Image.open(io.BytesIO(datos)) as im:
+            im.seek(0)
+            im = im.convert('RGBA')
+            im.thumbnail((128, 128))
+            salida = io.BytesIO()
+            im.save(salida, 'PNG')
+            return salida.getvalue()
+    except Exception:
+        return datos if len(datos) <= 1_000_000 else None
 
 
 class Puente:
@@ -83,14 +117,16 @@ class Puente:
         self.clave = conf['clave']
         self.panel = conf.get('panel_url', 'http://127.0.0.1').rstrip('/')
         self.ruta_estado = conf.get('estado', '/var/lib/fabos-led/estado.json')
-        self.memoria = self._leer()  # archivo del panel -> {md5, nombre}
+        self.guardado = self._leer()
+        self.memoria = self.guardado.get('imagenes', {})  # archivo del panel -> {md5, nombre}
         self.reportado = None
+        self.hechas = set()  # subidas que aun no se le han contado a fabOS
 
     # ---- lo guardado entre vueltas -------------------------------------------------
     def _leer(self):
         try:
             with open(self.ruta_estado, encoding='utf-8') as f:
-                return json.load(f).get('imagenes', {})
+                return json.load(f)
         except (OSError, ValueError):
             return {}
 
@@ -98,7 +134,8 @@ class Puente:
         try:
             os.makedirs(os.path.dirname(self.ruta_estado) or '.', exist_ok=True)
             with open(self.ruta_estado, 'w', encoding='utf-8') as f:
-                json.dump({'imagenes': self.memoria}, f)
+                self.guardado['imagenes'] = self.memoria
+                json.dump(self.guardado, f)
         except OSError as e:
             log.warning('No se pudo guardar el estado: %s', e)
 
@@ -125,6 +162,11 @@ class Puente:
 
     def _imagen(self, e, medios):
         """Deja la imagen en el panel (si no esta o cambio) y dice con que nombre quedo."""
+        if e.get('medio'):  # ya esta en la biblioteca del panel: nada que subir
+            nombre = self.guardado.get('renombres', {}).get(e['medio'], e['medio'])
+            if nombre not in medios:
+                raise Fallo('La imagen %s no esta en el panel' % e['medio'])
+            return nombre
         archivo, md5 = e['archivo'], e['md5']
         guardada = self.memoria.get(archivo)
         if guardada and guardada['md5'] == md5 and guardada['nombre'] in medios:
@@ -141,6 +183,97 @@ class Puente:
         self.memoria[archivo] = {'md5': md5, 'nombre': guardados[0]}
         return guardados[0]
 
+    def _ajustes(self, pedido, estado):
+        """Brillo y paneles, y «reproducir ahora»: cada orden de fabOS se aplica una sola vez."""
+        aj = pedido.get('ajustes')
+        if aj and aj['huella'] != self.guardado.get('ajustes'):
+            cuerpo = {}
+            if 'brillo' in aj:
+                cuerpo['brightness'] = aj['brillo']
+            if 'brillos' in aj:
+                cuerpo['panel_brightness'] = aj['brillos']
+            if 'solo_panel' in aj:
+                actual = estado['config'].get('layout') or {}
+                cuerpo['layout'] = ({'mode': 'single', 'panel': aj['solo_panel'] - 1} if aj['solo_panel']
+                                    else {'mode': 'full', 'panel': actual.get('panel', 0)})
+            json_de(self.panel + '/api/settings', 'POST', json.dumps(cuerpo).encode(), {'Content-Type': 'application/json'})
+            self.guardado['ajustes'] = aj['huella']
+            log.info('Ajustes aplicados: %s', ', '.join(cuerpo))
+
+        orden = pedido.get('reproducir')
+        if orden and orden['n'] > self.guardado.get('reproducir', 0):
+            ids = {i.get('id') for i in estado['config']['playlist']}
+            if orden['id'] in ids:
+                pedir(self.panel + '/api/play/' + urllib.parse.quote(orden['id']), 'POST')
+                log.info('Mostrando ahora: %s', orden['id'])
+                self.guardado['reproducir'] = orden['n']  # si aun no esta en la lista, espera a la vuelta siguiente
+
+    def _subir(self, pedido, medios, errores):
+        """Imagenes que se subieron en fabOS y van a la biblioteca del panel (sin agregarlas a la lista)."""
+        for s in pedido.get('subir') or []:
+            nombre = s['nombre']
+            if nombre in medios or self.guardado.get('renombres', {}).get(nombre) in medios:
+                self.hechas.add(nombre)
+                continue
+            try:
+                datos = pedir(self.fabos + '/api/iot/led/subida?' + urllib.parse.urlencode({'nombre': nombre}),
+                              cabeceras=self._cabecera(), espera=120)
+                if hashlib.md5(datos).hexdigest() != s['md5']:
+                    raise Fallo('El archivo %s llego incompleto' % nombre)
+                cuerpo, cab = multipart(nombre, datos)
+                guardados = json_de(self.panel + '/api/upload', 'POST', cuerpo, cab, espera=180).get('saved') or []
+                if not guardados:
+                    raise Fallo('El panel no acepto %s' % nombre)
+                medios.add(guardados[0])
+                self.guardado.setdefault('renombres', {})[nombre] = guardados[0]
+                self.hechas.add(nombre)
+                log.info('Subido a la biblioteca: %s', guardados[0])
+            except (Fallo, OSError, ValueError) as ex:
+                errores.append(str(ex))
+
+    def _borrar(self, pedido, estado):
+        """Archivos de la biblioteca que fabOS pidio borrar. Nunca uno que la lista este usando."""
+        usados = {i.get('file') for i in estado['config']['playlist'] if i.get('type') == 'image'}
+        medios = {m['name'] for m in estado.get('media', [])}
+        for nombre in pedido.get('borrar') or []:
+            if nombre in medios and nombre not in usados and not nombre.startswith(PREFIJO):
+                pedir(self.panel + '/api/media/' + urllib.parse.quote(nombre), 'DELETE')
+                log.info('Borrado de la biblioteca: %s', nombre)
+
+    def contar_el_panel(self):
+        """Le cuenta a fabOS que se ve en el panel: su lista, su biblioteca y una foto."""
+        e = self.estado_del_panel()
+        c = e['config']
+        lista = []
+        for i in c['playlist']:
+            nombre = {'text': i.get('text'), 'image': i.get('file')}.get(i.get('type'), 'Reloj y fecha')
+            lista.append({'id': str(i.get('id')), 'tipo': i.get('type', ''), 'nombre': nombre, 'duracion': i.get('duration'),
+                          'activo': i.get('enabled', True)})
+        actual = next((i for i in lista if i['id'] == str(e.get('current'))), None)
+        informe = {'ahora': actual and actual['nombre'], 'actual': actual and actual['id'], 'lista': lista,
+                   'medios': [m['name'] for m in e.get('media', [])], 'subidas_hechas': sorted(self.hechas),
+                   'medios_info': [{'name': m['name'], 'mtime': m.get('mtime'), 'size': m.get('size')} for m in e.get('media', [])], 'brillo': c.get('brightness'),
+                   'brillos': c.get('panel_brightness'), 'solo_panel': (c['layout']['panel'] + 1) if (c.get('layout') or {}).get('mode') == 'single' else 0}
+        try:
+            informe['vista'] = base64.b64encode(pedir(self.panel + '/api/preview.png')).decode()
+        except OSError:
+            pass  # sin foto este rato; el resto se cuenta igual
+        r = json_de(self.fabos + '/api/iot/led/reporte', 'POST', json.dumps({k: v for k, v in informe.items() if v is not None}).encode(),
+                    {**self._cabecera(), 'Content-Type': 'application/json'})
+        self.hechas.clear()
+        info = {m['name']: m for m in informe['medios_info']}
+        for nombre in (r or {}).get('faltan', []):  # las miniaturas que fabOS aun no tiene
+            if nombre not in info:
+                continue
+            try:
+                chica = miniatura(pedir(self.panel + '/media/' + urllib.parse.quote(nombre), espera=60))
+                if chica:
+                    consulta = urllib.parse.urlencode({'nombre': nombre, 'mtime': info[nombre].get('mtime') or 0})
+                    pedir(self.fabos + '/api/iot/led/medio?' + consulta, 'POST', chica,
+                          {**self._cabecera(), 'Content-Type': 'application/octet-stream'}, espera=60)
+            except OSError as ex:
+                log.warning('Miniatura de %s: %s', nombre, ex)
+
     def ciclo(self):
         """Una vuelta: preguntar, poner lo que falte, contar. Nunca deja el panel a medias."""
         try:
@@ -155,6 +288,7 @@ class Puente:
             lista = estado['config']['playlist']
             medios = {m['name'] for m in estado.get('media', [])}
 
+            self._subir(pedido, medios, errores)
             deseados = []
             for e in pedido['elementos']:
                 try:
@@ -162,8 +296,13 @@ class Puente:
                 except (Fallo, OSError, ValueError) as ex:
                     errores.append(str(ex))  # ese elemento no entra; los demas si
 
-            if not lo_nuestro_ya_esta(lista, deseados):
-                json_de(self.panel + '/api/playlist', 'PUT', json.dumps(fusionar(lista, deseados)).encode(),
+            nueva = fusionar(lista, deseados)
+            orden = pedido.get('orden')
+            if orden and orden['huella'] != self.guardado.get('orden'):
+                nueva = reordenar(nueva, orden['ids'])
+                self.guardado['orden'] = orden['huella']
+            if not lo_nuestro_ya_esta(lista, deseados) or [i.get('id') for i in nueva] != [i.get('id') for i in lista]:
+                json_de(self.panel + '/api/playlist', 'PUT', json.dumps(nueva).encode(),
                         {'Content-Type': 'application/json'})
                 log.info('Panel actualizado: %d elemento(s) de fabOS', len(deseados))
 
@@ -171,6 +310,8 @@ class Puente:
             for nombre in sorted(m for m in medios if m.startswith(PREFIJO) and m not in en_uso):
                 pedir(self.panel + '/api/media/' + urllib.parse.quote(nombre), 'DELETE')
                 self.memoria = {k: v for k, v in self.memoria.items() if v['nombre'] != nombre}
+            self._ajustes(pedido, estado)
+            self._borrar(pedido, estado)
             self._guardar()
         except (Fallo, OSError, ValueError, KeyError) as e:
             errores.append(str(e))
@@ -178,7 +319,8 @@ class Puente:
 
         try:
             self.reportar(None if errores else huella, '; '.join(errores) or None)
-        except (OSError, ValueError) as e:
+            self.contar_el_panel()
+        except (Fallo, OSError, ValueError, KeyError) as e:
             log.warning('No se pudo contar a fabOS: %s', e)
 
 
