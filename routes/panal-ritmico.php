@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PanalModelosController;
 use App\Http\Controllers\PanalRitmicoController;
 use App\Http\Middleware\SoloAdministradoresPanal;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +14,26 @@ use Illuminate\Support\Facades\Route;
  */
 Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritmico')->name('panal.')->group(function () {
     Route::get('/', [PanalRitmicoController::class, 'index'])->name('index');
+
+    // «Modelos del mundo»: los .glb que reemplazan a los objetos de la pista y los temas que los agrupan.
+    // Van antes que las rutas de canciones para que «modelos» y «temas» no se tomen por el id de una canción.
+    Route::post('/modelos', [PanalModelosController::class, 'store'])
+        ->middleware('throttle:30,60')->name('modelos.store');
+    Route::get('/modelos/{modelo}/archivo', [PanalModelosController::class, 'archivo'])
+        ->whereNumber('modelo')->name('modelos.archivo');
+    Route::patch('/modelos/{modelo}', [PanalModelosController::class, 'renombrar'])
+        ->whereNumber('modelo')->middleware('throttle:60,60')->name('modelos.renombrar');
+    Route::delete('/modelos/{modelo}', [PanalModelosController::class, 'destroy'])
+        ->whereNumber('modelo')->name('modelos.destroy');
+    Route::post('/temas', [PanalModelosController::class, 'crearTema'])
+        ->middleware('throttle:30,60')->name('temas.store');
+    Route::put('/temas/{tema}', [PanalModelosController::class, 'guardarTema'])
+        ->whereNumber('tema')->middleware('throttle:120,60')->name('temas.guardar');
+    Route::post('/temas/{tema}/visibilidad', [PanalModelosController::class, 'visibilidadTema'])
+        ->whereNumber('tema')->middleware('throttle:60,60')->name('temas.visibilidad');
+    Route::delete('/temas/{tema}', [PanalModelosController::class, 'borrarTema'])
+        ->whereNumber('tema')->name('temas.destroy');
+
     // Buscador de Spotify para rellenar título y artista (no baja audio).
     Route::get('/buscar', [PanalRitmicoController::class, 'buscar'])
         ->middleware('throttle:30,1')->name('buscar');

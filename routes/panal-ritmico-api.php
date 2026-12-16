@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\PanalCatalogoController;
+use App\Http\Controllers\Api\PanalTemasController;
 use App\Http\Middleware\AutenticarVisorPanal;
 use Illuminate\Support\Facades\Route;
 
@@ -19,4 +20,10 @@ Route::prefix('panal')->name('api.panal.')->middleware(['throttle:120,1', Autent
         ->where('dificultad', 'normal|dificil')->name('nivel');
     Route::get('/canciones/{cancion}/portada', [PanalCatalogoController::class, 'portada'])->name('portada');
     Route::get('/canciones/{cancion}/audio', [PanalCatalogoController::class, 'audio'])->name('audio');
+
+    // Temas de pista: los modelos que reemplazan a abejas, espinas y bombas (el jugador elige en el menú).
+    Route::get('/temas', [PanalTemasController::class, 'index'])->name('temas');
+    Route::get('/temas/{tema}', [PanalTemasController::class, 'tema'])->name('tema');
+    Route::get('/temas/{tema}/modelos/{archivo}', [PanalTemasController::class, 'modelo'])
+        ->where('archivo', 'modelo_[0-9]+_[0-9a-f]{8}\\.glb')->name('tema.modelo');
 });

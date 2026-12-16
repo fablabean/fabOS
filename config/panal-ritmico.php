@@ -42,4 +42,9 @@ return [
     // Disco privado: nada de esto se sirve directo, se pide por la aplicación.
     'disco' => 'local',
     'carpeta' => 'panal-ritmico',
+
+    // Modelos del mundo: los .glb que reemplazan a las abejas, espinas y bombas de la pista.
+    // Límites pensados para el Quest: un objeto de la pista se repite muchas veces en pantalla.
+    'modelos_max_kb' => 10240, // 10 MB
+    'modelos_max_triangulos' => 20000, // el mismo límite que aplica el juego (TemaPista.maxTriangulos)
 ];

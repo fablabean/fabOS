@@ -46,22 +46,82 @@
         #panal-editar::backdrop{background:rgba(0,0,0,.55)}
         #panal-editar .panal-acciones{justify-content:flex-end}
         #ed-res{display:flex;flex-direction:column;gap:.3rem;max-height:14rem;overflow:auto}
+        .panal-secciones{display:flex;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
+        .panal-seccion{flex:1;min-width:13rem;padding:.8rem 1rem;border:2px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;text-align:left}
+        .panal-seccion small{display:block;font-weight:400;font-size:.8rem;color:var(--muted)}
+        .panal-seccion[aria-current="true"]{border-color:var(--accent);color:var(--accent)}
+        model-viewer{display:block;width:100%;height:180px;background:var(--rule);border-radius:8px;--poster-color:transparent}
+        .mod-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.9rem}
+        .mod-tarjeta{border:1px solid var(--rule);border-radius:10px;padding:.6rem;display:flex;flex-direction:column;gap:.35rem}
+        .mod-tarjeta .panal-acciones{margin-top:auto}
+        .mod-tarjeta details form{display:flex;gap:.3rem;margin-top:.3rem}
+        .mod-tarjeta details input{flex:1;min-width:0}
+        .mod-etiqueta{font-size:.78rem;padding:.05rem .5rem;border:1px solid var(--rule);border-radius:999px;color:var(--muted)}
+        .mod-elegido{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:.8rem}
+        .mod-elegido model-viewer{width:220px;height:220px;flex:none}
+        .mod-elegido .campos{flex:1;min-width:14rem;display:flex;flex-direction:column;gap:.45rem}
+        .tema-cuerpo{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start}
+        .tema-objetos{flex:1;min-width:min(100%,30rem);display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:.6rem}
+        .tema-objeto{border:1px solid var(--rule);border-radius:8px;padding:.4rem .6rem .6rem;margin:0;min-width:0}
+        .tema-objeto legend{font-weight:700;padding:0 .3rem}
+        .tema-objeto.activa{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+        .tema-fila{display:flex;gap:.35rem;align-items:center}
+        .tema-fila select{flex:1;min-width:0}
+        .tema-ajustes{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem;margin-top:.45rem}
+        .tema-ajustes label{display:flex;flex-direction:column;font-size:.75rem;color:var(--muted);gap:.1rem}
+        .tema-ajustes input{width:100%;min-width:0;padding:.3rem .4rem}
+        .tema-tenir{display:flex;gap:.4rem;align-items:center;font-size:.85rem;margin-top:.45rem}
+        .tema-tenir input{width:auto}
+        .tema-previa{width:240px;flex:none;position:sticky;top:1rem}
+        .tema-previa model-viewer{height:240px}
+        .tema-cabeza{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem}
+        .tema-cabeza input{font-size:1.1rem;font-weight:700;flex:1;min-width:12rem}
 </style>
 
     <h1>Panal Rítmico</h1>
+
+    {{-- Dos secciones en la misma página: las canciones y los modelos que se ven en la pista. --}}
+    <nav class="panal-secciones" aria-label="Partes de Panal Rítmico">
+        <button type="button" class="panal-seccion" data-seccion="canciones" data-ir="subir">
+            🎵 Canciones <small>{{ $canciones->count() }} {{ $canciones->count() === 1 ? 'canción' : 'canciones' }}</small>
+        </button>
+        <button type="button" class="panal-seccion" data-seccion="mundo" data-ir="modelos">
+            🧊 Modelos del mundo <small>{{ $modelos->count() }} {{ $modelos->count() === 1 ? 'modelo' : 'modelos' }} · {{ $temas->count() }} {{ $temas->count() === 1 ? 'tema' : 'temas' }}</small>
+        </button>
+    </nav>
+
+    <div data-de-seccion="canciones">
     <p class="help">
         Sube canciones y se convierten en niveles del juego de las gafas. Al terminar, las verás aquí como «Listo».
         Esta página es solo para administradores.
         Formatos: {{ strtoupper(implode(', ', $formatos)) }} (máximo {{ $maxMb }} MB cada una, hasta 10 a la vez).
     </p>
 
-    <div class="panal-tabs" role="tablist" aria-label="Secciones de Panal Rítmico">
-        <button type="button" class="panal-tab" role="tab" id="pestana-subir" aria-controls="tab-subir" aria-selected="true" data-tab="subir">
+    <div class="panal-tabs" role="tablist" aria-label="Canciones">
+        <button type="button" class="panal-tab" role="tab" id="pestana-subir" aria-controls="tab-subir" aria-selected="true" data-tab="subir" data-seccion="canciones">
             Subir
         </button>
-        <button type="button" class="panal-tab" role="tab" id="pestana-canciones" aria-controls="tab-canciones" aria-selected="false" data-tab="canciones">
+        <button type="button" class="panal-tab" role="tab" id="pestana-canciones" aria-controls="tab-canciones" aria-selected="false" data-tab="canciones" data-seccion="canciones">
             Canciones <small id="cuenta-canciones">{{ $canciones->count() }}</small>
         </button>
+    </div>
+    </div>
+
+    <div data-de-seccion="mundo" hidden>
+    <p class="help">
+        Los objetos que bajan por la pista (abejas, espinas y bombas) se pueden cambiar por modelos 3D propios.
+        Sube los modelos y arma con ellos un <strong>tema</strong>; en el juego, cada jugador elige el tema en el menú.
+        Lo que un tema no cambie se ve como siempre.
+    </p>
+
+    <div class="panal-tabs" role="tablist" aria-label="Modelos del mundo">
+        <button type="button" class="panal-tab" role="tab" id="pestana-modelos" aria-controls="tab-modelos" aria-selected="false" data-tab="modelos" data-seccion="mundo">
+            Modelos <small>{{ $modelos->count() }}</small>
+        </button>
+        <button type="button" class="panal-tab" role="tab" id="pestana-temas" aria-controls="tab-temas" aria-selected="false" data-tab="temas" data-seccion="mundo">
+            Temas <small>{{ $temas->count() }}</small>
+        </button>
+    </div>
     </div>
 
     <div id="tab-subir" role="tabpanel" aria-labelledby="pestana-subir">
@@ -128,6 +188,8 @@
     </div>
     </div>
 
+    @include('panal-ritmico._mundo')
+
     {{-- Editar una canción ya cargada. Está fuera de la lista porque la lista se redibuja sola cada 5 s. --}}
     <dialog id="panal-editar" aria-labelledby="ed-titulo-h">
         <form method="dialog" id="ed-form" style="display:flex;flex-direction:column;gap:.6rem;min-width:min(30rem,85vw)">
@@ -180,24 +242,36 @@
             audio.play().catch(function () { reposo(); });
         });
 
-        // ---------- pestañas: «Subir» y «Canciones» ----------
+        // ---------- secciones («Canciones» y «Modelos del mundo») y sus pestañas ----------
         var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
+        var secciones = Array.prototype.slice.call(document.querySelectorAll('.panal-seccion'));
         function ir(nombre, guardar) {
+            var destino = null;
+            var m = /^tema-(\d+)$/.exec(nombre || '');
+            if (m && $(nombre)) { destino = $(nombre); nombre = 'temas'; }
             if (!document.getElementById('tab-' + nombre)) { nombre = 'subir'; }
             audio.pause(); reposo(); // al cambiar de sección se calla lo que suena
+            var seccion = 'canciones';
             pestanas.forEach(function (t) {
                 var activa = t.dataset.tab === nombre;
+                if (activa) { seccion = t.dataset.seccion; }
                 t.setAttribute('aria-selected', activa ? 'true' : 'false');
                 t.tabIndex = activa ? 0 : -1;
                 $('tab-' + t.dataset.tab).hidden = !activa;
             });
-            if (guardar) { history.replaceState(null, '', nombre === 'subir' ? location.pathname + location.search : '#' + nombre); }
+            secciones.forEach(function (b) { b.setAttribute('aria-current', b.dataset.seccion === seccion ? 'true' : 'false'); });
+            document.querySelectorAll('[data-de-seccion]').forEach(function (d) { d.hidden = d.dataset.deSeccion !== seccion; });
+            if (seccion === 'mundo') { abrirMundo(); }
+            if (guardar) { history.replaceState(null, '', nombre === 'subir' ? location.pathname + location.search : '#' + (destino ? destino.id : nombre)); }
+            if (destino) { setTimeout(function () { destino.scrollIntoView({block: 'start'}); }, 0); }
         }
-        pestanas.forEach(function (t, i) {
+        pestanas.forEach(function (t) {
             t.addEventListener('click', function () { ir(t.dataset.tab, true); });
             t.addEventListener('keydown', function (e) {
                 if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
-                var otra = pestanas[(i + (e.key === 'ArrowRight' ? 1 : pestanas.length - 1)) % pestanas.length];
+                var hermanas = pestanas.filter(function (o) { return o.dataset.seccion === t.dataset.seccion; });
+                var i = hermanas.indexOf(t);
+                var otra = hermanas[(i + (e.key === 'ArrowRight' ? 1 : hermanas.length - 1)) % hermanas.length];
                 ir(otra.dataset.tab, true); otra.focus();
             });
         });
@@ -205,7 +279,107 @@
             var l = e.target.closest('[data-ir]');
             if (l) { e.preventDefault(); ir(l.dataset.ir, true); window.scrollTo(0, 0); }
         });
+
+        // ---------- Modelos del mundo ----------
+        // <model-viewer> (vista previa 3D) solo se descarga al abrir esta sección.
+        var mundoAbierto = false;
+        function abrirMundo() {
+            if (mundoAbierto) { return; }
+            mundoAbierto = true;
+            var s = document.createElement('script');
+            s.type = 'module';
+            s.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
+            document.head.appendChild(s);
+            document.querySelectorAll('model-viewer[data-src]').forEach(function (mv) { mv.setAttribute('src', mv.dataset.src); });
+            document.querySelectorAll('[data-tema]').forEach(prepararTema);
+        }
+
+        var MOD_MAX = {{ (int) $modelosMaxMb }} * 1024 * 1024;
+        var URL_MODELOS = @json(route('panal.modelos.store'));
+        var modArchivo = null, modUrl = null;
+        function modError(msg) { var e = $('mod-error'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
+        function modElegir(f) {
+            modError(''); $('mod-ok').style.display = 'none';
+            if (!f) { return; }
+            if (!/\.glb$/i.test(f.name)) { modError('«' + f.name + '» no es un .glb. Exporta el modelo como glTF binario (.glb).'); return; }
+            if (f.size > MOD_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosMaxMb }} MB).'); return; }
+            modArchivo = f;
+            if (modUrl) { URL.revokeObjectURL(modUrl); }
+            modUrl = URL.createObjectURL(f);
+            $('mod-previa').setAttribute('src', modUrl);
+            $('mod-nombre').value = f.name.replace(/\.glb$/i, '').replace(/[_-]+/g, ' ').trim();
+            $('mod-info').textContent = f.name + ' · ' + (f.size / 1024 / 1024).toFixed(1) + ' MB. Gíralo con el ratón para revisarlo antes de subir.';
+            $('mod-elegido').hidden = false;
+        }
+        function modCancelar() {
+            modArchivo = null; $('mod-elegido').hidden = true; $('mod-archivo').value = '';
+            if (modUrl) { URL.revokeObjectURL(modUrl); modUrl = null; }
+            $('mod-previa').removeAttribute('src');
+        }
+        $('mod-archivo').addEventListener('change', function () { modElegir(this.files[0]); });
+        ['dragenter', 'dragover'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.add('sobre'); }); });
+        ['dragleave', 'drop'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.remove('sobre'); }); });
+        $('mod-zona').addEventListener('drop', function (e) { modElegir(e.dataTransfer.files[0]); });
+        $('mod-cancelar').addEventListener('click', modCancelar);
+        $('mod-subir').addEventListener('click', function () {
+            if (!modArchivo) { return; }
+            var datos = new FormData();
+            datos.append('archivo', modArchivo);
+            datos.append('nombre', $('mod-nombre').value);
+            var x = new XMLHttpRequest(), barra = $('mod-barra'), boton = this;
+            boton.disabled = true; modError(''); barra.style.display = 'block';
+            x.open('POST', URL_MODELOS);
+            x.setRequestHeader('X-CSRF-TOKEN', CSRF);
+            x.setRequestHeader('Accept', 'application/json');
+            x.upload.onprogress = function (e) { if (e.lengthComputable) { barra.firstElementChild.style.width = (100 * e.loaded / e.total) + '%'; } };
+            x.onloadend = function () {
+                boton.disabled = false; barra.style.display = 'none'; barra.firstElementChild.style.width = '0';
+                var r = {}; try { r = JSON.parse(x.responseText); } catch (err) {}
+                if (x.status === 201) {
+                    $('mod-ok').textContent = r.mensaje + ' Recargando…'; $('mod-ok').style.display = '';
+                    modCancelar();
+                    location.hash = 'modelos'; location.reload();
+                    return;
+                }
+                var errores = r.errors ? Object.keys(r.errors).map(function (k) { return r.errors[k][0]; }) : [];
+                modError(errores[0] || r.message || (x.status === 413 ? 'El archivo pesa demasiado para el servidor.' : 'No se pudo subir el modelo (error ' + x.status + ').'));
+            };
+            x.send(datos);
+        });
+
+        // Vista previa de cada tema: muestra el modelo de la fila elegida con su rotación y su giro.
+        function prepararTema(caja) {
+            var visor = caja.querySelector('[data-previa]'), texto = caja.querySelector('[data-previa-texto]'), actual = null;
+            function valor(fila, campo) { var c = fila.querySelector('[data-campo="' + campo + '"]'); return c ? (parseFloat(c.value) || 0) : 0; }
+            function mostrar(fila) {
+                caja.querySelectorAll('[data-rol]').forEach(function (f) { f.classList.toggle('activa', f === fila); });
+                actual = fila;
+                var sel = fila.querySelector('[data-campo="modelo"]'), op = sel.options[sel.selectedIndex];
+                var nombreObjeto = fila.querySelector('legend').textContent.trim();
+                if (!op || !op.value) {
+                    visor.removeAttribute('src');
+                    texto.textContent = nombreObjeto + ': se ve como siempre.';
+                    return;
+                }
+                if (visor.getAttribute('src') !== op.dataset.url) { visor.setAttribute('src', op.dataset.url); }
+                // model-viewer: orientation = «balanceo cabeceo guiñada» (Z, X, Y), en grados.
+                visor.setAttribute('orientation', valor(fila, 'rot_z') + 'deg ' + valor(fila, 'rot_x') + 'deg ' + valor(fila, 'rot_y') + 'deg');
+                var giro = valor(fila, 'girar');
+                if (giro) { visor.setAttribute('auto-rotate', ''); visor.setAttribute('auto-rotate-delay', '0'); visor.setAttribute('rotation-per-second', giro + 'deg'); }
+                else { visor.removeAttribute('auto-rotate'); }
+                texto.textContent = nombreObjeto + ': ' + op.textContent.trim() + (fila.querySelector('[data-campo="tenir"]').checked ? ' (teñido del color del carril en el juego)' : '') + '.';
+            }
+            caja.querySelectorAll('[data-rol]').forEach(function (fila) {
+                fila.querySelector('[data-ver]').addEventListener('click', function () { mostrar(fila); });
+                fila.addEventListener('change', function () { mostrar(fila); });
+                fila.addEventListener('input', function () { if (actual === fila) { mostrar(fila); } });
+            });
+            var primera = Array.prototype.find.call(caja.querySelectorAll('[data-rol]'), function (f) { return f.querySelector('[data-campo="modelo"]').value; });
+            if (primera) { mostrar(primera); }
+        }
+
         ir(location.hash.replace('#', ''), false);
+        window.addEventListener('hashchange', function () { ir(location.hash.replace('#', ''), false); });
 
         // ---------- subida de varias canciones ----------
         var items = [], zona = $('panal-zona'), entrada = $('panal-archivos');

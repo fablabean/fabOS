@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Jobs\ProcesarCancionPanal;
 use App\Models\PanalCancion;
+use App\Models\PanalModelo;
+use App\Models\PanalTema;
 use App\Services\PanalRitmico\BuscadorSpotify;
 use App\Services\PanalRitmico\PortadaPropia;
 use App\Services\PanalRitmico\ProcesadorDeCanciones;
@@ -30,6 +32,12 @@ class PanalRitmicoController extends Controller
             'canciones' => $this->todas(),
             'formatos'  => config('panal-ritmico.formatos'),
             'maxMb'     => intdiv(config('panal-ritmico.max_kb'), 1024),
+            // Sección «Modelos del mundo» (ver PanalModelosController).
+            'modelos'   => PanalModelo::with('user')->withCount('usos')->latest()->get(),
+            'temas'     => PanalTema::with('objetos.modelo')->orderBy('nombre')->get(),
+            'roles'     => PanalTema::ROLES,
+            'modelosMaxMb'  => intdiv((int) config('panal-ritmico.modelos_max_kb'), 1024),
+            'modelosMaxTri' => (int) config('panal-ritmico.modelos_max_triangulos'),
         ]);
     }
 
