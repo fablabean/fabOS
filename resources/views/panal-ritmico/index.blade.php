@@ -60,22 +60,49 @@
         .mod-elegido{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:.8rem}
         .mod-elegido model-viewer{width:220px;height:220px;flex:none}
         .mod-elegido .campos{flex:1;min-width:14rem;display:flex;flex-direction:column;gap:.45rem}
-        .tema-cuerpo{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start}
-        .tema-objetos{flex:1;min-width:min(100%,30rem);display:grid;grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr));gap:.6rem}
-        .tema-objeto{border:1px solid var(--rule);border-radius:8px;padding:.4rem .6rem .6rem;margin:0;min-width:0}
-        .tema-objeto legend{font-weight:700;padding:0 .3rem}
-        .tema-objeto.activa{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-        .tema-fila{display:flex;gap:.35rem;align-items:center}
-        .tema-fila select{flex:1;min-width:0}
-        .tema-ajustes{display:grid;grid-template-columns:repeat(3,1fr);gap:.35rem;margin-top:.45rem}
-        .tema-ajustes label{display:flex;flex-direction:column;font-size:.75rem;color:var(--muted);gap:.1rem}
-        .tema-ajustes input{width:100%;min-width:0;padding:.3rem .4rem}
-        .tema-tenir{display:flex;gap:.4rem;align-items:center;font-size:.85rem;margin-top:.45rem}
-        .tema-tenir input{width:auto}
-        .tema-previa{width:240px;flex:none;position:sticky;top:1rem}
-        .tema-previa model-viewer{height:240px}
-        .tema-cabeza{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem}
-        .tema-cabeza input{font-size:1.1rem;font-weight:700;flex:1;min-width:12rem}
+        .tema-pasos{margin:.2rem 0 .4rem;padding-left:1.3rem;line-height:1.6}
+        .tema-cabeza{display:flex;gap:.8rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.9rem}
+        .tema-nombre{display:flex;flex-direction:column;flex:1;min-width:14rem}
+        .tema-nombre .help{margin:0}
+        .tema-nombre input{font-size:1.15rem;font-weight:700}
+        .tema-objetos{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:.7rem}
+        .tema-objeto{border:1px solid var(--rule);border-radius:10px;padding:.6rem;display:flex;flex-direction:column;gap:.45rem;min-width:0;background:var(--surface)}
+        .tema-objeto.cambiado{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+        .tema-objeto-cabeza{display:flex;gap:.5rem;align-items:center}
+        .tema-objeto-cabeza small{display:block;color:var(--muted);font-size:.78rem;line-height:1.2}
+        .tema-icono{font-size:1.5rem;line-height:1}
+        .tema-vista{position:relative;height:150px;border-radius:8px;overflow:hidden;background:var(--rule)}
+        .tema-vista model-viewer{height:150px;border-radius:0}
+        .tema-defecto{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted)}
+        .tema-defecto span{font-size:3rem;opacity:.75}
+        .tema-objeto select{width:100%}
+        .tema-acciones{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+        .tema-resumen{font-size:.78rem;color:var(--muted)}
+        .tema-pie{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-top:1rem;padding:.2rem 0}
+        .tema-guardar{font-size:1.05rem;padding:.6rem 1.4rem}
+        .tema-extra{margin-top:.2rem;padding-top:.6rem;border-top:1px solid var(--rule)}
+        button.secundario{background:transparent;color:var(--ink);border:1px solid var(--rule)}
+        button.secundario:hover{border-color:var(--accent);color:var(--accent)}
+        button.peligro{color:var(--bad)}
+        button:disabled{opacity:.45;cursor:not-allowed}
+        #tema-ajustes{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:12px;padding:1.2rem;width:min(52rem,94vw);max-height:92vh;overflow:auto}
+        #tema-ajustes::backdrop{background:rgba(0,0,0,.55)}
+        .aj-cuerpo{display:flex;flex-direction:column;gap:.8rem}
+        .aj-columnas{display:flex;gap:1rem;flex-wrap:wrap}
+        #aj-vista{flex:1;min-width:16rem;height:320px}
+        .aj-controles{flex:1;min-width:17rem;display:flex;flex-direction:column;gap:.6rem}
+        .aj-controles fieldset{border:1px solid var(--rule);border-radius:8px;margin:0;padding:.4rem .7rem .6rem}
+        .aj-controles legend{font-weight:700;padding:0 .3rem}
+        .aj-giros{display:grid;grid-template-columns:1fr auto auto 3rem;gap:.3rem .4rem;align-items:center;font-size:.9rem}
+        .aj-giros button{padding:.25rem .5rem}
+        .aj-giros output{text-align:right;color:var(--muted);font-size:.85rem}
+        .aj-check{display:flex;gap:.45rem;align-items:center}
+        .aj-check input{width:auto}
+        .aj-rango{display:grid;grid-template-columns:5rem 1fr 3.2rem;gap:.5rem;align-items:center;margin-top:.4rem}
+        .aj-rango output{text-align:right;color:var(--muted);font-size:.85rem}
+        .aj-controles details summary{cursor:pointer;color:var(--muted)}
+        .aj-check,.aj-rango,.tema-nombre{text-transform:none;letter-spacing:normal;font-family:inherit;font-size:.95rem;color:var(--ink)}
+        .tema-acciones button,.tema-extra button{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
 </style>
 
     <h1>Panal Rítmico</h1>
@@ -291,7 +318,7 @@
             s.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
             document.head.appendChild(s);
             document.querySelectorAll('model-viewer[data-src]').forEach(function (mv) { mv.setAttribute('src', mv.dataset.src); });
-            document.querySelectorAll('[data-tema]').forEach(prepararTema);
+            document.querySelectorAll('[data-tema-pista]').forEach(prepararTema);
         }
 
         var MOD_MAX = {{ (int) $modelosMaxMb }} * 1024 * 1024;
@@ -347,36 +374,96 @@
             x.send(datos);
         });
 
-        // Vista previa de cada tema: muestra el modelo de la fila elegida con su rotación y su giro.
-        function prepararTema(caja) {
-            var visor = caja.querySelector('[data-previa]'), texto = caja.querySelector('[data-previa-texto]'), actual = null;
-            function valor(fila, campo) { var c = fila.querySelector('[data-campo="' + campo + '"]'); return c ? (parseFloat(c.value) || 0) : 0; }
-            function mostrar(fila) {
-                caja.querySelectorAll('[data-rol]').forEach(function (f) { f.classList.toggle('activa', f === fila); });
-                actual = fila;
-                var sel = fila.querySelector('[data-campo="modelo"]'), op = sel.options[sel.selectedIndex];
-                var nombreObjeto = fila.querySelector('legend').textContent.trim();
-                if (!op || !op.value) {
-                    visor.removeAttribute('src');
-                    texto.textContent = nombreObjeto + ': se ve como siempre.';
-                    return;
-                }
-                if (visor.getAttribute('src') !== op.dataset.url) { visor.setAttribute('src', op.dataset.url); }
-                // model-viewer: orientation = «balanceo cabeceo guiñada» (Z, X, Y), en grados.
-                visor.setAttribute('orientation', valor(fila, 'rot_z') + 'deg ' + valor(fila, 'rot_x') + 'deg ' + valor(fila, 'rot_y') + 'deg');
-                var giro = valor(fila, 'girar');
-                if (giro) { visor.setAttribute('auto-rotate', ''); visor.setAttribute('auto-rotate-delay', '0'); visor.setAttribute('rotation-per-second', giro + 'deg'); }
-                else { visor.removeAttribute('auto-rotate'); }
-                texto.textContent = nombreObjeto + ': ' + op.textContent.trim() + (fila.querySelector('[data-campo="tenir"]').checked ? ' (teñido del color del carril en el juego)' : '') + '.';
-            }
-            caja.querySelectorAll('[data-rol]').forEach(function (fila) {
-                fila.querySelector('[data-ver]').addEventListener('click', function () { mostrar(fila); });
-                fila.addEventListener('change', function () { mostrar(fila); });
-                fila.addEventListener('input', function () { if (actual === fila) { mostrar(fila); } });
-            });
-            var primera = Array.prototype.find.call(caja.querySelectorAll('[data-rol]'), function (f) { return f.querySelector('[data-campo="modelo"]').value; });
-            if (primera) { mostrar(primera); }
+        // ---------- temas: tarjeta por objeto y ventana «Ajustar» ----------
+        function num(caja, campo) { var c = caja.querySelector('[data-campo="' + campo + '"]'); return c ? (parseFloat(c.value) || 0) : 0; }
+        function poner(caja, campo, v) { var c = caja.querySelector('[data-campo="' + campo + '"]'); if (c) { c.value = v; } }
+        // model-viewer: orientation = «balanceo cabeceo guiñada» (Z, X, Y), en grados.
+        function orientar(visor, caja) { visor.setAttribute('orientation', num(caja, 'rot_z') + 'deg ' + num(caja, 'rot_x') + 'deg ' + num(caja, 'rot_y') + 'deg'); }
+        function girarVisor(visor, gs) {
+            if (gs) { visor.setAttribute('auto-rotate', ''); visor.setAttribute('auto-rotate-delay', '0'); visor.setAttribute('rotation-per-second', gs + 'deg'); }
+            else { visor.removeAttribute('auto-rotate'); }
         }
+        function urlDe(caja) { var s = caja.querySelector('[data-campo="modelo"]'), o = s.options[s.selectedIndex]; return o && o.value ? o.dataset.url : ''; }
+
+        function pintarObjeto(caja) {
+            var url = urlDe(caja), visor = caja.querySelector('[data-vista]');
+            caja.querySelector('[data-defecto]').hidden = !!url;
+            visor.hidden = !url;
+            caja.querySelector('[data-ajustar]').disabled = !url;
+            caja.classList.toggle('cambiado', !!url);
+            if (url) {
+                if (visor.getAttribute('src') !== url) { visor.setAttribute('src', url); }
+                orientar(visor, caja);
+                girarVisor(visor, num(caja, 'girar'));
+            } else { visor.removeAttribute('src'); }
+            var partes = [];
+            if (url) {
+                if (num(caja, 'rot_x') || num(caja, 'rot_y') || num(caja, 'rot_z')) { partes.push('girado'); }
+                if (num(caja, 'girar')) { partes.push('da vueltas'); }
+                if (num(caja, 'tenir') > 0) { partes.push('color del carril'); }
+                var e = num(caja, 'escala');
+                if (e && Math.abs(e - 1) > 0.001) { partes.push('tamaño ' + Math.round(e * 100) + ' %'); }
+                if (num(caja, 'altura')) { partes.push('altura movida'); }
+            }
+            caja.querySelector('[data-resumen]').textContent = partes.join(' · ');
+        }
+
+        function prepararTema(tema) {
+            var form = tema.querySelector('[data-tema-form]'), aviso = tema.querySelector('[data-sin-guardar]');
+            function sucio() { aviso.hidden = false; form.dataset.sucio = '1'; }
+            tema.querySelectorAll('.tema-objeto').forEach(function (caja) {
+                pintarObjeto(caja);
+                caja.querySelector('[data-campo="modelo"]').addEventListener('change', function () { pintarObjeto(caja); sucio(); });
+                caja.querySelector('[data-ajustar]').addEventListener('click', function () { abrirAjustes(caja, function () { pintarObjeto(caja); sucio(); }); });
+            });
+            form.querySelector('input[name="nombre"]').addEventListener('input', sucio);
+            form.addEventListener('submit', function () { form.dataset.sucio = ''; });
+        }
+        window.addEventListener('beforeunload', function (e) {
+            if (document.querySelector('[data-tema-form][data-sucio="1"]')) { e.preventDefault(); e.returnValue = ''; }
+        });
+
+        // La ventana trabaja sobre una copia de los valores; «Listo» los pasa a la tarjeta.
+        var aj = {caja: null, alCerrar: null, v: {}};
+        var AJ_CAMPOS = ['escala', 'rot_x', 'rot_y', 'rot_z', 'altura', 'girar', 'tenir'];
+        function ajPintar() {
+            var v = aj.v, visor = $('aj-vista');
+            visor.setAttribute('orientation', v.rot_z + 'deg ' + v.rot_x + 'deg ' + v.rot_y + 'deg');
+            girarVisor(visor, v.girar);
+            document.querySelectorAll('#tema-ajustes [data-ver]').forEach(function (o) { o.textContent = v[o.dataset.ver] + '°'; });
+            $('aj-gira').checked = !!v.girar;
+            $('aj-vel-caja').hidden = !v.girar;
+            $('aj-vel').value = Math.abs(v.girar) || 120; $('aj-vel-ver').textContent = (Math.abs(v.girar) || 120) + '°/s';
+            $('aj-tenir').checked = v.tenir > 0;
+            $('aj-escala').value = v.escala; $('aj-escala-ver').textContent = Math.round(v.escala * 100) + ' %';
+            $('aj-altura').value = v.altura; $('aj-altura-ver').textContent = Math.round(v.altura * 100) + ' cm';
+        }
+        function abrirAjustes(caja, alCerrar) {
+            aj.caja = caja; aj.alCerrar = alCerrar; aj.v = {};
+            AJ_CAMPOS.forEach(function (c) { aj.v[c] = num(caja, c); });
+            if (!aj.v.escala) { aj.v.escala = 1; }
+            var s = caja.querySelector('[data-campo="modelo"]');
+            $('aj-titulo').textContent = 'Ajustar: ' + caja.querySelector('strong').textContent + ' · ' + s.options[s.selectedIndex].textContent;
+            $('aj-vista').setAttribute('src', urlDe(caja));
+            ajPintar();
+            $('tema-ajustes').showModal();
+        }
+        function rotar(v, d) { v = ((v + d) % 360 + 360) % 360; return v > 180 ? v - 360 : v; }
+        document.querySelectorAll('#tema-ajustes [data-girar]').forEach(function (b) {
+            b.addEventListener('click', function () { var p = b.dataset.girar.split(':'); aj.v[p[0]] = rotar(aj.v[p[0]], +p[1]); ajPintar(); });
+        });
+        $('aj-gira').addEventListener('change', function () { aj.v.girar = this.checked ? (+$('aj-vel').value || 120) : 0; ajPintar(); });
+        $('aj-vel').addEventListener('input', function () { aj.v.girar = +this.value; ajPintar(); });
+        $('aj-tenir').addEventListener('change', function () { aj.v.tenir = this.checked ? 1 : 0; ajPintar(); });
+        $('aj-escala').addEventListener('input', function () { aj.v.escala = +this.value; ajPintar(); });
+        $('aj-altura').addEventListener('input', function () { aj.v.altura = +this.value; ajPintar(); });
+        $('aj-restablecer').addEventListener('click', function () { aj.v = {escala: 1, rot_x: 0, rot_y: 0, rot_z: 0, altura: 0, girar: 0, tenir: 0}; ajPintar(); });
+        $('aj-listo').addEventListener('click', function () {
+            if (!aj.caja) { return; }
+            AJ_CAMPOS.forEach(function (c) { poner(aj.caja, c, aj.v[c]); });
+            if (aj.alCerrar) { aj.alCerrar(); }
+        });
+        $('tema-ajustes').addEventListener('close', function () { $('aj-vista').removeAttribute('src'); aj.caja = null; });
 
         ir(location.hash.replace('#', ''), false);
         window.addEventListener('hashchange', function () { ir(location.hash.replace('#', ''), false); });

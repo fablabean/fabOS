@@ -78,12 +78,27 @@
 </div>
 
 <div id="tab-temas" role="tabpanel" aria-labelledby="pestana-temas" hidden>
+    @php
+        // Cómo se ve cada objeto en la página (el juego usa el rol; esto es solo para reconocerlo).
+        $iconos = ['normal' => '🐝', 'larga' => '🐝', 'bonus' => '⭐', 'vida' => '❤️', 'espina' => '🌵', 'bomba' => '💣'];
+        $notas = [
+            'normal' => 'La abeja de cada golpe',
+            'larga'  => 'Se mantiene presionada (su estela no cambia)',
+            'bonus'  => 'Da puntos extra (conserva su halo)',
+            'vida'   => 'Devuelve vida (conserva su halo)',
+            'espina' => 'No se debe tocar',
+            'bomba'  => 'Hay que esquivarla',
+        ];
+    @endphp
     <div class="panel">
         <h2 style="margin-top:0">Temas de pista</h2>
-        <p class="help">
-            Un tema dice qué modelo reemplaza a cada objeto de la pista. Los que dejes en «el de siempre» no cambian.
-            Las abejas conservan su aro del color del carril para que se sepa a qué carril van; con «Teñir» el modelo además toma ese color.
-            El juego solo muestra los temas que no estén ocultos y que cambien al menos un objeto.
+        <ol class="tema-pasos">
+            <li><strong>Crea un tema</strong> y ponle nombre.</li>
+            <li>En cada objeto, <strong>elige un modelo</strong>. Los que dejes «De siempre» no cambian.</li>
+            <li><strong>Guarda.</strong> En las gafas, el jugador lo descarga y lo elige en «Modelos pista».</li>
+        </ol>
+        <p class="help" style="margin:.2rem 0 .8rem">
+            El tamaño es automático: cada modelo se ajusta al tamaño del objeto que reemplaza. Con «Ajustar» puedes girarlo, hacer que dé vueltas o pintarlo del color del carril.
         </p>
         <form method="POST" action="{{ route('panal.temas.store') }}" class="panal-filtros" style="margin:0">
             @csrf
@@ -98,67 +113,116 @@
     @forelse ($temas as $tema)
         @php
             $porRol = $tema->objetos->keyBy('rol');
-            $estado = $tema->oculto ? ['Oculto', 'panal-oculta'] : ($tema->objetos->isEmpty() ? ['Sin objetos: no sale en el juego', 'panal-oculta'] : ['En el juego', 'panal-listo']);
+            $estado = $tema->oculto ? ['Oculto en el juego', 'panal-oculta'] : ($tema->objetos->isEmpty() ? ['Aún no cambia nada', 'panal-oculta'] : ['Disponible en el juego', 'panal-listo']);
         @endphp
-        <div class="panel" id="tema-{{ $tema->id }}" data-tema>
-            <form method="POST" action="{{ route('panal.temas.guardar', $tema->id) }}">
+        <div class="panel tema-pista" id="tema-{{ $tema->id }}" data-tema-pista>
+            <form method="POST" action="{{ route('panal.temas.guardar', $tema->id) }}" data-tema-form>
                 @csrf @method('PUT')
                 <div class="tema-cabeza">
-                    <input name="nombre" value="{{ $tema->nombre }}" maxlength="80" required aria-label="Nombre del tema">
+                    <label class="tema-nombre">
+                        <span class="help">Nombre del tema</span>
+                        <input name="nombre" value="{{ $tema->nombre }}" maxlength="80" required>
+                    </label>
                     <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
                 </div>
-                <div class="tema-cuerpo">
-                    <div class="tema-objetos">
-                        @foreach ($roles as $rol => $etiqueta)
-                            @php $o = $porRol->get($rol); $campo = "objetos[$rol]"; @endphp
-                            <fieldset class="tema-objeto" data-rol="{{ $rol }}">
-                                <legend>{{ $etiqueta }}</legend>
-                                <div class="tema-fila">
-                                    <select name="{{ $campo }}[modelo]" data-campo="modelo" aria-label="Modelo para {{ $etiqueta }}">
-                                        <option value="">— el de siempre —</option>
-                                        @foreach ($modelos as $m)
-                                            <option value="{{ $m->id }}" data-url="{{ route('panal.modelos.archivo', ['modelo' => $m->id, 'v' => substr($m->huella, 0, 8)]) }}"
-                                                    @selected($o && $o->panal_modelo_id === $m->id)>{{ $m->nombre }}</option>
-                                        @endforeach
-                                    </select>
-                                    <button type="button" data-ver title="Ver en la vista previa">👁</button>
+
+                <div class="tema-objetos">
+                    @foreach ($roles as $rol => $etiqueta)
+                        @php $o = $porRol->get($rol); $campo = "objetos[$rol]"; @endphp
+                        <div class="tema-objeto" data-rol="{{ $rol }}">
+                            <div class="tema-objeto-cabeza">
+                                <span class="tema-icono" aria-hidden="true">{{ $iconos[$rol] }}</span>
+                                <span><strong>{{ $etiqueta }}</strong><small>{{ $notas[$rol] }}</small></span>
+                            </div>
+                            <div class="tema-vista">
+                                <model-viewer data-vista camera-controls disable-zoom interaction-prompt="none" alt="{{ $etiqueta }}"></model-viewer>
+                                <div class="tema-defecto" data-defecto>
+                                    <span aria-hidden="true">{{ $iconos[$rol] }}</span>
+                                    <small>De siempre</small>
                                 </div>
-                                <div class="tema-ajustes">
-                                    <label title="Multiplica el tamaño del objeto original">Escala<input type="number" name="{{ $campo }}[escala]" data-campo="escala" step="0.05" min="0.05" max="10" value="{{ $o ? $o->escala + 0 : 1 }}"></label>
-                                    <label title="Sube o baja el modelo, en metros">Altura<input type="number" name="{{ $campo }}[altura]" data-campo="altura" step="0.05" min="-2" max="2" value="{{ $o ? $o->altura + 0 : 0 }}"></label>
-                                    <label title="Gira sin parar, en grados por segundo (0 = quieto)">Girar °/s<input type="number" name="{{ $campo }}[girar]" data-campo="girar" step="10" min="-720" max="720" value="{{ $o ? $o->girar + 0 : 0 }}"></label>
-                                    <label title="Giro fijo en grados">Rot. X<input type="number" name="{{ $campo }}[rot_x]" data-campo="rot_x" step="15" min="-360" max="360" value="{{ $o ? $o->rot_x + 0 : 0 }}"></label>
-                                    <label title="Giro fijo en grados">Rot. Y<input type="number" name="{{ $campo }}[rot_y]" data-campo="rot_y" step="15" min="-360" max="360" value="{{ $o ? $o->rot_y + 0 : 0 }}"></label>
-                                    <label title="Giro fijo en grados">Rot. Z<input type="number" name="{{ $campo }}[rot_z]" data-campo="rot_z" step="15" min="-360" max="360" value="{{ $o ? $o->rot_z + 0 : 0 }}"></label>
-                                </div>
-                                <label class="tema-tenir">
-                                    <input type="hidden" name="{{ $campo }}[tenir]" value="0">
-                                    <input type="checkbox" name="{{ $campo }}[tenir]" data-campo="tenir" value="1" @checked($o && $o->tenir)>
-                                    Teñir del color del carril
-                                </label>
-                            </fieldset>
-                        @endforeach
-                    </div>
-                    <div class="tema-previa">
-                        <model-viewer data-previa camera-controls shadow-intensity="0.6" alt="Vista previa del objeto elegido"></model-viewer>
-                        <p class="help" data-previa-texto style="margin:.3rem 0 0">Elige un modelo o pulsa 👁 en un objeto para verlo con su rotación.</p>
-                    </div>
+                            </div>
+                            <select name="{{ $campo }}[modelo]" data-campo="modelo" aria-label="Modelo para {{ $etiqueta }}">
+                                <option value="">De siempre</option>
+                                @foreach ($modelos as $m)
+                                    <option value="{{ $m->id }}" data-url="{{ route('panal.modelos.archivo', ['modelo' => $m->id, 'v' => substr($m->huella, 0, 8)]) }}"
+                                            @selected($o && $o->panal_modelo_id === $m->id)>{{ $m->nombre }}</option>
+                                @endforeach
+                            </select>
+                            <div class="tema-acciones">
+                                <button type="button" class="secundario" data-ajustar>⚙ Ajustar</button>
+                                <span class="tema-resumen" data-resumen></span>
+                            </div>
+                            {{-- Los ajustes viajan en campos ocultos; se cambian en la ventana «Ajustar». --}}
+                            <input type="hidden" name="{{ $campo }}[escala]" data-campo="escala" value="{{ $o ? $o->escala + 0 : 1 }}">
+                            <input type="hidden" name="{{ $campo }}[rot_x]" data-campo="rot_x" value="{{ $o ? $o->rot_x + 0 : 0 }}">
+                            <input type="hidden" name="{{ $campo }}[rot_y]" data-campo="rot_y" value="{{ $o ? $o->rot_y + 0 : 0 }}">
+                            <input type="hidden" name="{{ $campo }}[rot_z]" data-campo="rot_z" value="{{ $o ? $o->rot_z + 0 : 0 }}">
+                            <input type="hidden" name="{{ $campo }}[altura]" data-campo="altura" value="{{ $o ? $o->altura + 0 : 0 }}">
+                            <input type="hidden" name="{{ $campo }}[girar]" data-campo="girar" value="{{ $o ? $o->girar + 0 : 0 }}">
+                            <input type="hidden" name="{{ $campo }}[tenir]" data-campo="tenir" value="{{ $o && $o->tenir ? 1 : 0 }}">
+                        </div>
+                    @endforeach
                 </div>
-                <p style="margin:.8rem 0 0"><button type="submit">💾 Guardar tema</button></p>
+
+                <div class="tema-pie">
+                    <button type="submit" class="tema-guardar">💾 Guardar tema</button>
+                    <span class="help" data-sin-guardar hidden>Tienes cambios sin guardar.</span>
+                </div>
             </form>
-            <div class="panal-acciones" style="margin-top:.6rem">
+            <div class="panal-acciones tema-extra">
                 <form method="POST" action="{{ route('panal.temas.visibilidad', $tema->id) }}">
                     @csrf
-                    <button type="submit">{{ $tema->oculto ? '👁 Mostrar en el juego' : '🙈 Ocultar del juego' }}</button>
+                    <button type="submit" class="secundario">{{ $tema->oculto ? '👁 Mostrar en el juego' : '🙈 Ocultar del juego' }}</button>
                 </form>
                 <form method="POST" action="{{ route('panal.temas.destroy', $tema->id) }}"
                       onsubmit="return confirm(@js('¿Borrar el tema «' . $tema->nombre . '»? Los modelos no se borran.'))">
                     @csrf @method('DELETE')
-                    <button type="submit">🗑 Borrar tema</button>
+                    <button type="submit" class="secundario peligro">🗑 Borrar tema</button>
                 </form>
             </div>
         </div>
     @empty
         <div class="panel"><p class="help" style="margin:0">Todavía no hay temas. Crea uno arriba.</p></div>
     @endforelse
+
+    {{-- Ventana para ajustar un objeto del tema, con vista previa grande. Una sola para toda la página. --}}
+    <dialog id="tema-ajustes" aria-labelledby="aj-titulo">
+        <form method="dialog" class="aj-cuerpo">
+            <h2 id="aj-titulo" style="margin:0">Ajustar</h2>
+            <div class="aj-columnas">
+                <model-viewer id="aj-vista" camera-controls auto-rotate-delay="0" shadow-intensity="0.6" alt="Vista previa"></model-viewer>
+                <div class="aj-controles">
+                    <fieldset>
+                        <legend>Orientación</legend>
+                        <p class="help" style="margin:0 0 .3rem">Si el modelo sale acostado o de espaldas, gíralo aquí.</p>
+                        <div class="aj-giros">
+                            <span>Adelante / atrás</span><button type="button" data-girar="rot_x:-90">↶ 90°</button><button type="button" data-girar="rot_x:90">↷ 90°</button><output data-ver="rot_x"></output>
+                            <span>Izquierda / derecha</span><button type="button" data-girar="rot_y:-90">↶ 90°</button><button type="button" data-girar="rot_y:90">↷ 90°</button><output data-ver="rot_y"></output>
+                            <span>Ladear</span><button type="button" data-girar="rot_z:-90">↶ 90°</button><button type="button" data-girar="rot_z:90">↷ 90°</button><output data-ver="rot_z"></output>
+                        </div>
+                    </fieldset>
+                    <fieldset>
+                        <legend>Movimiento</legend>
+                        <label class="aj-check"><input type="checkbox" id="aj-gira"> Que dé vueltas</label>
+                        <label class="aj-rango" id="aj-vel-caja">Velocidad <input type="range" id="aj-vel" min="30" max="360" step="30"><output id="aj-vel-ver"></output></label>
+                    </fieldset>
+                    <fieldset>
+                        <legend>Color</legend>
+                        <label class="aj-check"><input type="checkbox" id="aj-tenir"> Pintarlo del color del carril</label>
+                        <p class="help" style="margin:.2rem 0 0">Las abejas siempre llevan un aro del color del carril; esto pinta además el modelo.</p>
+                    </fieldset>
+                    <details>
+                        <summary>Más ajustes</summary>
+                        <label class="aj-rango">Tamaño <input type="range" id="aj-escala" min="0.5" max="1.5" step="0.05"><output id="aj-escala-ver"></output></label>
+                        <p class="help" style="margin:0 0 .4rem">100 % = igual de grande que el objeto original.</p>
+                        <label class="aj-rango">Altura <input type="range" id="aj-altura" min="-0.1" max="0.1" step="0.01"><output id="aj-altura-ver"></output></label>
+                    </details>
+                </div>
+            </div>
+            <div class="panal-acciones" style="justify-content:space-between">
+                <button type="button" class="secundario" id="aj-restablecer">Restablecer</button>
+                <button type="submit" id="aj-listo">Listo</button>
+            </div>
+        </form>
+    </dialog>
 </div>
