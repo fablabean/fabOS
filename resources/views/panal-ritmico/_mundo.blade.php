@@ -90,6 +90,8 @@
             'bomba'  => 'Hay que esquivarla',
         ];
     @endphp
+    {{-- Vista 1: la lista de temas. Al abrir uno se esconde y aparece su editor (vista 2). --}}
+    <div id="temas-lista">
     <div class="panel">
         <h2 style="margin-top:0">Temas de pista</h2>
         <ol class="tema-pasos">
@@ -110,12 +112,35 @@
         @endif
     </div>
 
-    @forelse ($temas as $tema)
+    <div class="panel">
+        <h2 style="margin-top:0">Tus temas <small class="help">{{ $temas->count() }}</small></h2>
+        @forelse ($temas as $tema)
+            @php
+                $cambia = collect($roles)->only($tema->objetos->pluck('rol'))->values();
+                $estado = $tema->oculto ? ['Oculto en el juego', 'panal-oculta'] : ($cambia->isEmpty() ? ['Aún no cambia nada', 'panal-oculta'] : ['Disponible en el juego', 'panal-listo']);
+            @endphp
+            <div class="tema-item">
+                <div class="tema-item-datos">
+                    <strong>{{ $tema->nombre }}</strong>
+                    <span class="help" style="margin:0">{{ $cambia->isEmpty() ? 'Todavía no cambia ningún objeto' : 'Cambia: ' . $cambia->join(', ', ' y ') }}</span>
+                </div>
+                <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
+                <a href="#tema-{{ $tema->id }}" class="boton" data-abrir-tema="{{ $tema->id }}">Abrir tema →</a>
+            </div>
+        @empty
+            <p class="help" style="margin:0">Todavía no hay temas. Crea uno arriba.</p>
+        @endforelse
+    </div>
+    </div>
+
+    {{-- Vista 2: el editor de un tema (uno a la vez). --}}
+    @foreach ($temas as $tema)
         @php
             $porRol = $tema->objetos->keyBy('rol');
             $estado = $tema->oculto ? ['Oculto en el juego', 'panal-oculta'] : ($tema->objetos->isEmpty() ? ['Aún no cambia nada', 'panal-oculta'] : ['Disponible en el juego', 'panal-listo']);
         @endphp
-        <div class="panel tema-pista" id="tema-{{ $tema->id }}" data-tema-pista>
+        <div class="panel tema-pista" id="tema-{{ $tema->id }}" data-tema-pista hidden>
+            <p style="margin:0 0 .8rem"><a href="#temas" data-volver-temas>← Todos los temas</a></p>
             <form method="POST" action="{{ route('panal.temas.guardar', $tema->id) }}" data-tema-form>
                 @csrf @method('PUT')
                 <div class="tema-cabeza">
@@ -181,9 +206,7 @@
                 </form>
             </div>
         </div>
-    @empty
-        <div class="panel"><p class="help" style="margin:0">Todavía no hay temas. Crea uno arriba.</p></div>
-    @endforelse
+    @endforeach
 
     {{-- Ventana para ajustar un objeto del tema, con vista previa grande. Una sola para toda la página. --}}
     <dialog id="tema-ajustes" aria-labelledby="aj-titulo">

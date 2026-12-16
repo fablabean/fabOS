@@ -62,6 +62,11 @@
         .mod-elegido{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:.8rem}
         .mod-elegido model-viewer{width:220px;height:220px;flex:none}
         .mod-elegido .campos{flex:1;min-width:14rem;display:flex;flex-direction:column;gap:.45rem}
+        .tema-item{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--rule)}
+        .tema-item:last-child{border-bottom:0}
+        .tema-item-datos{flex:1;min-width:14rem;display:flex;flex-direction:column}
+        a.boton{display:inline-block;padding:.45rem 1rem;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;white-space:nowrap}
+        a.boton:hover{filter:brightness(1.08)}
         .tema-pasos{margin:.2rem 0 .4rem;padding-left:1.3rem;line-height:1.6}
         .tema-cabeza{display:flex;gap:.8rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.9rem}
         .tema-nombre{display:flex;flex-direction:column;flex:1;min-width:14rem}
@@ -281,9 +286,9 @@
         var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
         var secciones = Array.prototype.slice.call(document.querySelectorAll('.panal-seccion'));
         function ir(nombre, guardar) {
-            var destino = null;
+            var temaAbierto = null;
             var m = /^tema-(\d+)$/.exec(nombre || '');
-            if (m && $(nombre)) { destino = $(nombre); nombre = 'temas'; }
+            if (m && $(nombre)) { temaAbierto = nombre; nombre = 'temas'; }
             if (!document.getElementById('tab-' + nombre)) { nombre = 'subir'; }
             audio.pause(); reposo(); // al cambiar de sección se calla lo que suena
             var seccion = 'canciones';
@@ -297,8 +302,8 @@
             secciones.forEach(function (b) { b.setAttribute('aria-current', b.dataset.seccion === seccion ? 'true' : 'false'); });
             document.querySelectorAll('[data-de-seccion]').forEach(function (d) { d.hidden = d.dataset.deSeccion !== seccion; });
             if (seccion === 'mundo') { abrirMundo(); }
-            if (guardar) { history.replaceState(null, '', nombre === 'subir' ? location.pathname + location.search : '#' + (destino ? destino.id : nombre)); }
-            if (destino) { setTimeout(function () { destino.scrollIntoView({block: 'start'}); }, 0); }
+            if (nombre === 'temas') { mostrarTema(temaAbierto); }
+            if (guardar) { history.replaceState(null, '', nombre === 'subir' ? location.pathname + location.search : '#' + (temaAbierto || nombre)); }
         }
         pestanas.forEach(function (t) {
             t.addEventListener('click', function () { ir(t.dataset.tab, true); });
@@ -326,7 +331,6 @@
             s.src = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.4.0/dist/model-viewer.min.js';
             document.head.appendChild(s);
             document.querySelectorAll('model-viewer[data-src]').forEach(function (mv) { mv.setAttribute('src', mv.dataset.src); });
-            document.querySelectorAll('[data-tema-pista]').forEach(prepararTema);
         }
 
         var MOD_MAX = {{ (int) $modelosMaxMb }} * 1024 * 1024;
@@ -416,6 +420,34 @@
             caja.querySelector('[data-resumen]').textContent = partes.join(' · ');
         }
 
+        // Temas: primero la lista; al abrir uno se ve solo su editor (y se arman sus vistas previas).
+        function hayCambiosSinGuardar() { return !!document.querySelector('[data-tema-form][data-sucio="1"]'); }
+        function mostrarTema(id) {
+            var lista = $('temas-lista');
+            document.querySelectorAll('[data-tema-pista]').forEach(function (t) {
+                var esta = t.id === id;
+                t.hidden = !esta;
+                if (esta && !t.dataset.listo) { t.dataset.listo = '1'; prepararTema(t); }
+            });
+            if (lista) { lista.hidden = !!id; }
+            window.scrollTo(0, 0);
+        }
+        document.addEventListener('click', function (e) {
+            var a = e.target.closest('[data-abrir-tema]');
+            if (a) { e.preventDefault(); ir('tema-' + a.dataset.abrirTema, true); return; }
+            var v = e.target.closest('[data-volver-temas]');
+            if (v) {
+                e.preventDefault();
+                if (hayCambiosSinGuardar()) {
+                    if (!confirm('Tienes cambios sin guardar en este tema. ¿Salir sin guardar?')) { return; }
+                    // se descartan: se vuelve a cargar la página tal como está guardada
+                    document.querySelectorAll('[data-tema-form]').forEach(function (f) { f.dataset.sucio = ''; });
+                    history.replaceState(null, '', '#temas'); location.reload(); return;
+                }
+                ir('temas', true);
+            }
+        });
+
         function prepararTema(tema) {
             var form = tema.querySelector('[data-tema-form]'), aviso = tema.querySelector('[data-sin-guardar]');
             function sucio() { aviso.hidden = false; form.dataset.sucio = '1'; }
@@ -428,7 +460,7 @@
             form.addEventListener('submit', function () { form.dataset.sucio = ''; });
         }
         window.addEventListener('beforeunload', function (e) {
-            if (document.querySelector('[data-tema-form][data-sucio="1"]')) { e.preventDefault(); e.returnValue = ''; }
+            if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; }
         });
 
         // La ventana trabaja sobre una copia de los valores; «Listo» los pasa a la tarjeta.
