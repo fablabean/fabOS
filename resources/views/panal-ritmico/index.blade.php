@@ -48,7 +48,9 @@
         #ed-res{display:flex;flex-direction:column;gap:.3rem;max-height:14rem;overflow:auto}
         .panal-secciones{display:flex;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
         .panal-seccion{flex:1;min-width:13rem;padding:.8rem 1rem;border:2px solid var(--rule);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;text-align:left}
-        .panal-seccion small{display:block;font-weight:400;font-size:.8rem;color:var(--muted)}
+        .panal-seccion span{display:block;font-weight:400;font-size:.88rem;color:var(--ink);margin:.25rem 0 .35rem;line-height:1.35}
+        .panal-seccion small{display:block;font-weight:400;font-size:.78rem;color:var(--muted)}
+        .panal-intro{margin:0 0 .6rem;color:var(--muted)}
         .panal-seccion[aria-current="true"]{border-color:var(--accent);color:var(--accent)}
         model-viewer{display:block;width:100%;height:180px;background:var(--rule);border-radius:8px;--poster-color:transparent}
         .mod-rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.9rem}
@@ -68,13 +70,12 @@
         .tema-objetos{display:grid;grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr));gap:.7rem}
         .tema-objeto{border:1px solid var(--rule);border-radius:10px;padding:.6rem;display:flex;flex-direction:column;gap:.45rem;min-width:0;background:var(--surface)}
         .tema-objeto.cambiado{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-        .tema-objeto-cabeza{display:flex;gap:.5rem;align-items:center}
+        .tema-objeto-cabeza{display:flex;gap:.5rem;align-items:flex-start;min-height:2.9rem}
         .tema-objeto-cabeza small{display:block;color:var(--muted);font-size:.78rem;line-height:1.2}
-        .tema-icono{font-size:1.5rem;line-height:1}
         .tema-vista{position:relative;height:150px;border-radius:8px;overflow:hidden;background:var(--rule)}
         .tema-vista model-viewer{height:150px;border-radius:0}
         .tema-defecto{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted)}
-        .tema-defecto span{font-size:3rem;opacity:.75}
+        .tema-defecto{font-size:.9rem}
         .tema-objeto select{width:100%}
         .tema-acciones{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
         .tema-resumen{font-size:.78rem;color:var(--muted)}
@@ -108,12 +109,19 @@
     <h1>Panal Rítmico</h1>
 
     {{-- Dos secciones en la misma página: las canciones y los modelos que se ven en la pista. --}}
+    <p class="panal-intro">
+        Aquí se prepara lo que se juega en las gafas. Elige qué quieres administrar:
+    </p>
     <nav class="panal-secciones" aria-label="Partes de Panal Rítmico">
         <button type="button" class="panal-seccion" data-seccion="canciones" data-ir="subir">
-            🎵 Canciones <small>{{ $canciones->count() }} {{ $canciones->count() === 1 ? 'canción' : 'canciones' }}</small>
+            Canciones
+            <span>Sube canciones y se convierten en niveles para jugar.</span>
+            <small>{{ $canciones->count() }} {{ $canciones->count() === 1 ? 'canción' : 'canciones' }}</small>
         </button>
         <button type="button" class="panal-seccion" data-seccion="mundo" data-ir="modelos">
-            🧊 Modelos del mundo <small>{{ $modelos->count() }} {{ $modelos->count() === 1 ? 'modelo' : 'modelos' }} · {{ $temas->count() }} {{ $temas->count() === 1 ? 'tema' : 'temas' }}</small>
+            Modelos del mundo
+            <span>Cambia las abejas, espinas y bombas de la pista por modelos 3D propios.</span>
+            <small>{{ $modelos->count() }} {{ $modelos->count() === 1 ? 'modelo' : 'modelos' }} · {{ $temas->count() }} {{ $temas->count() === 1 ? 'tema' : 'temas' }}</small>
         </button>
     </nav>
 
@@ -136,8 +144,7 @@
 
     <div data-de-seccion="mundo" hidden>
     <p class="help">
-        Los objetos que bajan por la pista (abejas, espinas y bombas) se pueden cambiar por modelos 3D propios.
-        Sube los modelos y arma con ellos un <strong>tema</strong>; en el juego, cada jugador elige el tema en el menú.
+        Primero sube los modelos y luego arma con ellos un <strong>tema</strong>; en el juego, cada jugador elige el tema en el menú.
         Lo que un tema no cambie se ve como siempre.
     </p>
 
