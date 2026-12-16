@@ -1,0 +1,11 @@
+# Tarjeta Intel (Arc) en Windows con WSL2: la tarjeta llega por /dev/dxg (puente de Windows) con las
+# librerías de WSL. Experimental: si no responde, el procesador usa el CPU y lo dice en ./panal.sh estado.
+# No se agrega a mano: ./panal.sh encender lo pone en COMPOSE_FILE si detecta la tarjeta.
+services:
+    panal-procesador:
+        devices:
+            - /dev/dxg
+        volumes:
+            - /usr/lib/wsl:/usr/lib/wsl:ro
+        environment:
+            LD_LIBRARY_PATH: /usr/lib/wsl/lib

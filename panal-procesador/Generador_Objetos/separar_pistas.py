@@ -47,15 +47,23 @@ def separar(ruta, salida, modelo="htdemucs_6s", dispositivo=None):
                 shutil.copy(wav, os.path.join(destino, p_ + ".wav"))
         shutil.rmtree(tmp, ignore_errors=True)
         return destino
+    # dispositivo: el pedido, o el que eligió el servidor al arrancar (gpu_panal.py: cuda, xpu o cpu)
+    dispositivo = dispositivo or os.environ.get("PANAL_DISPOSITIVO_EN_USO")
     cmd = [sys.executable, "-m", "demucs", "-n", modelo, "-o", tmp, "--filename", "{track}/{stem}.{ext}", wav]
-    if dispositivo:
-        cmd += ["-d", dispositivo]
     try:
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd + (["-d", dispositivo] if dispositivo else []), check=True)
     except FileNotFoundError:
         raise RuntimeError("No se encontró Python/Demucs. Instala con: pip install demucs")
     except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Demucs falló ({e.returncode}). ¿Está instalado? pip install demucs")
+        if not dispositivo or dispositivo == "cpu":
+            raise RuntimeError(f"Demucs falló ({e.returncode}). ¿Está instalado? pip install demucs")
+        # la tarjeta falló a mitad de camino (memoria llena, driver...): se intenta de nuevo con el CPU
+        print(f"[panal] Demucs falló en '{dispositivo}' ({e.returncode}); se repite con el CPU", flush=True)
+        shutil.rmtree(os.path.join(tmp, modelo), ignore_errors=True)
+        try:
+            subprocess.run(cmd + ["-d", "cpu"], check=True)
+        except subprocess.CalledProcessError as e2:
+            raise RuntimeError(f"Demucs falló ({e2.returncode}) con la tarjeta y con el CPU.")
     generada = os.path.join(tmp, modelo, nombre)
     os.makedirs(destino, exist_ok=True)
     for f in os.listdir(generada):
@@ -69,7 +77,7 @@ def main():
     p.add_argument("canciones", nargs="+")
     p.add_argument("--salida", default="pistas")
     p.add_argument("--modelo", default="htdemucs_6s", choices=["htdemucs_6s", "htdemucs", "htdemucs_ft"])
-    p.add_argument("--dispositivo", default=None, help="cuda o cpu (por defecto, el que haya)")
+    p.add_argument("--dispositivo", default=None, help="cuda, xpu o cpu (por defecto, el que haya)")
     a = p.parse_args()
     for ruta in a.canciones:
         print(f"== {ruta}")

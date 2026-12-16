@@ -1,0 +1,15 @@
+# Tarjeta AMD (Radeon) en Windows con WSL2: la tarjeta llega por /dev/dxg (puente de Windows) y ROCm
+# habla con ella con la librería librocdxg del Ubuntu de WSL (ROCm para WSL instalado en Ubuntu).
+# Experimental: si no responde, el procesador usa el CPU solo y lo dice en ./panal.sh estado.
+# No se agrega a mano: ./panal.sh encender lo pone en COMPOSE_FILE si detecta la tarjeta.
+services:
+    panal-procesador:
+        devices:
+            - /dev/dxg
+        volumes:
+            - /usr/lib/wsl/lib/libdxcore.so:/usr/lib/libdxcore.so:ro
+            - '${PANAL_ROCDXG:-/opt/rocm/lib/librocdxg.so}:/usr/lib/librocdxg.so:ro'
+        environment:
+            HSA_ENABLE_DXG_DETECTION: 1
+        ipc: host
+        shm_size: 4gb

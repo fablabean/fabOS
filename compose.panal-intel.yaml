@@ -1,0 +1,9 @@
+# Suma una tarjeta Intel (Arc o Core Ultra) al procesador de canciones, en Linux nativo (servidor).
+# No se agrega a mano: ./panal.sh encender lo pone en COMPOSE_FILE si detecta la tarjeta.
+services:
+    panal-procesador:
+        devices:
+            - /dev/dri
+        group_add:
+            - video
+            - '${PANAL_RENDER_GID:-video}'

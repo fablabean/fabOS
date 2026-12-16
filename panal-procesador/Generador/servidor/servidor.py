@@ -16,6 +16,7 @@ Variables de entorno:
     PANAL_SEPARAR   1 (por defecto) usa Demucs si está instalado; 0 lo desactiva
     PANAL_MAX_MB    tamaño máximo por archivo (por defecto 40)
     PANAL_GENERADOR clasico (por defecto) | ritmo (Generador_Ritmo) | objetos (Generador_Objetos, v9)
+    PANAL_DISPOSITIVO auto (por defecto) | cuda | xpu | cpu   dónde corre Demucs (ver gpu_panal.py)
 
 Rutas:
     POST   /canciones                     subir (multipart: archivo, titulo?, usuario?)
@@ -287,6 +288,14 @@ def responder_descubrimiento():
 
 @app.on_event("startup")
 def arrancar():
+    # tarjeta gráfica: se prueba una vez al arrancar; si no responde, Demucs usa el CPU
+    try:
+        import gpu_panal
+        g = gpu_panal.detectar()
+        print(f"[panal] Demucs usará: {g['nombre']} ({g['dispositivo']}, {g['backend']})"
+              + (f" - {g['motivo']}" if g["motivo"] else ""), flush=True)
+    except Exception as e:      # noqa: BLE001
+        print(f"[panal] no pude revisar la tarjeta gráfica ({e}); se usa el CPU", flush=True)
     threading.Thread(target=trabajador, daemon=True).start()
     threading.Thread(target=responder_descubrimiento, daemon=True).start()
     # canciones que quedaron a medias si el servidor se reinició
@@ -301,7 +310,12 @@ def arrancar():
 # ---------------------------------------------------------------- rutas
 @app.get("/salud")
 def salud():
-    return {"ok": True, "servicio": "panal", "demucs": SEPARAR and demucs_disponible(),
+    try:
+        import gpu_panal
+        gpu = gpu_panal.detectar()
+    except Exception as e:      # noqa: BLE001
+        gpu = {"dispositivo": "cpu", "motivo": str(e)}
+    return {"ok": True, "servicio": "panal", "demucs": SEPARAR and demucs_disponible(), "gpu": gpu,
             "guardaPistas": GUARDAR_PISTAS, "en_cola": cola.qsize(), "generador": GENERADOR, "rutas": RUTAS}
 
 

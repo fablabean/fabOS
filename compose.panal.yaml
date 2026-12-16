@@ -5,9 +5,10 @@
 #   desarrollo:   docker compose -f compose.yaml -f compose.panal.yaml up -d
 #   producción:   docker compose -f compose.yaml -f compose.produccion.yaml -f compose.panal.yaml up -d
 #
-# Sin GPU funciona igual, más lento (por canción, unos minutos). Con GPU NVIDIA:
-#   PANAL_TORCH_INDEX=https://download.pytorch.org/whl/cu121 en el .env, y sumar
-#   compose.panal-gpu.yaml.
+# La tarjeta gráfica se configura sola: ./panal.sh encender la detecta (NVIDIA, AMD, Intel o
+# ninguna), pone en el .env el PyTorch que le sirve y suma el compose de esa tarjeta
+# (compose.panal-gpu.yaml, -amd, -intel...). Sin tarjeta compatible funciona con el CPU,
+# más lento (por canción, unos minutos).
 #
 # Incluye también `panal-worker`, que procesa la cola sin intervención.
 #
@@ -16,14 +17,20 @@
 
 services:
     panal-procesador:
+        # una imagen por tipo de tarjeta: al volver a un equipo ya usado no hay que reconstruir
+        image: '${PANAL_PROCESADOR_IMAGEN:-fabos-panal-procesador:cpu}'
         build:
             context: './panal-procesador'
             args:
+                GPU_TIPO: '${PANAL_GPU_TIPO:-cpu}'
                 TORCH_INDEX: '${PANAL_TORCH_INDEX:-https://download.pytorch.org/whl/cpu}'
+                TORCH_VERSION: '${PANAL_TORCH_VERSION:-2.7.1}'
+                FUENTE: '${PANAL_PROCESADOR_FUENTE:-sin-huella}'
         restart: unless-stopped
         environment:
             PANAL_TOKEN: '${PANAL_PROCESADOR_TOKEN:?Pon PANAL_PROCESADOR_TOKEN en el .env}'
             PANAL_MAX_MB: '${PANAL_MAX_MB:-60}'
+            PANAL_DISPOSITIVO: '${PANAL_DISPOSITIVO:-auto}'
         volumes:
             - 'panal-datos:/datos'
         networks:
