@@ -71,11 +71,12 @@
         .tema-objeto{border:1px solid var(--rule);border-radius:10px;padding:.6rem;display:flex;flex-direction:column;gap:.45rem;min-width:0;background:var(--surface)}
         .tema-objeto.cambiado{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
         .tema-objeto-cabeza{display:flex;gap:.5rem;align-items:flex-start;min-height:2.9rem}
+        .tema-icono{font-size:1.5rem;line-height:1}
         .tema-objeto-cabeza small{display:block;color:var(--muted);font-size:.78rem;line-height:1.2}
         .tema-vista{position:relative;height:150px;border-radius:8px;overflow:hidden;background:var(--rule)}
         .tema-vista model-viewer{height:150px;border-radius:0}
         .tema-defecto{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--muted)}
-        .tema-defecto{font-size:.9rem}
+        .tema-defecto span{font-size:3rem;opacity:.75}
         .tema-objeto select{width:100%}
         .tema-acciones{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
         .tema-resumen{font-size:.78rem;color:var(--muted)}

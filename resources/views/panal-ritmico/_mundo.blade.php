@@ -67,7 +67,7 @@
                                   onsubmit="return confirm(@js('¿Borrar el modelo «' . $m->nombre . '»? No se puede deshacer.'))">
                                 @csrf @method('DELETE')
                                 <button type="submit" @disabled($m->usos_count > 0)
-                                        title="{{ $m->usos_count > 0 ? 'Está en uso: quítalo de sus temas antes de borrarlo' : 'Borrar el modelo' }}">Borrar</button>
+                                        title="{{ $m->usos_count > 0 ? 'Está en uso: quítalo de sus temas antes de borrarlo' : 'Borrar el modelo' }}">🗑 Borrar</button>
                             </form>
                         </div>
                     </div>
@@ -79,7 +79,8 @@
 
 <div id="tab-temas" role="tabpanel" aria-labelledby="pestana-temas" hidden>
     @php
-        // Para qué sirve cada objeto, para reconocerlo en la página.
+        // Cómo se ve cada objeto en la página (el juego usa el rol; esto es solo para reconocerlo).
+        $iconos = ['normal' => '🐝', 'larga' => '🐝', 'bonus' => '⭐', 'vida' => '❤️', 'espina' => '🌵', 'bomba' => '💣'];
         $notas = [
             'normal' => 'La abeja de cada golpe',
             'larga'  => 'Se mantiene presionada (su estela no cambia)',
@@ -102,7 +103,7 @@
         <form method="POST" action="{{ route('panal.temas.store') }}" class="panal-filtros" style="margin:0">
             @csrf
             <input name="nombre" maxlength="80" required placeholder="Nombre del tema nuevo (ej.: Fútbol)" aria-label="Nombre del tema nuevo">
-            <button type="submit">Crear tema</button>
+            <button type="submit">＋ Crear tema</button>
         </form>
         @if ($modelos->isEmpty())
             <p class="help" style="margin:.6rem 0 0">Para armar un tema, primero <a href="#modelos" data-ir="modelos">sube algún modelo</a>.</p>
@@ -130,11 +131,15 @@
                         @php $o = $porRol->get($rol); $campo = "objetos[$rol]"; @endphp
                         <div class="tema-objeto" data-rol="{{ $rol }}">
                             <div class="tema-objeto-cabeza">
+                                <span class="tema-icono" aria-hidden="true">{{ $iconos[$rol] }}</span>
                                 <span><strong>{{ $etiqueta }}</strong><small>{{ $notas[$rol] }}</small></span>
                             </div>
                             <div class="tema-vista">
                                 <model-viewer data-vista camera-controls disable-zoom interaction-prompt="none" alt="{{ $etiqueta }}"></model-viewer>
-                                <div class="tema-defecto" data-defecto>Se ve como siempre</div>
+                                <div class="tema-defecto" data-defecto>
+                                    <span aria-hidden="true">{{ $iconos[$rol] }}</span>
+                                    <small>De siempre</small>
+                                </div>
                             </div>
                             <select name="{{ $campo }}[modelo]" data-campo="modelo" aria-label="Modelo para {{ $etiqueta }}">
                                 <option value="">De siempre</option>
@@ -144,7 +149,7 @@
                                 @endforeach
                             </select>
                             <div class="tema-acciones">
-                                <button type="button" class="secundario" data-ajustar>Ajustar</button>
+                                <button type="button" class="secundario" data-ajustar>⚙ Ajustar</button>
                                 <span class="tema-resumen" data-resumen></span>
                             </div>
                             {{-- Los ajustes viajan en campos ocultos; se cambian en la ventana «Ajustar». --}}
@@ -160,19 +165,19 @@
                 </div>
 
                 <div class="tema-pie">
-                    <button type="submit" class="tema-guardar">Guardar tema</button>
+                    <button type="submit" class="tema-guardar">💾 Guardar tema</button>
                     <span class="help" data-sin-guardar hidden>Tienes cambios sin guardar.</span>
                 </div>
             </form>
             <div class="panal-acciones tema-extra">
                 <form method="POST" action="{{ route('panal.temas.visibilidad', $tema->id) }}">
                     @csrf
-                    <button type="submit" class="secundario">{{ $tema->oculto ? 'Mostrar en el juego' : 'Ocultar del juego' }}</button>
+                    <button type="submit" class="secundario">{{ $tema->oculto ? '👁 Mostrar en el juego' : '🙈 Ocultar del juego' }}</button>
                 </form>
                 <form method="POST" action="{{ route('panal.temas.destroy', $tema->id) }}"
                       onsubmit="return confirm(@js('¿Borrar el tema «' . $tema->nombre . '»? Los modelos no se borran.'))">
                     @csrf @method('DELETE')
-                    <button type="submit" class="secundario peligro">Borrar tema</button>
+                    <button type="submit" class="secundario peligro">🗑 Borrar tema</button>
                 </form>
             </div>
         </div>
@@ -191,9 +196,9 @@
                         <legend>Orientación</legend>
                         <p class="help" style="margin:0 0 .3rem">Si el modelo sale acostado o de espaldas, gíralo aquí.</p>
                         <div class="aj-giros">
-                            <span>Adelante / atrás</span><button type="button" data-girar="rot_x:-90">−90°</button><button type="button" data-girar="rot_x:90">+90°</button><output data-ver="rot_x"></output>
-                            <span>Izquierda / derecha</span><button type="button" data-girar="rot_y:-90">−90°</button><button type="button" data-girar="rot_y:90">+90°</button><output data-ver="rot_y"></output>
-                            <span>Ladear</span><button type="button" data-girar="rot_z:-90">−90°</button><button type="button" data-girar="rot_z:90">+90°</button><output data-ver="rot_z"></output>
+                            <span>Adelante / atrás</span><button type="button" data-girar="rot_x:-90">↶ 90°</button><button type="button" data-girar="rot_x:90">↷ 90°</button><output data-ver="rot_x"></output>
+                            <span>Izquierda / derecha</span><button type="button" data-girar="rot_y:-90">↶ 90°</button><button type="button" data-girar="rot_y:90">↷ 90°</button><output data-ver="rot_y"></output>
+                            <span>Ladear</span><button type="button" data-girar="rot_z:-90">↶ 90°</button><button type="button" data-girar="rot_z:90">↷ 90°</button><output data-ver="rot_z"></output>
                         </div>
                     </fieldset>
                     <fieldset>
