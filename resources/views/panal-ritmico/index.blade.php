@@ -65,7 +65,7 @@
         .tema-item{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:.7rem 0;border-bottom:1px solid var(--rule)}
         .tema-item:last-child{border-bottom:0}
         .tema-item-datos{flex:1;min-width:14rem;display:flex;flex-direction:column}
-        a.boton{display:inline-block;padding:.45rem 1rem;border-radius:8px;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;white-space:nowrap}
+        a.boton{display:inline-block;padding:.55rem 1.1rem;border-radius:4px;background:var(--accent);color:var(--surface);text-decoration:none;font-weight:600;font-size:.95rem;white-space:nowrap}
         a.boton:hover{filter:brightness(1.08)}
         .tema-pasos{margin:.2rem 0 .4rem;padding-left:1.3rem;line-height:1.6}
         .tema-cabeza{display:flex;gap:.8rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.9rem}
