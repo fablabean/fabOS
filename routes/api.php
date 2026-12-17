@@ -57,6 +57,10 @@ Route::prefix('iot/led')->name('api.led.')->middleware('throttle:30,1')->group(f
     Route::get('/subida', [\App\Http\Controllers\Api\PanelLedController::class, 'subida'])->name('subida');
 });
 
+// Las fotos seguidas de la vista en vivo: más seguidas que el resto, y solo mientras alguien mira.
+Route::post('iot/led/vista', [\App\Http\Controllers\Api\PanelLedController::class, 'vista'])
+    ->middleware('throttle:60,1')->name('api.led.vista');
+
 Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1')->group(function () {
     Route::get('/estado', [\App\Http\Controllers\Api\PantallaController::class, 'estado'])->name('estado');
     Route::get('/imagen', [\App\Http\Controllers\Api\PantallaController::class, 'imagen'])->name('imagen');

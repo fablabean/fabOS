@@ -58,6 +58,13 @@ class EditPanelLed extends EditRecord
         $this->dispatch('$refresh');
     }
 
+    /** La página avisa que alguien está mirando la vista en vivo; no repinta nada. */
+    #[\Livewire\Attributes\Renderless]
+    public function mirando(): void
+    {
+        $this->record->forceFill(['vista_pedida_at' => now()])->saveQuietly();
+    }
+
     public function borrarMedio(string $nombre): void
     {
         $ok = $this->record->pedirBorrarMedio($nombre);
