@@ -128,6 +128,41 @@ class PanelLedController extends Controller
         return response()->json(['ok' => true, 'faltan' => $faltan])->header('Cache-Control', 'no-store');
     }
 
+    /** La foto suelta del panel, para la vista en vivo; dice si hace falta seguir mandándolas. */
+    public function vista(Request $request): JsonResponse
+    {
+        $panel = $this->panel($request);
+
+        if ($panel instanceof JsonResponse) {
+            return $panel;
+        }
+
+        $png = $request->getContent();
+
+        if (! str_starts_with($png, "\x89PNG") || strlen($png) > 300_000) {
+            return response()->json(['error' => 'foto_invalida'], 422);
+        }
+
+        Storage::disk('public')->put("paneles-led/vista-{$panel->id}.png", $png);
+        $panel->forceFill(['visto_at' => now(), 'vista_at' => now()])->saveQuietly();
+
+        return response()->json(['ok' => true, 'ver' => $panel->leEstanMirando()])->header('Cache-Control', 'no-store');
+    }
+
+    /** La foto que ve quien tiene abierto el panel en fabOS: nunca de caché, o no sería en vivo. */
+    public function foto(PanelLed $panel): Response
+    {
+        abort_unless(\App\Filament\Resources\PanelesLed\PanelLedResource::canViewAny(), 403);
+
+        $ruta = "paneles-led/vista-{$panel->id}.png";
+        abort_unless(Storage::disk('public')->exists($ruta), 404);
+
+        return response(Storage::disk('public')->get($ruta), 200, [
+            'Content-Type' => 'image/png',
+            'Cache-Control' => 'no-store, max-age=0',
+        ]);
+    }
+
     /** El archivo que fabOS quiere pasar a la biblioteca del panel. */
     public function subida(Request $request): Response|JsonResponse
     {

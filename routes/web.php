@@ -699,6 +699,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/enlaces/{shortLink}/codigo', [EnlaceCortoController::class, 'descargar'])
         ->name('enlaces.codigo');
 
+    // La foto del panel de LEDs para su vista en vivo (sin caché).
+    Route::get('/paneles-led/{panel}/vista.png', [\App\Http\Controllers\Api\PanelLedController::class, 'foto'])
+        ->whereNumber('panel')->name('paneles-led.foto');
+
     // Hoja de etiquetas QR para imprimir (§7).
     Route::get('/etiquetas', [LabelController::class, 'index'])->name('etiquetas');
 

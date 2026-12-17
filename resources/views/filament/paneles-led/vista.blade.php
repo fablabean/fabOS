@@ -10,12 +10,14 @@
 <div style="display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start">
     <div style="width:260px; max-width:100%">
         @if ($url)
-            <img x-data="{ t: Date.now() }" x-init="setInterval(() => t = Date.now(), 10000)"
-                 :src="'{{ $url }}?t=' + t" src="{{ $url }}"
-                 alt="Lo que muestra el panel"
-                 style="width:100%; aspect-ratio:1; image-rendering:pixelated; background:#000; border-radius:.5rem">
+            <div x-data="{ t: Date.now() }"
+                 x-init="$wire.mirando(); setInterval(() => t = Date.now(), 3000); setInterval(() => $wire.mirando(), 15000)">
+                <img :src="'{{ route('paneles-led.foto', $panel) }}?t=' + t" src="{{ route('paneles-led.foto', $panel) }}"
+                     alt="Lo que muestra el panel"
+                     style="width:100%; aspect-ratio:1; image-rendering:pixelated; background:#000; border-radius:.5rem">
+            </div>
             <p style="font-size:.75rem; opacity:.7; margin-top:.35rem">
-                Foto de hace {{ $panel->vista_at->locale('es')->diffForHumans(null, true) }}; se renueva sola.
+                En vivo: la foto se renueva cada pocos segundos mientras tengas esta página abierta.
             </p>
         @else
             <p style="font-size:.875rem; opacity:.7">Aún no hay foto: el programa de la Raspberry la envía cuando está conectado.</p>

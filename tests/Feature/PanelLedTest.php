@@ -349,4 +349,39 @@ class PanelLedTest extends TestCase
         $this->postJson('/api/iot/led/reporte', ['lista' => [['id' => 'b', 'tipo' => 'text', 'nombre' => 'Hola']], 'medios' => []], $auth)->assertOk();
         $this->assertSame([], $this->getJson('/api/iot/led/estado', $auth)->json('quitar'));
     }
+
+    public function test_la_vista_en_vivo_manda_fotos_seguidas_solo_si_alguien_mira_y_nunca_de_cache(): void
+    {
+        $u = User::create(['name' => 'Coordinación', 'email' => 'c@lab.co', 'status' => 'activo']);
+        $u->assignRole(Role::findOrCreate(User::ROL_SUPERADMIN, 'web'));
+        $servicio = app(TwoFactorService::class);
+        $servicio->confirmar($u, app(Google2FA::class)->getCurrentOtp($servicio->generarSecreto($u)));
+        $this->actingAs($u->fresh())->withSession([FactoresDeSesion::CLAVE_PRUEBAS => ['correo' => true, 'app' => true]]);
+
+        [$panel, $auth] = $this->panel();
+        $foto = "\x89PNGfoto";
+
+        // Nadie mira: la foto se guarda y el puente sabe que no hace falta insistir.
+        $this->call('POST', '/api/iot/led/vista', [], [], [], $this->transformHeadersToServerVars($auth), $foto)
+            ->assertOk()->assertJsonPath('ver', false);
+
+        // Quien tiene abierta la página avisa que mira; el puente se entera en su siguiente foto.
+        Livewire::test(EditPanelLed::class, ['record' => $panel->getRouteKey()])->call('mirando');
+        $this->call('POST', '/api/iot/led/vista', [], [], [], $this->transformHeadersToServerVars($auth), $foto)
+            ->assertJsonPath('ver', true);
+
+        $this->travel(2)->minutes();
+        $this->call('POST', '/api/iot/led/vista', [], [], [], $this->transformHeadersToServerVars($auth), $foto)
+            ->assertJsonPath('ver', false);  // dejó de mirar
+
+        // Lo que no es un PNG no entra, y sin clave tampoco.
+        $this->call('POST', '/api/iot/led/vista', [], [], [], $this->transformHeadersToServerVars($auth), '<html>')->assertStatus(422);
+        $this->call('POST', '/api/iot/led/vista', [], [], [], [], $foto)->assertUnauthorized();
+
+        // Al admin se le sirve sin caché; a quien no ha entrado, nada.
+        $this->get(route('paneles-led.foto', $panel))->assertOk()->assertHeader('Content-Type', 'image/png')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        auth()->logout();
+        $this->get(route('paneles-led.foto', $panel))->assertRedirect();
+    }
 }

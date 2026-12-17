@@ -28,7 +28,7 @@ class PanelLed extends Model
     protected function casts(): array
     {
         return [
-            'activo' => 'boolean', 'visto_at' => 'datetime', 'vista_at' => 'datetime',
+            'activo' => 'boolean', 'visto_at' => 'datetime', 'vista_at' => 'datetime', 'vista_pedida_at' => 'datetime',
             'brillos' => 'array', 'reportado' => 'array', 'biblioteca' => 'array', 'orden_lista' => 'array', 'borrar_medios' => 'array', 'subir_medios' => 'array', 'quitar_items' => 'array',
         ];
     }
@@ -179,6 +179,12 @@ class PanelLed extends Model
     public function ordenarReproducir(string $id): void
     {
         $this->forceFill(['reproducir_id' => $id, 'reproducir_n' => $this->reproducir_n + 1])->save();
+    }
+
+    /** ¿Alguien tiene abierta la vista en vivo? Entonces el puente manda fotos seguidas. */
+    public function leEstanMirando(): bool
+    {
+        return $this->vista_pedida_at !== null && $this->vista_pedida_at->gt(now()->subSeconds(45));
     }
 
     public function sinSenal(): bool

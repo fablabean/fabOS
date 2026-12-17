@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -326,12 +327,33 @@ class Puente:
             log.warning('No se pudo contar a fabOS: %s', e)
 
 
+def una_foto(puente):
+    """Manda una foto del panel a fabOS y dice cuantos segundos esperar para la siguiente."""
+    try:
+        foto = pedir(puente.panel + '/api/preview.png')
+        r = json_de(puente.fabos + '/api/iot/led/vista', 'POST', foto,
+                    {**puente._cabecera(), 'Content-Type': 'image/png'})
+        return 3 if r.get('ver') else 20
+    except (OSError, ValueError):
+        return 20  # fabOS o el panel no responden: se reintenta luego
+
+
+def vista_en_vivo(puente):
+    """Fotos seguidas del panel, solo mientras alguien mira la vista en vivo en fabOS.
+
+    Sin nadie mirando se pregunta cada 20 s si ya hay alguien; mirando, una foto cada 3 s.
+    """
+    while True:
+        time.sleep(una_foto(puente))
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s')
     ruta = sys.argv[1] if len(sys.argv) > 1 else '/etc/fabos-led.json'
     with open(ruta, encoding='utf-8') as f:
         conf = json.load(f)
     puente, pausa = Puente(conf), max(10, int(conf.get('intervalo', 30)))
+    threading.Thread(target=vista_en_vivo, args=(puente,), daemon=True).start()
     while True:
         try:
             puente.ciclo()

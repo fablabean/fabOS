@@ -34,6 +34,8 @@ class Mundo:
         self.borrar = []
         self.subir = []
         self.quitar = []
+        self.mirando = False
+        self.fotos = 0
         self.miniaturas = {}
         self.reportes = []
         self.config_extra = {'brightness': 100, 'panel_brightness': [100] * 4, 'layout': {'mode': 'full', 'panel': 0}}
@@ -92,6 +94,9 @@ def servidor(mundo, es_panel):
                     return self.responder(200, {'huella': huella, 'elementos': mundo.elementos,
                                                 'ajustes': mundo.ajustes, 'reproducir': mundo.reproducir,
                                                 'orden': mundo.orden, 'borrar': mundo.borrar, 'subir': mundo.subir, 'quitar': mundo.quitar})
+                if ruta.path == '/api/iot/led/vista' and metodo == 'POST':
+                    mundo.fotos += 1
+                    return self.responder(200, {'ok': True, 'ver': mundo.mirando})
                 if ruta.path == '/api/iot/led/reporte' and metodo == 'POST':
                     mundo.reportes.append(json.loads(cuerpo))
                     return self.responder(200, {'ok': True, 'faltan': [m for m in mundo.media if m not in mundo.miniaturas][:4]})
@@ -272,6 +277,14 @@ class PruebaPuente(unittest.TestCase):
         self.p.ciclo()
         self.assertEqual([i['id'] for i in self.m.playlist], ['f17c0590', 'fabos-1'])
         self.assertIn('logofablab27.png', self.m.media)  # el archivo de la biblioteca no se borra
+
+    def test_fotos_seguidas_solo_si_alguien_mira(self):
+        self.assertEqual(agente.una_foto(self.p), 20)  # nadie mira: se pregunta de vez en cuando
+        self.m.mirando = True
+        self.assertEqual(agente.una_foto(self.p), 3)   # mirando: una cada 3 segundos
+        self.assertEqual(self.m.fotos, 2)
+        self.m.fabos_caido = True
+        self.assertEqual(agente.una_foto(self.p), 20)  # sin fabOS no pasa nada
 
 
 if __name__ == '__main__':
