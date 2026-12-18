@@ -1,0 +1,13 @@
+# Suma una tarjeta NVIDIA al procesador de canciones. En Windows funciona con Docker Desktop (WSL2);
+# en un servidor Linux requiere el NVIDIA Container Toolkit.
+# No se agrega a mano: ./panal.sh encender lo pone en COMPOSE_FILE si detecta la tarjeta,
+# junto con la versión de CUDA que le sirve (PANAL_TORCH_INDEX).
+services:
+    panal-procesador:
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: all
+                          capabilities: [gpu]

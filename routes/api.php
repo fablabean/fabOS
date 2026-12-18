@@ -67,6 +67,11 @@ Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1'
     Route::get('/plan', [\App\Http\Controllers\Api\PantallaController::class, 'plan'])->name('plan');
 });
 
+// Panal Rítmico: el catálogo de canciones para las gafas (apagado por defecto).
+if (config('panal-ritmico.activo')) {
+    require __DIR__ . '/panal-ritmico-api.php';
+}
+
 /*
  * Presentaciones en vivo (módulos de las zonas): el estado, los votos y el
  * control del profesor. El límite va por navegador, no por IP: en el salón

@@ -1,0 +1,128 @@
+# Panal Rítmico: el procesador de canciones (Demucs + generador de niveles).
+#
+# Va en un archivo aparte para no tocar los compose del FabLab:
+#
+#   desarrollo:   docker compose -f compose.yaml -f compose.panal.yaml up -d
+#   producción:   docker compose -f compose.yaml -f compose.produccion.yaml -f compose.panal.yaml up -d
+#
+# La tarjeta gráfica se configura sola: ./panal.sh encender la detecta (NVIDIA, AMD, Intel o
+# ninguna), pone en el .env el PyTorch que le sirve y suma el compose de esa tarjeta
+# (compose.panal-gpu.yaml, -amd, -intel...). Sin tarjeta compatible funciona con el CPU,
+# más lento (por canción, unos minutos).
+#
+# Incluye también `panal-convertidor` (modelos 3D → .glb con Blender, sin tarjeta gráfica) y dos
+# trabajadores que procesan las colas sin intervención: `panal-worker` (canciones) y
+# `panal-worker-modelos` (conversión de modelos).
+#
+# No publica puertos: solo la red interna de Docker lo ve. FabOS le habla en
+# http://panal-procesador:8000, con el token PANAL_PROCESADOR_TOKEN.
+
+services:
+    panal-procesador:
+        # una imagen por tipo de tarjeta: al volver a un equipo ya usado no hay que reconstruir
+        image: '${PANAL_PROCESADOR_IMAGEN:-fabos-panal-procesador:cpu}'
+        build:
+            context: './panal-procesador'
+            args:
+                GPU_TIPO: '${PANAL_GPU_TIPO:-cpu}'
+                TORCH_INDEX: '${PANAL_TORCH_INDEX:-https://download.pytorch.org/whl/cpu}'
+                TORCH_VERSION: '${PANAL_TORCH_VERSION:-2.7.1}'
+                FUENTE: '${PANAL_PROCESADOR_FUENTE:-sin-huella}'
+        restart: unless-stopped
+        environment:
+            PANAL_TOKEN: '${PANAL_PROCESADOR_TOKEN:?Pon PANAL_PROCESADOR_TOKEN en el .env}'
+            PANAL_MAX_MB: '${PANAL_MAX_MB:-60}'
+            PANAL_DISPOSITIVO: '${PANAL_DISPOSITIVO:-auto}'
+        volumes:
+            - 'panal-datos:/datos'
+        networks:
+            - sail
+
+    # El convertidor de modelos 3D: Blender sin pantalla. Recibe FBX, OBJ, .blend, STL, DAE, PLY,
+    # glTF, USD o un .zip y devuelve un .glb para el juego (ver panal-convertidor/LEEME.md).
+    # No usa tarjeta gráfica ni internet: vive en una red interna a la que solo se asoma
+    # `panal-worker`, y lleva límites de memoria y de procesos porque abre archivos de terceros.
+    panal-convertidor:
+        image: 'fabos-panal-convertidor:bpy4.5'
+        build:
+            context: './panal-convertidor'
+        restart: unless-stopped
+        environment:
+            # el mismo token del procesador, salvo que se ponga uno propio
+            PANAL_TOKEN: '${PANAL_CONVERTIDOR_TOKEN:-${PANAL_PROCESADOR_TOKEN}}'
+            PANAL_MAX_MB: '${PANAL_CONVERTIDOR_MAX_MB:-100}'
+            PANAL_TIEMPO: '${PANAL_CONVERTIDOR_TIEMPO:-150}'
+            PANAL_MAX_DESCOMPRIMIDO_MB: '400'
+        mem_limit: 4g
+        pids_limit: 256
+        cap_drop:
+            - ALL
+        security_opt:
+            - 'no-new-privileges:true'
+        tmpfs:
+            - '/tmp:size=1g'
+        networks:
+            - panal-interna
+
+    # El trabajador de Panal Rítmico: toma de la cola las canciones que se suben
+    # y se las manda al procesador. Sin él las canciones se quedan «En cola» sin
+    # dar ningún error. Arranca solo con `up -d` y se reinicia si falla o si se
+    # reinicia Docker, así que no hay que dejar ninguna terminal abierta.
+    # Es aparte de `worker` y `worker-ia` para que una canción larga no detenga
+    # los correos ni Activo IA. Uno solo: el procesador atiende una canción a la vez.
+    # Los reintentos y tiempos los manda el propio trabajo (ProcesarCancionPanal).
+    # Solo atiende la cola `panal` (canciones); los modelos tienen el suyo, más abajo.
+    panal-worker:
+        restart: unless-stopped
+        build:
+            context: './docker/aplicacion'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        command: ['php', 'artisan', 'queue:work', 'panal', '--max-time=3600', '--sleep=3']
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+            - panal-interna
+        depends_on:
+            - pgsql
+            - redis
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: 'off'
+
+    # El trabajador de los modelos: convierte los modelos 3D de la cola `panal-modelos`.
+    # Va aparte de `panal-worker` para que una canción (2-3 min) no deje esperando a un
+    # modelo, ni un modelo a una canción. Uno solo: el convertidor atiende un modelo a la vez.
+    panal-worker-modelos:
+        restart: unless-stopped
+        build:
+            context: './docker/aplicacion'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        command: ['php', 'artisan', 'queue:work', 'panal', '--queue=panal-modelos', '--max-time=3600', '--sleep=3']
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+            - panal-interna
+        depends_on:
+            - pgsql
+            - redis
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: 'off'
+
+volumes:
+    panal-datos:
+        driver: local
+
+networks:
+    # Sin salida a internet (`internal`): el convertidor solo habla con panal-worker.
+    panal-interna:
+        driver: bridge
+        internal: true

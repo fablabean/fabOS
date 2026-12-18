@@ -1,0 +1,6 @@
+# Blender como módulo de Python (rama 4.5 LTS: la última que aún importa Collada/.dae).
+# bpy 4.5 pide Python 3.11 exacto: por eso la imagen es python:3.11.
+bpy>=4.5,<4.6
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9

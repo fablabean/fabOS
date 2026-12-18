@@ -131,6 +131,18 @@ class AdminPanelProvider extends PanelProvider
                     ->group('Operación')
                     ->sort(9)
                     ->visible(fn () => auth()->user()?->hasAnyRole(User::rolesDelEquipo()) ?? false),
+                // Panal Rítmico no es una pantalla de Filament sino su propia
+                // página (/panal-ritmico), así que cuelga del menú como un
+                // enlace. Solo aparece si el juego está encendido
+                // (PANAL_RITMICO_ACTIVO) y solo para quien puede entrar a ella
+                // (Administrador y Superadmin): la ruta responde 404 al resto.
+                NavigationItem::make('Panal Rítmico')
+                    ->url(fn () => url('/panal-ritmico'))
+                    ->icon('heroicon-o-musical-note')
+                    ->group('Experiencias VR')
+                    ->sort(1)
+                    ->visible(fn () => config('panal-ritmico.activo')
+                        && (auth()->user()?->hasAnyRole([User::ROL_ADMINISTRADOR, User::ROL_SUPERADMIN]) ?? false)),
             ])
             /*
              * El orden de los grupos, escrito: arriba lo diario, abajo lo que

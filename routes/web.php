@@ -876,6 +876,11 @@ Route::prefix('salon/{codigo}')->name('salon.')->group(function () {
 // se interpretaria como el slug de una pregunta llamada «nueva».
 Route::get('/preguntas/{question:slug}', [PreguntaController::class, 'show'])->name('preguntas.show');
 
+// Panal Rítmico (juego de ritmo para las Quest): rutas propias, apagadas por defecto.
+if (config('panal-ritmico.activo')) {
+    require __DIR__ . '/panal-ritmico.php';
+}
+
 // Las versiones de firmware subidas desde el panel: misma dirección que las
 // compiladas (que están en public/ y las sirve el servidor web sin llegar aquí).
 Route::get('/firmware/pantalla/{version}/{archivo}', function (string $version, string $archivo) {

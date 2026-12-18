@@ -37,6 +37,7 @@ class MenuDelPanel
         'Compras',
         'Laboratorio',
         'Recorridos',
+        'Experiencias VR',
         'Dispositivos IoT',
         'Formación',
         'Finanzas',
