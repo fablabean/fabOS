@@ -9,6 +9,7 @@ los cambios que se le hayan hecho en la página. Se guardan junto a la canción,
 El servidor (Generador/servidor/servidor.py) monta estas rutas con crear_router(...):
 
     GET    /rutas                                   la página
+    POST   /rutas/revisar                           (sin guardar) normaliza un nivel y devuelve sus avisos: lo usa fabOS
     GET    /canciones/{id}/rutas                    rutas guardadas de la canción
     GET    /canciones/{id}/rutas/{nombre}           abrir una
     PUT    /canciones/{id}/rutas/{nombre}           guardar (cuerpo: el nivel en JSON)
@@ -118,6 +119,22 @@ def crear_router(datos, autorizar, carpeta_de):
         if not os.path.exists(PAGINA):
             raise HTTPException(404, "No está web/rutas.html en Generador_Objetos.")
         return FileResponse(PAGINA, media_type="text/html")
+
+    @router.post("/rutas/revisar", dependencies=protegido)
+    async def revisar(request: Request):
+        """Sin guardar nada: deja el nivel coherente (normalizar) y dice qué avisos de comodidad tiene.
+        Lo usa fabOS, que guarda las rutas en su propio disco, para no repetir estas reglas en otro lenguaje."""
+        cuerpo = await request.body()
+        if len(cuerpo) > MAX_BYTES:
+            raise HTTPException(413, "La ruta es demasiado grande.")
+        try:
+            nivel = json.loads(cuerpo)
+            if nivel.get("dificultad") not in DIFS or not isinstance(nivel.get("notas"), list):
+                raise ValueError("no es un nivel")
+            nivel = normalizar(nivel)
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            raise HTTPException(422, f"El cuerpo no es un nivel válido: {e}")
+        return {"nivel": nivel, "problemas": R.validar(nivel, dict(R.REGLAS[nivel["dificultad"]], **(nivel.get("reglas") or {})))}
 
     @router.get("/canciones/{cid}/rutas", dependencies=protegido)
     def listar(cid: str):

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PanalEditorNivelesController;
 use App\Http\Controllers\PanalModelosController;
 use App\Http\Controllers\PanalRitmicoController;
 use App\Http\Middleware\SoloAdministradoresPanal;
@@ -44,6 +45,29 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
         ->whereNumber('tema')->middleware('throttle:60,60')->name('temas.visibilidad');
     Route::delete('/temas/{tema}', [PanalModelosController::class, 'borrarTema'])
         ->whereNumber('tema')->name('temas.destroy');
+
+    // «Editar niveles»: ver y modificar la ruta de una canción, guardarla con nombre y ponerla en el juego.
+    // La pantalla y su API van antes de las rutas con {cancion}. La API responde {"detail": "..."} cuando algo falla.
+    Route::get('/editor', [PanalEditorNivelesController::class, 'pagina'])->name('editor');
+    Route::prefix('editor/api')->name('editor.')->group(function () {
+        $nombre = '[a-z0-9][a-z0-9_\-]{0,39}';
+
+        Route::get('/canciones', [PanalEditorNivelesController::class, 'canciones'])->name('canciones');
+        Route::get('/canciones/{cancion}/nivel/{dificultad}', [PanalEditorNivelesController::class, 'nivel'])
+            ->whereNumber('cancion')->whereIn('dificultad', ['normal', 'dificil'])->name('nivel');
+        Route::post('/canciones/{cancion}/nivel/{dificultad}/restaurar', [PanalEditorNivelesController::class, 'restaurar'])
+            ->whereNumber('cancion')->whereIn('dificultad', ['normal', 'dificil'])->middleware('throttle:60,60')->name('restaurar');
+        Route::get('/canciones/{cancion}/rutas', [PanalEditorNivelesController::class, 'rutas'])
+            ->whereNumber('cancion')->name('rutas');
+        Route::get('/canciones/{cancion}/rutas/{nombre}', [PanalEditorNivelesController::class, 'ruta'])
+            ->whereNumber('cancion')->where('nombre', $nombre)->name('ruta');
+        Route::put('/canciones/{cancion}/rutas/{nombre}', [PanalEditorNivelesController::class, 'guardar'])
+            ->whereNumber('cancion')->where('nombre', $nombre)->middleware('throttle:60,60')->name('guardar');
+        Route::delete('/canciones/{cancion}/rutas/{nombre}', [PanalEditorNivelesController::class, 'borrar'])
+            ->whereNumber('cancion')->where('nombre', $nombre)->middleware('throttle:60,60')->name('borrar');
+        Route::post('/canciones/{cancion}/rutas/{nombre}/usar', [PanalEditorNivelesController::class, 'usar'])
+            ->whereNumber('cancion')->where('nombre', $nombre)->middleware('throttle:60,60')->name('usar');
+    });
 
     // Buscador de Spotify para rellenar título y artista (no baja audio).
     Route::get('/buscar', [PanalRitmicoController::class, 'buscar'])

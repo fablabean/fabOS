@@ -5,7 +5,7 @@
 @endphp
 <div class="panal-lista" data-pendientes="{{ $hayPendientes ? 1 : 0 }}">
     @forelse ($canciones as $c)
-        @php $p = $c->progreso(); @endphp
+        @php $p = $c->progreso(); $editado = $c->estado === \App\Models\PanalCancion::LISTO && app(\App\Services\PanalRitmico\EditorDeNiveles::class)->hayNivelEditado($c); @endphp
         <div class="panal-fila cancion-fila"
              data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}" data-artista-nombre="{{ $c->artista }}"
              data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}" data-oculta="{{ $c->oculta ? 1 : 0 }}"
@@ -39,6 +39,9 @@
                 @endif
             </div>
             <span class="panal-estado panal-{{ $c->oculta && $c->estado === \App\Models\PanalCancion::LISTO ? 'oculta' : $c->estado }}">{{ $c->etiquetaDeEstado() }}</span>
+            @if ($editado)
+                <span class="panal-estado" title="El juego usa una ruta que se editó a mano, no la del generador">nivel editado</span>
+            @endif
             <div class="panal-acciones">
                 <button type="button" data-audio="{{ route('panal.audio', $c) }}" aria-label="Escuchar {{ $c->titulo }}">▶ Escuchar</button>
                 <button type="button" data-editar="{{ route('panal.actualizar', $c) }}" data-titulo="{{ $c->titulo }}"
@@ -51,13 +54,17 @@
                     </form>
                 @endif
                 @if ($c->estado === \App\Models\PanalCancion::LISTO)
+                    <form method="GET" action="{{ route('panal.editor') }}">
+                        <input type="hidden" name="cancion" value="{{ $c->id }}">
+                        <button type="submit" title="Ver la ruta de la canción, modificarla y ponerla en el juego">♫ Editar niveles</button>
+                    </form>
                     <form method="POST" action="{{ route('panal.visibilidad', $c) }}">
                         @csrf
                         <input type="hidden" name="oculta" value="{{ $c->oculta ? 0 : 1 }}">
                         <button type="submit" title="{{ $c->oculta ? 'Vuelve a aparecer en el juego' : 'Deja de aparecer en el juego, sin borrarla' }}">{{ $c->oculta ? '👁 Mostrar' : '🚫 Ocultar' }}</button>
                     </form>
                     <form method="POST" action="{{ route('panal.regenerar', $c) }}"
-                          data-confirmar="Mientras se procesa (unos minutos) no estará disponible en el juego." data-confirmar-titulo="¿Volver a generar el nivel?" data-confirmar-ok="Regenerar">
+                          data-confirmar="Mientras se procesa (unos minutos) no estará disponible en el juego.{{ $editado ? "\n\nEste nivel tiene una ruta editada puesta en el juego: al terminar, el juego vuelve a usar el nivel nuevo del generador. Tus rutas guardadas se conservan." : '' }}" data-confirmar-titulo="¿Volver a generar el nivel?" data-confirmar-ok="Regenerar">
                         @csrf
                         <button type="submit">↻ Regenerar</button>
                     </form>

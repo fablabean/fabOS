@@ -100,6 +100,9 @@ class ProcesadorDeCanciones
             }
 
             $disco->put("{$carpeta}/nivel_{$dificultad}.json", $respuesta->body());
+            // El nivel que acaba de llegar es el generado de ahora: si había una ruta editada en uso, ya no lo está
+            // (las rutas guardadas se conservan) y el respaldo del generado anterior sobra.
+            $disco->delete("{$carpeta}/nivel_{$dificultad}_generado.json");
         }
 
         $audio = $this->cliente(300)->get("/canciones/{$id}/audio");
@@ -115,6 +118,39 @@ class ProcesadorDeCanciones
         } catch (\Throwable) {
             // El procesador apagado o la canción ya borrada: nada que hacer.
         }
+    }
+
+    /**
+     * Le pide al procesador que deje coherente un nivel editado a mano (orden,
+     * casillas, conteos, patrones de bomba) y diga qué avisos de comodidad tiene.
+     * `$json` va tal cual lo mandó el editor; la respuesta vuelve como objetos
+     * (no arreglos) para guardarla sin que un `{}` se vuelva `[]`.
+     *
+     * @return object{nivel: object, problemas: array<int,mixed>}
+     *
+     * @throws ProcesadorException si no hay procesador, o si no acepta el nivel
+     */
+    public function revisarNivel(string $json): object
+    {
+        if ($this->simulado()) {
+            throw new ProcesadorException('El procesador está en modo simulado (PANAL_PROCESADOR_SIMULADO): no hay quien revise la ruta.');
+        }
+
+        $respuesta = $this->cliente(30)->withBody($json, 'application/json')->post('/rutas/revisar');
+
+        $this->rechazarSiNoSirve($respuesta, 'El procesador no aceptó la ruta');
+        $respuesta->throw();
+
+        $cuerpo = $respuesta->object();
+
+        if (! is_object($cuerpo) || ! isset($cuerpo->nivel) || ! is_object($cuerpo->nivel)) {
+            throw new ProcesadorException('El procesador respondió algo que no esperaba al revisar la ruta.');
+        }
+
+        return (object) [
+            'nivel'     => $cuerpo->nivel,
+            'problemas' => is_array($cuerpo->problemas ?? null) ? $cuerpo->problemas : [],
+        ];
     }
 
     /** Un nivel vacío, solo para ver el recorrido completo sin el procesador. */
