@@ -8,7 +8,8 @@
         @php $p = $c->progreso(); @endphp
         <div class="panal-fila cancion-fila"
              data-titulo="{{ mb_strtolower($c->titulo) }}" data-artista="{{ mb_strtolower((string) $c->artista) }}" data-artista-nombre="{{ $c->artista }}"
-             data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}" data-oculta="{{ $c->oculta ? 1 : 0 }}">
+             data-bpm="{{ (float) $c->bpm }}" data-fecha="{{ $c->created_at->timestamp }}" data-estado="{{ $c->estado }}" data-oculta="{{ $c->oculta ? 1 : 0 }}"
+             data-id="{{ $c->id }}" data-pendiente="{{ $c->pendiente() ? 1 : 0 }}" data-nombre="{{ $c->titulo }}">
             @include('panal-ritmico._portada', ['c' => $c])
             <div class="panal-datos">
                 <strong>{{ $c->titulo }}</strong>

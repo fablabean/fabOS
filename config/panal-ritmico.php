@@ -34,6 +34,9 @@ return [
     // Cola propia (ver config/queue.php, conexión «panal»).
     'conexion' => 'panal',
     'cola' => 'panal',
+    // Las conversiones de modelos van en su propia cola con su propio trabajador (panal-worker-modelos):
+    // así una canción de 3 minutos no las detiene, ni ellas a la canción.
+    'cola_modelos' => 'panal-modelos',
 
     // Lo que se acepta al subir.
     'formatos' => ['mp3', 'wav', 'ogg', 'flac', 'm4a'],

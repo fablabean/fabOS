@@ -44,7 +44,7 @@ class ConvertirModeloPanal implements ShouldQueue
     public function __construct(public PanalModelo $modelo)
     {
         $this->onConnection(config('panal-ritmico.conexion'));
-        $this->onQueue(config('panal-ritmico.cola'));
+        $this->onQueue(config('panal-ritmico.cola_modelos'));
     }
 
     /** Un modelo a la vez por registro, y que no se pisen dos pasadas del mismo. */

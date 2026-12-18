@@ -10,8 +10,9 @@
 # (compose.panal-gpu.yaml, -amd, -intel...). Sin tarjeta compatible funciona con el CPU,
 # más lento (por canción, unos minutos).
 #
-# Incluye también `panal-convertidor` (modelos 3D → .glb con Blender, sin tarjeta gráfica) y
-# `panal-worker`, que procesa la cola sin intervención.
+# Incluye también `panal-convertidor` (modelos 3D → .glb con Blender, sin tarjeta gráfica) y dos
+# trabajadores que procesan las colas sin intervención: `panal-worker` (canciones) y
+# `panal-worker-modelos` (conversión de modelos).
 #
 # No publica puertos: solo la red interna de Docker lo ve. FabOS le habla en
 # http://panal-procesador:8000, con el token PANAL_PROCESADOR_TOKEN.
@@ -70,6 +71,7 @@ services:
     # Es aparte de `worker` y `worker-ia` para que una canción larga no detenga
     # los correos ni Activo IA. Uno solo: el procesador atiende una canción a la vez.
     # Los reintentos y tiempos los manda el propio trabajo (ProcesarCancionPanal).
+    # Solo atiende la cola `panal` (canciones); los modelos tienen el suyo, más abajo.
     panal-worker:
         restart: unless-stopped
         build:
@@ -78,6 +80,30 @@ services:
             args:
                 WWWGROUP: '${WWWGROUP}'
         command: ['php', 'artisan', 'queue:work', 'panal', '--max-time=3600', '--sleep=3']
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+            - panal-interna
+        depends_on:
+            - pgsql
+            - redis
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: 'off'
+
+    # El trabajador de los modelos: convierte los modelos 3D de la cola `panal-modelos`.
+    # Va aparte de `panal-worker` para que una canción (2-3 min) no deje esperando a un
+    # modelo, ni un modelo a una canción. Uno solo: el convertidor atiende un modelo a la vez.
+    panal-worker-modelos:
+        restart: unless-stopped
+        build:
+            context: './docker/aplicacion'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        command: ['php', 'artisan', 'queue:work', 'panal', '--queue=panal-modelos', '--max-time=3600', '--sleep=3']
         volumes:
             - '.:/var/www/html'
         networks:

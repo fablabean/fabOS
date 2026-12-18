@@ -57,9 +57,36 @@
         @if ($modelos->isEmpty())
             <p class="help" style="margin:0">Todavía no hay modelos. Sube el primero arriba.</p>
         @else
+            @if ($modelos->count() >= 4)
+                {{-- Con varios modelos: buscar, filtrar y ordenar (solo cambia lo que se ve, no borra nada). --}}
+                <div class="panal-filtros" id="mod-filtros">
+                    <input id="mod-q" type="search" placeholder="Buscar modelo por nombre" aria-label="Buscar modelos">
+                    <select id="mod-filtro" aria-label="Filtrar modelos">
+                        <option value="todos">Todos</option>
+                        <option value="sin-usar">Sin usar</option>
+                        <option value="en-uso">En uso</option>
+                        <option value="avisos">Con advertencias</option>
+                        <option value="problema">Con problemas o en proceso</option>
+                    </select>
+                    <select id="mod-orden" aria-label="Ordenar modelos">
+                        <option value="fecha">Más recientes primero</option>
+                        <option value="nombre">Nombre (A–Z)</option>
+                        <option value="bytes">Más pesados primero</option>
+                        <option value="tri">Más triángulos primero</option>
+                        <option value="usos">Más usados primero</option>
+                    </select>
+                </div>
+                <p class="help" id="mod-vacio" style="display:none;margin:0">Ningún modelo coincide.</p>
+            @endif
             <div class="mod-rejilla">
                 @foreach ($modelos as $m)
-                    <div class="mod-tarjeta" data-modelo="{{ $m->id }}">
+                    @php
+                        $estadoFiltro = $m->estado === \App\Models\PanalModelo::ERROR || $m->pendiente() ? 'problema' : 'listo';
+                    @endphp
+                    <div class="mod-tarjeta" data-modelo="{{ $m->id }}"
+                         data-nombre="{{ mb_strtolower($m->nombre) }}" data-fecha="{{ $m->created_at->timestamp }}" data-bytes="{{ (int) $m->tamano_bytes }}"
+                         data-tri="{{ (int) $m->triangulos }}" data-usos="{{ (int) $m->usos_count }}" data-situacion="{{ $estadoFiltro }}"
+                         data-avisos="{{ $m->listo() ? count($m->listaDeAvisos()) : 0 }}">
                         @if ($m->listo())
                             <model-viewer data-src="{{ route('panal.modelos.archivo', ['modelo' => $m->id, 'v' => substr($m->huella, 0, 8)]) }}"
                                           camera-controls auto-rotate loading="lazy" alt="{{ $m->nombre }}"></model-viewer>
@@ -202,15 +229,56 @@
 
     <div class="panel">
         <h2 style="margin-top:0">Tus escenarios <small class="help">{{ $temas->count() }}</small></h2>
+        @if ($temas->count() >= 2)
+            <div class="panal-filtros" id="tem-filtros">
+                <input id="tem-q" type="search" placeholder="Buscar escenario por nombre" aria-label="Buscar escenarios">
+                <select id="tem-filtro" aria-label="Filtrar escenarios">
+                    <option value="todos">Todos</option>
+                    <option value="juego">En el juego</option>
+                    <option value="oculto">Ocultos</option>
+                    <option value="vacio">Sin objetos cambiados</option>
+                </select>
+                <select id="tem-orden" aria-label="Ordenar escenarios">
+                    <option value="nombre">Nombre (A–Z)</option>
+                    <option value="creado">Más recientes primero</option>
+                    <option value="modificado">Modificados hace poco</option>
+                    <option value="descargas">Más descargados primero</option>
+                </select>
+            </div>
+            {{-- Acciones en grupo: se marcan filas y se aplican a todas (las casillas pertenecen a este formulario). --}}
+            <form method="POST" action="{{ route('panal.temas.lote') }}" id="tem-lote" class="tem-lote">
+                @csrf
+                <input type="hidden" name="accion" value="">
+                <label class="tem-todos"><input type="checkbox" id="tem-todos"> Marcar todos</label>
+                <span class="help" id="tem-cuenta" style="margin:0" role="status"></span>
+                <button type="button" class="secundario" data-lote="mostrar">👁 Mostrar</button>
+                <button type="button" class="secundario" data-lote="ocultar">🙈 Ocultar</button>
+                <button type="button" class="secundario peligro" data-lote="borrar">🗑 Borrar</button>
+            </form>
+        @endif
+        <div id="tem-filas">
         @forelse ($temas as $tema)
             @php
                 $cambia = collect($roles)->only($tema->objetos->pluck('rol'))->values();
+                $situacion = $tema->oculto ? 'oculto' : ($cambia->isEmpty() ? 'vacio' : 'juego');
                 $estado = $tema->oculto ? ['Oculto en el juego', 'panal-oculta'] : ($cambia->isEmpty() ? ['Aún no cambia nada', 'panal-oculta'] : ['Disponible en el juego', 'panal-listo']);
             @endphp
-            <div class="tema-item">
+            <div class="tema-item" data-nombre="{{ mb_strtolower($tema->nombre) }}" data-situacion="{{ $situacion }}"
+                 data-creado="{{ $tema->created_at->timestamp }}" data-modificado="{{ $tema->updated_at->timestamp }}" data-descargas="{{ (int) $tema->descargas }}">
+                @if ($temas->count() >= 2)
+                    <input type="checkbox" class="tem-marca" value="{{ $tema->id }}" data-nombre-real="{{ $tema->nombre }}" aria-label="Marcar «{{ $tema->nombre }}»">
+                @endif
                 <div class="tema-item-datos">
                     <strong>{{ $tema->nombre }}</strong>
                     <span class="help" style="margin:0">{{ $cambia->isEmpty() ? 'Todavía no cambia ningún objeto' : 'Cambia: ' . $cambia->join(', ', ' y ') }}</span>
+                    <span class="help" style="margin:0">
+                        Modificado {{ $tema->updated_at->diffForHumans() }} ·
+                        @if ($tema->descargas > 0)
+                            Descargado por las gafas {{ $tema->descargas }} {{ $tema->descargas === 1 ? 'vez' : 'veces' }}, la última {{ $tema->ultima_descarga?->diffForHumans() }}
+                        @else
+                            Ninguna gafa lo ha descargado todavía
+                        @endif
+                    </span>
                 </div>
                 <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
                 <div class="panal-acciones" style="margin:0">
@@ -218,6 +286,10 @@
                         @csrf
                         <input type="hidden" name="desde" value="lista">
                         <button type="submit" class="secundario" title="{{ $tema->oculto ? 'Vuelve a aparecer en el juego' : 'Deja de aparecer en el juego, sin borrarlo' }}">{{ $tema->oculto ? '👁 Mostrar' : '🙈 Ocultar' }}</button>
+                    </form>
+                    <form method="POST" action="{{ route('panal.temas.duplicar', $tema->id) }}">
+                        @csrf
+                        <button type="submit" class="secundario" title="Hace una copia (oculta en el juego) para probar variaciones">⧉ Duplicar</button>
                     </form>
                     <form method="POST" action="{{ route('panal.temas.destroy', $tema->id) }}"
                           data-confirmar="Los modelos no se borran, solo este escenario." data-confirmar-titulo="¿Borrar el escenario «{{ $tema->nombre }}»?" data-confirmar-ok="Borrar escenario" data-peligro>
@@ -230,6 +302,8 @@
         @empty
             <p class="help" style="margin:0">Todavía no hay escenarios. Crea uno arriba.</p>
         @endforelse
+        </div>
+        <p class="help" id="tem-vacio" style="display:none;margin:0">Ningún escenario coincide.</p>
     </div>
     </div>
 

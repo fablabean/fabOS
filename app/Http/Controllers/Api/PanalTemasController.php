@@ -43,6 +43,7 @@ class PanalTemasController extends Controller
     public function tema(string $tema)
     {
         $t = $this->visible($tema);
+        $t->registrarDescarga(); // así descargan o actualizan un escenario las gafas
 
         return response()->json($t->datosParaJuego() + ['version' => $t->version()]);
     }

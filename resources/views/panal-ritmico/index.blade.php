@@ -85,7 +85,7 @@
         a.boton{display:inline-block;padding:.55rem 1.1rem;border-radius:4px;background:var(--accent);color:var(--surface);text-decoration:none;font-weight:600;font-size:.95rem;white-space:nowrap}
         a.boton:hover{filter:brightness(1.08)}
         /* Todo botón que borra (su formulario pide confirmación «peligro») se pone rojo al pasar el ratón. */
-        form[data-peligro] button:hover,button.peligro:hover{background:#E02B20;border-color:#E02B20;color:#fff;filter:none}
+        form[data-peligro] button:hover,button.peligro:not(:disabled):hover{background:#E02B20;border-color:#E02B20;color:#fff;filter:none}
         /* Lista de escenarios: ocultar, borrar y abrir en una misma fila, todos de la misma altura. */
         .tema-item .panal-acciones{align-items:center;flex-wrap:nowrap}
         .tema-item .panal-acciones form{margin:0}
@@ -133,10 +133,24 @@
         .aj-rango output{text-align:right;color:var(--muted);font-size:.85rem}
         .aj-controles details summary{cursor:pointer;color:var(--muted)}
         .aj-check,.aj-rango,.tema-nombre{text-transform:none;letter-spacing:normal;font-family:inherit;font-size:.95rem;color:var(--ink)}
+        .tem-lote{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:0 0 .4rem;padding:.35rem 0 .6rem;border-bottom:1px solid var(--rule)}
+        .tem-lote button{margin:0;padding:.4rem .8rem;font-size:.88rem}
+        .tem-lote button:disabled{opacity:.45;cursor:not-allowed}
+        .tem-todos{display:inline-flex;gap:.4rem;align-items:center;text-transform:none;letter-spacing:normal;font-size:.9rem;color:var(--ink);margin:0}
+        .tem-todos input,.tem-marca{width:1.1rem;height:1.1rem;margin:0;flex:none}
+        #tem-filas{display:flex;flex-direction:column}
+        #panal-toast{position:fixed;right:1rem;bottom:1rem;z-index:60;max-width:min(24rem,90vw);display:flex;flex-direction:column;gap:.5rem}
+        #panal-toast div{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-left:5px solid var(--ok);border-radius:8px;padding:.6rem .8rem;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+        #panal-toast div.mal{border-left-color:var(--bad)}
         .tema-acciones button,.tema-extra button{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
 </style>
 
     <h1>Panal Rítmico</h1>
+
+    <p class="panal-avisar" style="margin:0 0 .8rem">
+        <button type="button" class="secundario" id="panal-avisar" hidden></button>
+        <span class="help" id="panal-avisar-ayuda" style="margin-left:.4rem"></span>
+    </p>
 
     {{-- Dos secciones en la misma página: las canciones y los modelos que se ven en la pista. --}}
     <p class="panal-intro">
@@ -295,6 +309,9 @@
         </form>
     </dialog>
 
+    {{-- Avisos de «ya terminó» (canción lista, modelo convertido) cuando la pestaña está a la vista. --}}
+    <div id="panal-toast" role="status" aria-live="polite"></div>
+
     <script>
     (function () {
         var URL_BUSCAR = @json(route('panal.buscar'));
@@ -338,6 +355,62 @@
                 if (si) { f.dataset.confirmado = '1'; f.submit(); }
             });
         });
+
+        // ---------- avisos cuando algo termina ----------
+        // Con la pestaña a la vista sale un aviso en la esquina; con otra pestaña al frente se pone una marca en el
+        // título y, si la persona activó los avisos, una notificación del navegador. (Los navegadores atrasan los
+        // temporizadores de las pestañas ocultas: el aviso puede tardar hasta un minuto en llegar.)
+        var TITULO_BASE = document.title, avisosPend = 0;
+        function avisosActivos() { try { return localStorage.getItem('panalAvisos') !== '0'; } catch (e) { return true; } }
+        function guardarAvisos(si) { try { localStorage.setItem('panalAvisos', si ? '1' : '0'); } catch (e) {} }
+        function notificacionesOk() { return 'Notification' in window && Notification.permission === 'granted' && avisosActivos(); }
+        function pintarAvisar() {
+            var b = $('panal-avisar'), a = $('panal-avisar-ayuda');
+            if (!b || !('Notification' in window)) { return; }
+            b.hidden = false; b.disabled = false;
+            if (Notification.permission === 'denied') {
+                b.textContent = '🔕 Avisos bloqueados'; b.disabled = true;
+                a.textContent = 'El navegador los tiene bloqueados: se activan desde el candado de la barra de direcciones.';
+            } else if (notificacionesOk()) {
+                b.textContent = '🔔 Avisos activados'; a.textContent = 'Te avisamos cuando termine una canción o un modelo. Pulsa para desactivarlos.';
+            } else {
+                b.textContent = Notification.permission === 'granted' ? '🔕 Avisos desactivados' : '🔔 Avisarme cuando termine';
+                a.textContent = 'Una notificación cuando termine una canción o un modelo, aunque estés en otra pestaña.';
+            }
+        }
+        function alternarAvisos() {
+            if (Notification.permission === 'granted') { guardarAvisos(!avisosActivos()); pintarAvisar(); return; }
+            Notification.requestPermission().then(function (p) { if (p === 'granted') { guardarAvisos(true); } pintarAvisar(); });
+        }
+        function toast(texto, malo) {
+            var caja = $('panal-toast'), d = document.createElement('div');
+            d.textContent = texto; if (malo) { d.className = 'mal'; }
+            caja.appendChild(d);
+            setTimeout(function () { d.remove(); }, 9000);
+        }
+        function marcaTitulo() {
+            if (!document.hidden || avisosPend <= 0) { return; }
+            document.title = '(' + avisosPend + ') ✔ ' + TITULO_BASE;
+        }
+        function avisar(texto, malo) {
+            if (document.hidden) {
+                avisosPend++; marcaTitulo();
+                if (notificacionesOk()) {
+                    try {
+                        var n = new Notification('Panal Rítmico', {body: texto, tag: 'panal-' + Date.now()});
+                        n.onclick = function () { window.focus(); n.close(); };
+                    } catch (e) {}
+                }
+            }
+            toast(texto, malo);
+        }
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) { avisosPend = 0; document.title = TITULO_BASE; } });
+        if ($('panal-avisar')) { $('panal-avisar').addEventListener('click', alternarAvisos); pintarAvisar(); }
+        // Si la página se recargó justo al terminar un modelo, el aviso se muestra ahora.
+        try {
+            var guardado = sessionStorage.getItem('panalAviso');
+            if (guardado) { sessionStorage.removeItem('panalAviso'); JSON.parse(guardado).forEach(function (a) { toast(a.texto, a.malo); }); }
+        } catch (e) {}
 
         // ---------- un solo reproductor para todos los botones «Escuchar» ----------
         var audio = new Audio(), boton = null;
@@ -657,8 +730,22 @@
                     .then(function (r) { return r.ok ? r.json() : null; })
                     .then(function (d) {
                         if (!d) { return; }
-                        var cambio = Object.keys(antes).some(function (id) { return d.modelos[id] !== antes[id]; });
-                        if (cambio) { clearInterval(espera); location.hash = 'modelos'; location.reload(); }
+                        var cambiados = Object.keys(antes).filter(function (id) { return d.modelos[id] !== antes[id]; });
+                        if (!cambiados.length) { return; }
+                        clearInterval(espera);
+                        // Solo se avisa de lo que terminó (no de los pasos intermedios); el aviso sobrevive a la recarga.
+                        var avisos = [];
+                        cambiados.forEach(function (id) {
+                            var nombre = d.nombres && d.nombres[id] ? '«' + d.nombres[id] + '»' : 'Un modelo', nuevo = d.modelos[id];
+                            if (nuevo === 'error') { avisos.push({texto: nombre + ' no se pudo convertir.', malo: true}); }
+                            else if (nuevo === 'listo' && d.fallos && d.fallos.indexOf(parseInt(id, 10)) >= 0) { avisos.push({texto: nombre + ': no se pudieron aplicar los archivos nuevos.', malo: true}); }
+                            else if (nuevo === 'listo') { avisos.push({texto: nombre + ' ya está convertido.'}); }
+                        });
+                        if (document.hidden && notificacionesOk()) {
+                            avisos.forEach(function (a) { try { new Notification('Panal Rítmico', {body: a.texto, tag: 'panal-' + Date.now() + Math.random()}); } catch (e) {} });
+                        }
+                        try { sessionStorage.setItem('panalAviso', JSON.stringify(avisos)); } catch (e) {}
+                        location.hash = 'modelos'; location.reload();
                     }).catch(function () {});
             }, 4000);
         })();
@@ -1046,6 +1133,14 @@
 
         // ---------- Las listas de canciones se actualizan solas mientras haya pendientes ----------
         var hayPendientes = {{ $canciones->contains(fn ($c) => $c->pendiente()) ? 'true' : 'false' }};
+        // Qué canciones siguen en proceso, para avisar cuando una termina.
+        function estadoCanciones() {
+            var r = {};
+            document.querySelectorAll('#panal-todas .cancion-fila').forEach(function (f) {
+                r[f.dataset.id] = {pend: f.dataset.pendiente === '1', estado: f.dataset.estado, titulo: f.dataset.nombre};
+            });
+            return r;
+        }
         function refrescar(forzar) {
             if (!forzar && !hayPendientes) { return; }
             if (!audio.paused && !forzar) { return; } // no cortar lo que suena
@@ -1053,11 +1148,19 @@
                 .then(function (r) { return r.ok ? r.json() : null; })
                 .then(function (d) {
                     if (!d) { return; }
+                    var antes = estadoCanciones();
                     $('panal-recientes').innerHTML = d.recientes;
                     $('panal-todas').innerHTML = d.todas;
                     $('cuenta-canciones').textContent = d.total;
                     aplicarFiltros();
                     hayPendientes = d.pendientes;
+                    var despues = estadoCanciones();
+                    Object.keys(antes).forEach(function (id) {
+                        if (antes[id].pend && despues[id] && !despues[id].pend) {
+                            if (despues[id].estado === 'error') { avisar('«' + despues[id].titulo + '» no se pudo procesar.', true); }
+                            else { avisar('«' + despues[id].titulo + '» ya está lista.'); }
+                        }
+                    });
                     reposo();
                 })
                 .catch(function () {});
@@ -1188,6 +1291,93 @@
         $('cat-estado').addEventListener('change', aplicarFiltros);
         aplicarFiltros();
         $('cat-orden').addEventListener('change', aplicarFiltros);
+
+        // ---------- «Modelos»: buscar, filtrar y ordenar (solo cambia lo que se ve) ----------
+        // Se usa `order` de CSS en vez de mover las tarjetas, para que las vistas 3D no se vuelvan a cargar.
+        (function () {
+            var q = $('mod-q');
+            if (!q) { return; }
+            var tarjetas = Array.prototype.slice.call(document.querySelectorAll('#mod-lista .mod-tarjeta'));
+            function aplicar() {
+                var texto = q.value.trim().toLowerCase(), f = $('mod-filtro').value, o = $('mod-orden').value, visibles = 0;
+                tarjetas.slice().sort(function (a, b) {
+                    if (o === 'nombre') { return a.dataset.nombre.localeCompare(b.dataset.nombre, 'es'); }
+                    return (b.dataset[o] - a.dataset[o]) || a.dataset.nombre.localeCompare(b.dataset.nombre, 'es');
+                }).forEach(function (t, i) {
+                    var d = t.dataset;
+                    var deFiltro = f === 'todos' || (f === 'sin-usar' ? (d.usos === '0' && d.situacion === 'listo') : f === 'en-uso' ? d.usos !== '0' : f === 'avisos' ? d.avisos !== '0' : d.situacion === 'problema');
+                    var ver = deFiltro && (!texto || d.nombre.indexOf(texto) >= 0);
+                    t.style.order = i; t.style.display = ver ? '' : 'none'; if (ver) { visibles++; }
+                });
+                $('mod-vacio').style.display = visibles ? 'none' : '';
+            }
+            q.addEventListener('input', aplicar);
+            $('mod-filtro').addEventListener('change', aplicar);
+            $('mod-orden').addEventListener('change', aplicar);
+            aplicar();
+        })();
+
+        // ---------- «Escenarios»: buscar, filtrar, ordenar y acciones en grupo ----------
+        (function () {
+            var q = $('tem-q'), lote = $('tem-lote');
+            if (!q || !lote) { return; }
+            var filas = Array.prototype.slice.call(document.querySelectorAll('#tem-filas .tema-item'));
+            var botones = Array.prototype.slice.call(lote.querySelectorAll('[data-lote]'));
+            var todos = $('tem-todos'), cuenta = $('tem-cuenta');
+            function visible(f) { return f.style.display !== 'none'; }
+            function marcadas() {
+                return filas.filter(visible).map(function (f) { return f.querySelector('.tem-marca'); }).filter(function (c) { return c && c.checked; });
+            }
+            function pintarSeleccion() {
+                var n = marcadas().length, total = filas.filter(visible).length;
+                cuenta.textContent = n ? n + (n === 1 ? ' marcado' : ' marcados') : 'Marca los escenarios que quieras cambiar a la vez';
+                botones.forEach(function (b) { b.disabled = n === 0; });
+                todos.checked = n > 0 && n === total;
+                todos.indeterminate = n > 0 && n < total;
+            }
+            function aplicar() {
+                var texto = q.value.trim().toLowerCase(), f = $('tem-filtro').value, o = $('tem-orden').value, visibles = 0;
+                filas.slice().sort(function (a, b) {
+                    if (o === 'nombre') { return a.dataset.nombre.localeCompare(b.dataset.nombre, 'es'); }
+                    return (b.dataset[o] - a.dataset[o]) || a.dataset.nombre.localeCompare(b.dataset.nombre, 'es');
+                }).forEach(function (fila, i) {
+                    var d = fila.dataset, ver = (f === 'todos' || d.situacion === f) && (!texto || d.nombre.indexOf(texto) >= 0);
+                    fila.style.order = i; fila.style.display = ver ? '' : 'none'; if (ver) { visibles++; }
+                    var c = fila.querySelector('.tem-marca'); if (c && !ver) { c.checked = false; } // lo que no se ve no se marca
+                });
+                $('tem-vacio').style.display = visibles ? 'none' : '';
+                pintarSeleccion();
+            }
+            q.addEventListener('input', aplicar);
+            $('tem-filtro').addEventListener('change', aplicar);
+            $('tem-orden').addEventListener('change', aplicar);
+            todos.addEventListener('change', function () {
+                filas.filter(visible).forEach(function (f) { var c = f.querySelector('.tem-marca'); if (c) { c.checked = todos.checked; } });
+                pintarSeleccion();
+            });
+            $('tem-filas').addEventListener('change', function (e) { if (e.target.classList && e.target.classList.contains('tem-marca')) { pintarSeleccion(); } });
+            botones.forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var sel = marcadas(), accion = b.dataset.lote;
+                    if (!sel.length) { return; }
+                    function enviar() {
+                        lote.querySelectorAll('input[name="ids[]"]').forEach(function (i) { i.remove(); });
+                        lote.querySelector('[name="accion"]').value = accion;
+                        sel.forEach(function (c) { var i = document.createElement('input'); i.type = 'hidden'; i.name = 'ids[]'; i.value = c.value; lote.appendChild(i); });
+                        lote.submit();
+                    }
+                    if (accion !== 'borrar') { enviar(); return; }
+                    var nombres = sel.map(function (c) { return '«' + c.dataset.nombreReal + '»'; });
+                    var lista = nombres.slice(0, 8).join(', ') + (nombres.length > 8 ? ' y ' + (nombres.length - 8) + ' más' : '');
+                    panalConfirmar({
+                        titulo: sel.length === 1 ? '¿Borrar el escenario ' + nombres[0] + '?' : '¿Borrar ' + sel.length + ' escenarios?',
+                        mensaje: (sel.length > 1 ? lista + '\n\n' : '') + 'Los modelos no se borran, solo ' + (sel.length === 1 ? 'este escenario' : 'estos escenarios') + '. No se puede deshacer.',
+                        ok: sel.length === 1 ? 'Borrar escenario' : 'Borrar ' + sel.length + ' escenarios', peligro: true
+                    }).then(function (si) { if (si) { enviar(); } });
+                });
+            });
+            aplicar();
+        })();
     })();
     </script>
 @endsection

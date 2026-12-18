@@ -254,4 +254,102 @@ class PanalModelosTest extends TestCase
         $this->actingAs($ana)->delete('/panal-ritmico/temas/' . $tema->id)->assertRedirect();
         $this->assertNull($tema->fresh());
     }
+
+    public function test_duplica_un_escenario_con_sus_objetos_y_queda_oculto(): void
+    {
+        $ana = $this->admin();
+        $balon = $this->modelo($ana, 'Balón');
+        $this->actingAs($ana)->post('/panal-ritmico/temas', ['nombre' => 'Fútbol']);
+        $tema = PanalTema::firstOrFail();
+        $this->actingAs($ana)->put('/panal-ritmico/temas/' . $tema->id, [
+            'nombre'  => 'Fútbol',
+            'objetos' => ['normal' => ['modelo' => $balon->id, 'escala' => 1.3, 'girar' => 90, 'tenir' => 1]],
+        ]);
+
+        $this->actingAs($ana)->post('/panal-ritmico/temas/' . $tema->id . '/duplicar')->assertRedirect();
+        $this->actingAs($ana)->post('/panal-ritmico/temas/' . $tema->id . '/duplicar')->assertRedirect();
+
+        $copia = PanalTema::where('nombre', 'Fútbol (copia)')->firstOrFail();
+        $this->assertTrue($copia->oculto); // no sale en el juego hasta que se muestre
+        $this->assertSame(1, $copia->objetos()->count());
+        $o = $copia->objetos()->firstOrFail();
+        $this->assertEquals([$balon->id, 1.3, 90.0, true], [$o->panal_modelo_id, $o->escala, $o->girar, $o->tenir]);
+        $this->assertNotNull(PanalTema::where('nombre', 'Fútbol (copia 2)')->first()); // no repite el nombre
+
+        // El original no se tocó y la copia oculta no la ven las gafas.
+        $this->assertSame(1, $tema->fresh()->objetos()->count());
+        $this->getJson('/api/panal/temas', self::GAFAS)->assertJsonCount(1);
+    }
+
+    public function test_acciones_en_grupo_sobre_escenarios(): void
+    {
+        $ana = $this->admin();
+        foreach (['Uno', 'Dos', 'Tres'] as $n) {
+            $this->actingAs($ana)->post('/panal-ritmico/temas', ['nombre' => $n]);
+        }
+        $ids = PanalTema::orderBy('id')->pluck('id');
+
+        $this->actingAs($ana)->post('/panal-ritmico/temas/lote', ['accion' => 'ocultar', 'ids' => [$ids[0], $ids[1]]])
+            ->assertRedirect(route('panal.index') . '#temas')->assertSessionHas('status');
+        $this->assertSame([true, true, false], PanalTema::orderBy('id')->pluck('oculto')->all());
+
+        $this->actingAs($ana)->post('/panal-ritmico/temas/lote', ['accion' => 'mostrar', 'ids' => [$ids[0]]]);
+        $this->assertFalse(PanalTema::find($ids[0])->oculto);
+
+        $this->actingAs($ana)->post('/panal-ritmico/temas/lote', ['accion' => 'borrar', 'ids' => [$ids[1], $ids[2]]]);
+        $this->assertSame([$ids[0]], PanalTema::pluck('id')->all());
+
+        // Sin marcar nada, o con una acción rara, no hace nada.
+        $this->actingAs($ana)->post('/panal-ritmico/temas/lote', ['accion' => 'borrar', 'ids' => []])->assertSessionHasErrors('ids');
+        $this->actingAs($ana)->post('/panal-ritmico/temas/lote', ['accion' => 'otra', 'ids' => [$ids[0]]])->assertSessionHasErrors('accion');
+        $this->assertSame(1, PanalTema::count());
+
+        // Solo administradores.
+        $beto = User::create(['name' => 'Beto', 'email' => 'beto@test.co', 'status' => 'activo']);
+        $this->actingAs($beto)->post('/panal-ritmico/temas/lote', ['accion' => 'borrar', 'ids' => [$ids[0]]])->assertNotFound();
+        $this->assertSame(1, PanalTema::count());
+    }
+
+    public function test_cuenta_las_descargas_de_las_gafas_sin_cambiar_la_version_ni_la_fecha(): void
+    {
+        $ana = $this->admin();
+        $balon = $this->modelo($ana, 'Balón');
+        $this->actingAs($ana)->post('/panal-ritmico/temas', ['nombre' => 'Fútbol']);
+        $tema = PanalTema::firstOrFail();
+        $this->actingAs($ana)->put('/panal-ritmico/temas/' . $tema->id, ['nombre' => 'Fútbol', 'objetos' => ['bomba' => ['modelo' => $balon->id]]]);
+
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Ninguna gafa lo ha descargado todavía');
+
+        $antes = $tema->fresh();
+        $this->getJson('/api/panal/temas', self::GAFAS)->assertOk(); // ver el catálogo no cuenta
+        $this->assertSame(0, $tema->fresh()->descargas);
+
+        $this->getJson('/api/panal/temas/' . $tema->id, self::GAFAS)->assertOk();
+        $this->getJson('/api/panal/temas/' . $tema->id, self::GAFAS)->assertOk();
+
+        $despues = $tema->fresh();
+        $this->assertSame(2, $despues->descargas);
+        $this->assertNotNull($despues->ultima_descarga);
+        $this->assertSame($antes->updated_at->timestamp, $despues->updated_at->timestamp);
+        $this->assertSame($antes->version(), $despues->version());
+
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Descargado por las gafas 2 veces');
+    }
+
+    public function test_la_lista_de_escenarios_y_la_de_modelos_traen_buscador_y_orden(): void
+    {
+        $ana = $this->admin();
+        foreach (['Uno', 'Dos'] as $n) {
+            $this->actingAs($ana)->post('/panal-ritmico/temas', ['nombre' => $n]);
+        }
+        $this->actingAs($ana)->get('/panal-ritmico')
+            ->assertSee('id="tem-q"', false)->assertSee('id="tem-lote"', false)
+            ->assertSee(route('panal.temas.duplicar', PanalTema::first()->id), false)
+            ->assertDontSee('id="mod-q"', false); // con pocos modelos no hace falta
+
+        foreach (['A', 'B', 'C', 'D'] as $n) {
+            $this->modelo($ana, 'Modelo ' . $n);
+        }
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('id="mod-q"', false)->assertSee('id="mod-orden"', false);
+    }
 }

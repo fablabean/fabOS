@@ -33,6 +33,11 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
         ->whereNumber('modelo')->name('modelos.destroy');
     Route::post('/temas', [PanalModelosController::class, 'crearTema'])
         ->middleware('throttle:30,60')->name('temas.store');
+    // Varios escenarios a la vez (ocultar, mostrar, borrar): va antes de las rutas con {tema}.
+    Route::post('/temas/lote', [PanalModelosController::class, 'loteTemas'])
+        ->middleware('throttle:30,60')->name('temas.lote');
+    Route::post('/temas/{tema}/duplicar', [PanalModelosController::class, 'duplicarTema'])
+        ->whereNumber('tema')->middleware('throttle:30,60')->name('temas.duplicar');
     Route::put('/temas/{tema}', [PanalModelosController::class, 'guardarTema'])
         ->whereNumber('tema')->middleware('throttle:120,60')->name('temas.guardar');
     Route::post('/temas/{tema}/visibilidad', [PanalModelosController::class, 'visibilidadTema'])

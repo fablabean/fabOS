@@ -132,11 +132,14 @@ class PanalModelosController extends Controller
     /** Qué modelos siguen convirtiéndose: la página pregunta cada pocos segundos y se recarga al cambiar alguno. */
     public function estado()
     {
-        $modelos = PanalModelo::select('id', 'estado', 'reconvirtiendo')->get();
+        $modelos = PanalModelo::select('id', 'nombre', 'estado', 'reconvirtiendo', 'motivo')->get();
 
         return response()->json([
             'pendientes' => $modelos->contains(fn (PanalModelo $m) => $m->pendiente()),
             'modelos'    => $modelos->mapWithKeys(fn (PanalModelo $m) => [$m->id => $m->estadoVisible()]),
+            'nombres'    => $modelos->mapWithKeys(fn (PanalModelo $m) => [$m->id => $m->nombre]),
+            // «listo» pero con el motivo de unos archivos nuevos que no se pudieron aplicar
+            'fallos'     => $modelos->filter(fn (PanalModelo $m) => $m->estado === PanalModelo::LISTO && filled($m->motivo))->pluck('id')->values(),
         ]);
     }
 
@@ -428,6 +431,56 @@ class PanalModelosController extends Controller
 
         return redirect()->to(route('panal.index') . $destino)
             ->with('status', $tema->oculto ? '«' . $tema->nombre . '» ya no aparece en el juego.' : '«' . $tema->nombre . '» vuelve a aparecer en el juego.');
+    }
+
+    /** Una copia del escenario para variarlo. Queda oculta en el juego hasta que se muestre. */
+    public function duplicarTema(Request $request, PanalTema $tema)
+    {
+        $base = Str::limit($tema->nombre, 80 - 10, '');
+        $nombre = $base . ' (copia)';
+        for ($n = 2; PanalTema::where('nombre', $nombre)->exists() && $n < 100; $n++) {
+            $nombre = $base . ' (copia ' . $n . ')';
+        }
+
+        $copia = DB::transaction(function () use ($request, $tema, $nombre) {
+            $copia = PanalTema::create(['user_id' => $request->user()->id, 'nombre' => $nombre, 'oculto' => true]);
+            foreach ($tema->objetos as $objeto) {
+                $objeto->replicate()->fill(['panal_tema_id' => $copia->id])->save();
+            }
+
+            return $copia;
+        });
+
+        return redirect()->to(route('panal.index') . '#tema-' . $copia->id)
+            ->with('status', 'Copia «' . $copia->nombre . '» creada. Queda oculta en el juego hasta que la muestres.');
+    }
+
+    /** Ocultar, mostrar o borrar varios escenarios de una vez (los que se marcan en la lista). */
+    public function loteTemas(Request $request)
+    {
+        $datos = $request->validate([
+            'accion' => ['required', 'in:ocultar,mostrar,borrar'],
+            'ids'    => ['required', 'array', 'min:1', 'max:200'],
+            'ids.*'  => ['integer'],
+        ], ['ids.required' => 'Marca al menos un escenario.', 'ids.min' => 'Marca al menos un escenario.']);
+
+        $temas = PanalTema::whereIn('id', $datos['ids'])->get();
+        $n = $temas->count();
+        $texto = $n === 1 ? 'escenario' : 'escenarios';
+
+        match ($datos['accion']) {
+            'ocultar' => PanalTema::whereIn('id', $temas->pluck('id'))->update(['oculto' => true]),
+            'mostrar' => PanalTema::whereIn('id', $temas->pluck('id'))->update(['oculto' => false]),
+            'borrar'  => PanalTema::whereIn('id', $temas->pluck('id'))->delete(), // sus objetos se van con ellos
+        };
+
+        $mensaje = match ($datos['accion']) {
+            'ocultar' => "$n $texto ya no " . ($n === 1 ? 'aparece' : 'aparecen') . ' en el juego.',
+            'mostrar' => "$n $texto " . ($n === 1 ? 'vuelve' : 'vuelven') . ' a aparecer en el juego.',
+            'borrar'  => "$n $texto " . ($n === 1 ? 'borrado' : 'borrados') . '. Los modelos se quedan.',
+        };
+
+        return redirect()->to(route('panal.index') . '#temas')->with('status', $mensaje);
     }
 
     public function borrarTema(PanalTema $tema)

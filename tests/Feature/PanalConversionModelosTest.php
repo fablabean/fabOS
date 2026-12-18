@@ -136,6 +136,18 @@ class PanalConversionModelosTest extends TestCase
         Queue::assertPushed(ConvertirModeloPanal::class);
     }
 
+    public function test_las_conversiones_van_en_su_propia_cola_y_las_canciones_en_la_suya(): void
+    {
+        $this->assertSame('panal-modelos', (new ConvertirModeloPanal(new \App\Models\PanalModelo()))->queue);
+        $this->assertSame('panal', (new \App\Jobs\ProcesarCancionPanal(new \App\Models\PanalCancion()))->queue);
+        $this->assertSame('panal', (new ConvertirModeloPanal(new \App\Models\PanalModelo()))->connection);
+
+        // Cada cola tiene su trabajador en el compose.
+        $compose = file_get_contents(base_path('compose.panal.yaml'));
+        $this->assertStringContainsString("'--queue=panal-modelos'", $compose);
+        $this->assertStringContainsString('panal-worker-modelos:', $compose);
+    }
+
     public function test_el_nombre_sale_del_archivo_o_se_escribe(): void
     {
         $ana = $this->admin();
