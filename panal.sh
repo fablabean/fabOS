@@ -245,8 +245,29 @@ encender() {
     verde "Listo. fabOS: $url  ·  Panal Rítmico: $url/panal-ritmico"
 }
 
+# En WSL, si Docker Desktop no tiene activada la integración con esta distribución, «docker» es el
+# docker.exe de Windows: no entiende las rutas de Linux ni el «:» de COMPOSE_FILE y falla con
+# «GetFileAttributesEx ... cannot find the file specified». Mejor avisarlo claro antes de empezar.
+revisar_docker() {
+    local ruta; ruta=$(command -v docker 2>/dev/null || true)
+    if [ -z "$ruta" ]; then
+        error "No encuentro el comando docker. Abre Docker Desktop y vuelve a intentarlo."; exit 1
+    fi
+    if es_wsl && { [[ "$ruta" == /mnt/* ]] || [[ "$ruta" == *.exe ]]; }; then
+        error "Se está usando el Docker de Windows ($ruta) en vez del de Ubuntu."
+        echo "Arreglo: abre Docker Desktop → Settings → Resources → WSL integration,"
+        echo "activa la distribución «${WSL_DISTRO_NAME:-Ubuntu}», pulsa «Apply & restart»,"
+        echo "cierra y vuelve a abrir esta terminal, y repite ./panal.sh encender"
+        exit 1
+    fi
+    if ! docker info >/dev/null 2>&1; then
+        error "Docker no responde. Abre Docker Desktop, espera a que diga «Engine running» y repite."; exit 1
+    fi
+}
+
 case "${1:-}" in
     encender|up|iniciar)
+        revisar_docker
         [ "${2:-}" = "--reconstruir" ] && RECONSTRUIR=1
         encender;;
     apagar|stop|detener)
