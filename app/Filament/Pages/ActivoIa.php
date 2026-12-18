@@ -105,6 +105,43 @@ class ActivoIa extends Page
         $this->conversacion = app(AsistenteDeInventario::class)->nuevaConversacion();
     }
 
+    /**
+     * La misma foto mandada dos veces —se eligió dos veces en el celular— se
+     * analiza una sola. Si no, cada análisis puede ver cosas un poco distintas
+     * y salen como dos repisas, con todo repetido. Solo el mismo archivo: dos
+     * tomas parecidas siguen siendo dos fotos, y eso lo decide el reconocedor.
+     *
+     * @param  list<array{data:string,ruta:string,miniatura:string}>  $preparadas
+     * @return array{0:list<array{data:string,ruta:string,miniatura:string}>,1:list<array{foto:int,igual_a:int}>}
+     */
+    private function sinFotosRepetidas(array $preparadas): array
+    {
+        $vistas = [];
+        $unicas = [];
+        $repetidas = [];
+
+        foreach ($preparadas as $n => $foto) {
+            $huella = sha1($foto['data']);
+
+            if (isset($vistas[$huella])) {
+                $repetidas[] = ['foto' => $n + 1, 'igual_a' => $vistas[$huella]];
+                // La copia sobra: la foto, su miniatura y su versión grande.
+                \Illuminate\Support\Facades\Storage::disk('local')->delete([
+                    $foto['ruta'],
+                    preg_replace('/\.jpg$/', '.mini.jpg', $foto['ruta']),
+                    FotoParaLaIa::rutaGrande($foto['ruta']),
+                ]);
+
+                continue;
+            }
+
+            $vistas[$huella] = $n + 1;
+            $unicas[] = $foto;
+        }
+
+        return [$unicas, $repetidas];
+    }
+
     public function enviar(): void
     {
         if ($this->enCurso) {
@@ -145,6 +182,7 @@ class ActivoIa extends Page
             }
         }
 
+        [$preparadas, $repetidas] = $this->sinFotosRepetidas($preparadas);
         $foto = $preparadas[0] ?? null;
 
         $this->mensajes[] = [
@@ -156,6 +194,20 @@ class ActivoIa extends Page
             'error' => null,
             'hora' => now()->format('H:i'),
         ];
+
+        if ($repetidas !== []) {
+            $this->mensajes[] = [
+                'rol' => 'ia',
+                'texto' => implode(' ', array_map(
+                    fn ($r) => 'La foto ' . $r['foto'] . ' es exactamente la misma que la foto ' . $r['igual_a'] . ': la tengo en cuenta una sola vez.',
+                    $repetidas,
+                )),
+                'miniatura' => null,
+                'propuestas' => [],
+                'error' => null,
+                'hora' => now()->format('H:i'),
+            ];
+        }
 
         // Las fotos las reconoce el servidor del FabLab: no salen del laboratorio.
         // Se encolan: con varios objetos tarda minutos, más de lo que el túnel
@@ -300,10 +352,12 @@ class ActivoIa extends Page
 
         $this->juntarLasPartes($claves);
         $this->paraRevisar($claves);
+        $angulos = $this->preguntasDeAngulo($relacion);
 
         $this->mensajes[] = [
             'rol' => 'ia',
-            'texto' => $this->resumenDeVarias(count($fotos), $relacion, $fallidas),
+            'texto' => $this->resumenDeVarias(count($fotos), $relacion, $fallidas, $angulos),
+            'angulos' => $angulos,
             'miniatura' => null,
             'propuestas' => $claves,
             'error' => $fallidas && count($fallidas) === count($fotos)
@@ -320,11 +374,18 @@ class ActivoIa extends Page
     }
 
     /** Qué se entendió de las fotos, dicho en pocas frases. */
-    private function resumenDeVarias(int $cuantas, array $relacion, array $fallidas): string
+    private function resumenDeVarias(int $cuantas, array $relacion, array $fallidas, array $angulos = []): string
     {
         $frases = ['Recibí ' . $cuantas . ' fotos.'];
+        $preguntada = fn (int $foto) => collect($angulos)->firstWhere('foto', $foto);
 
         foreach ($relacion['relaciones'] as $r) {
+            if ($q = $preguntada($r['foto'])) {
+                $frases[] = 'La foto ' . $q['foto'] . ' puede ser lo mismo que la foto ' . $q['con'] . ' desde otro ángulo: antes de seguir, te lo pregunto abajo.';
+
+                continue;
+            }
+
             $yaEstaban = $r['comunes'] . ($r['comunes'] === 1 ? ' objeto ya estaba' : ' objetos ya estaban') . ' en la ' . $r['con'] . ' y no los cuento dos veces.';
 
             $frases[] = match (true) {
@@ -332,8 +393,7 @@ class ActivoIa extends Page
                 $r['parte'] ?? false => 'La foto ' . $r['foto'] . ' muestra otra parte de la misma repisa que la foto ' . $r['con'] . ': ' . $yaEstaban,
                 $r['comparte'] ?? false => 'La foto ' . $r['foto'] . ' tiene ' . ($r['comunes'] === 1 ? 'un objeto' : $r['comunes'] . ' objetos') . ' de la foto ' . $r['con']
                     . '; puede ser el mismo lugar desde otro ángulo o más de cerca: ' . $yaEstaban . ' Lo demás va aparte; revisa si algo se repite.',
-                default => 'En la foto ' . $r['foto'] . ' no encontré nada de las anteriores: sus objetos van aparte. Si alguno es lo mismo desde otro ángulo, '
-                    . 'pulsa «Sí, es el mismo» en los que aparezcan en naranja, o «Es este» con el registro que ya elegiste.',
+                default => 'En la foto ' . $r['foto'] . ' no encontré nada de las anteriores: sus objetos van aparte.',
             };
         }
 
@@ -342,9 +402,18 @@ class ActivoIa extends Page
             ? '. Antes de buscar en el inventario, dime cuáles sí son objetos; si falta alguno, pulsa «Busca otro en la foto».'
             : '; para cada uno elige si ya está en el inventario o si es nuevo.');
 
-        $dudosos = collect($relacion['tarjetas'])->flatten(1)->filter(fn ($t) => isset($t['quizas_de']) && ! isset($t['repetida_de']))->count();
+        // El botón «Sí, es el mismo» solo sale en lo marcado en naranja: no se
+        // promete si no hay ninguno. Antes se decía siempre, y quien lo buscaba
+        // en una tarjeta sin naranja no lo encontraba.
+        $dudosos = collect($relacion['tarjetas'])->flatten(1)->filter(fn ($t) => isset($t['quizas_de']) && ! isset($t['repetida_de'])
+            && ($preguntada((int) ($t['objeto']['foto'] ?? 0))['con'] ?? null) !== $t['quizas_de']['foto'])->count();
+        $aparte = collect($relacion['relaciones'])->contains(fn ($r) => ! $r['misma'] && ! ($r['parte'] ?? false) && ! ($r['comparte'] ?? false) && ! $preguntada($r['foto']));
+
         if ($dudosos > 0) {
             $frases[] = ($dudosos === 1 ? 'Uno de ellos puede ser' : $dudosos . ' de ellos pueden ser') . ' lo mismo que algo de otra foto: lo marqué en naranja; si lo es, pulsa «Sí, es el mismo» para no registrarlo dos veces.';
+        } elseif ($aparte) {
+            $frases[] = 'Si de todos modos algo se repite entre las fotos, regístralo una sola vez y en la otra pulsa '
+                . ($this->conFiltro() ? '«No, olvídalo».' : '«Descartar».');
         }
 
         if ($fallidas) {
@@ -390,11 +459,298 @@ class ActivoIa extends Page
             return;
         }
 
+        $this->juntarComoOtroAngulo($clave, $p['quizas_de']);
+    }
+
+    /** Lo de esta foto es lo mismo que aquello de otra: se cuenta una vez. */
+    private function juntarComoOtroAngulo(string $clave, array $de): bool
+    {
+        // Si aquel ya era otro ángulo de algo, va con el original.
+        $raiz = $this->propuestas[$de['clave']]['repetida_de'] ?? $de;
+        $original = $raiz['clave'] ?? null;
+
+        if (! $original || $original === $clave || ! isset($this->propuestas[$original])
+            || in_array($this->propuestas[$original]['estado'], ['olvidada', 'repetida'], true)) {
+            return false;
+        }
+
         $this->propuestas[$original]['otros_angulos'] = array_values(array_unique([
             ...($this->propuestas[$original]['otros_angulos'] ?? []), $clave,
         ]));
-        $this->propuestas[$clave]['repetida_de'] = collect($p['quizas_de'])->only(['foto', 'objeto', 'clave'])->all();
+        $this->propuestas[$clave]['repetida_de'] = collect($raiz)->only(['foto', 'objeto', 'clave'])->all();
+        $this->propuestas[$clave]['quizas_de'] = null;
         $this->propuestas[$clave]['estado'] = 'repetida';
+        $this->propuestas[$clave]['filtro'] = null;
+
+        return true;
+    }
+
+    /**
+     * Fotos que pueden ser el mismo lugar desde otro ángulo, sin pruebas
+     * suficientes para darlo por hecho: algún objeto en común, o equipos que
+     * se parecen o tienen la misma marca. Antes de revisar los objetos se le
+     * pregunta a la persona; con su respuesta se junta lo repetido (o se deja
+     * todo aparte) y se elige la foto en que mejor se ven.
+     *
+     * Las fotos que ya se dieron por la misma escena, o por otra parte de la
+     * misma repisa, no se preguntan.
+     *
+     * @return list<array{foto:int,con:int,respuesta:?string,principal:?int,mejor_nombre:?int}>
+     */
+    private function preguntasDeAngulo(array $relacion): array
+    {
+        $preguntas = [];
+
+        foreach ($relacion['relaciones'] as $r) {
+            if (($r['misma'] ?? false) || ($r['parte'] ?? false)) {
+                continue;
+            }
+
+            $con = ($r['comparte'] ?? false) ? $r['con'] : collect($relacion['tarjetas'][$r['foto'] - 1] ?? [])
+                ->filter(fn ($t) => isset($t['quizas_de']) && ! isset($t['repetida_de']))
+                ->countBy(fn ($t) => (int) $t['quizas_de']['foto'])
+                ->sortDesc()->keys()->first();
+
+            if ($con) {
+                $preguntas[] = ['foto' => (int) $r['foto'], 'con' => (int) $con, 'respuesta' => null, 'principal' => null,
+                    'mejor_nombre' => $r['mejor_nombre'] ?? null];
+            }
+        }
+
+        return $preguntas;
+    }
+
+    /** Cuál pregunta de ángulo falta por contestar en el mensaje (null: ninguna). */
+    public function anguloPorContestar(array $mensaje): ?int
+    {
+        foreach ($mensaje['angulos'] ?? [] as $n => $q) {
+            if ($q['respuesta'] === null || ($q['respuesta'] === 'si' && $q['principal'] === null)) {
+                return $n;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * «Sí, es lo mismo» / «No, son cosas distintas».
+     *
+     * Sí: lo que se parecía entre las dos fotos se cuenta una vez, y se usa
+     * la foto en que mejor se ven (se leen más marcas y modelos); si las dos
+     * se ven igual, se le pregunta cuál. No: cada foto va aparte, también lo
+     * que se había dado por repetido.
+     */
+    public function responderAngulo(int $indice, int $pregunta, bool $esLoMismo): void
+    {
+        $q = $this->mensajes[$indice]['angulos'][$pregunta] ?? null;
+
+        if (! $q || $q['respuesta'] !== null) {
+            return;
+        }
+
+        $deLaFoto = $this->clavesDeLaFoto($indice, $q['foto']);
+
+        if (! $esLoMismo) {
+            foreach ($deLaFoto as $c) {
+                $p = $this->propuestas[$c];
+
+                if (($p['quizas_de']['foto'] ?? null) === $q['con']) {
+                    $this->propuestas[$c]['quizas_de'] = null;
+                }
+
+                if ($p['estado'] === 'repetida' && ($p['repetida_de']['foto'] ?? null) === $q['con']) {
+                    $this->esOtro($c);
+                    $this->propuestas[$c]['estado'] = ($this->mensajes[$indice]['filtro'] ?? false) ? 'por_revisar' : 'pendiente';
+                    $this->propuestas[$c]['filtro'] = null;
+                }
+            }
+
+            $this->mensajes[$indice]['angulos'][$pregunta]['respuesta'] = 'no';
+            $this->mensajes[$indice]['texto'] .= ' Entendido: las fotos ' . $q['con'] . ' y ' . $q['foto'] . ' son de cosas distintas; cuento sus objetos aparte.';
+
+            return;
+        }
+
+        foreach ($deLaFoto as $c) {
+            $p = $this->propuestas[$c];
+
+            if (! isset($p['repetida_de']) && ($p['quizas_de']['foto'] ?? null) === $q['con']) {
+                $this->juntarComoOtroAngulo($c, $p['quizas_de']);
+            }
+        }
+
+        $this->mensajes[$indice]['angulos'][$pregunta]['respuesta'] = 'si';
+        $pares = $this->paresDeAngulo($indice, $q['foto'], $q['con']);
+
+        // Si cada foto les dio otro nombre, sirve la que acertó qué son: de
+        // arriba unos extractores parecían fuentes de voltaje.
+        if ($pares !== [] && in_array($q['mejor_nombre'] ?? null, [$q['foto'], $q['con']], true)) {
+            $this->usarComoPrincipal($indice, $pregunta, $q['mejor_nombre'], solo: true);
+
+            return;
+        }
+
+        $enEsta = array_sum(array_map(fn ($c) => $this->cuantoSeLee($c), array_keys($pares)));
+        $enAquella = array_sum(array_map(fn ($c) => $this->cuantoSeLee($c), $pares));
+
+        if ($pares === [] || $enEsta !== $enAquella) {
+            $this->usarComoPrincipal($indice, $pregunta, $pares === [] || $enAquella > $enEsta ? $q['con'] : $q['foto'], solo: true);
+
+            return;
+        }
+
+        $this->mensajes[$indice]['texto'] .= ' Listo: la foto ' . $q['foto'] . ' es la foto ' . $q['con'] . ' desde otro ángulo, y junté '
+            . (count($pares) === 1 ? 'el objeto que se repite' : 'los ' . count($pares) . ' objetos que se repiten')
+            . '. En las dos se ven igual de bien: dime cuál uso para el inventario.';
+    }
+
+    /** «Usar la foto N»: cuando las dos se ven igual, la persona elige. */
+    public function elegirFotoPrincipal(int $indice, int $pregunta, int $foto): void
+    {
+        $q = $this->mensajes[$indice]['angulos'][$pregunta] ?? null;
+
+        if (! $q || $q['respuesta'] !== 'si' || $q['principal'] !== null || ! in_array($foto, [$q['foto'], $q['con']], true)) {
+            return;
+        }
+
+        $this->usarComoPrincipal($indice, $pregunta, $foto, solo: false);
+    }
+
+    private function usarComoPrincipal(int $indice, int $pregunta, int $foto, bool $solo): void
+    {
+        $q = $this->mensajes[$indice]['angulos'][$pregunta];
+        $pares = $this->paresDeAngulo($indice, $q['foto'], $q['con']);
+
+        if ($foto === $q['foto']) {
+            foreach ($pares as $copia => $original) {
+                $this->cambiarPrincipal($original, $copia, $q['foto'], malNombrada: $foto === ($q['mejor_nombre'] ?? null));
+            }
+        }
+
+        foreach ($pares as $copia => $original) {
+            $foto === $q['foto'] ? $this->completarLaMarca($copia, $original) : $this->completarLaMarca($original, $copia);
+        }
+
+        $this->mensajes[$indice]['angulos'][$pregunta]['principal'] = $foto;
+        $otra = $foto === $q['foto'] ? $q['con'] : $q['foto'];
+
+        $this->mensajes[$indice]['texto'] .= match (true) {
+            $pares === [] => ' Listo: la foto ' . $q['foto'] . ' es la foto ' . $q['con'] . ' desde otro ángulo, pero no encontré objetos que se repitan; si alguno se repite, en la otra pulsa «No, olvídalo».',
+            $solo => ' Listo: la foto ' . $q['foto'] . ' es la foto ' . $q['con'] . ' desde otro ángulo. Junté '
+                . (count($pares) === 1 ? 'el objeto que se repite' : 'los ' . count($pares) . ' objetos que se repiten')
+                . ' y uso la foto ' . $foto . ($foto === ($q['mejor_nombre'] ?? null) ? ', donde se reconoce mejor qué son' : ', donde se leen mejor las marcas y los nombres') . '; la foto ' . $otra . ' queda como otro ángulo.',
+            default => ' Uso la foto ' . $foto . '; la foto ' . $otra . ' queda como otro ángulo.',
+        };
+    }
+
+    /** «obha» en la foto que se usa y «Buhobha» en la otra: se queda la marca entera, también en el nombre. */
+    private function completarLaMarca(string $principal, string $angulo): void
+    {
+        $corta = trim((string) ($this->propuestas[$principal]['propuesta']['marca'] ?? ''));
+        $entera = trim((string) ($this->propuestas[$angulo]['propuesta']['marca'] ?? ''));
+
+        if (mb_strlen($corta) < 3 || mb_strlen($entera) <= mb_strlen($corta) || mb_stripos($entera, $corta) === false) {
+            return;
+        }
+
+        foreach (['marca', 'nombre', 'texto_visible'] as $campo) {
+            $valor = $this->propuestas[$principal]['propuesta'][$campo] ?? null;
+
+            if (is_string($valor)) {
+                $this->propuestas[$principal]['propuesta'][$campo] = preg_replace_callback(
+                    '/(?<!\pL)' . preg_quote($corta, '/') . '(?!\pL)/iu', fn () => $entera, $valor,
+                );
+            }
+        }
+    }
+
+    /** @return list<string> las claves del mensaje que vienen de esa foto */
+    private function clavesDeLaFoto(int $indice, int $foto): array
+    {
+        return collect($this->mensajes[$indice]['propuestas'] ?? [])
+            ->filter(fn ($c) => (int) ($this->propuestas[$c]['objeto']['foto'] ?? 0) === $foto)
+            ->values()->all();
+    }
+
+    /**
+     * Lo de la foto $foto que quedó como otro ángulo de algo de la foto $con,
+     * o al revés si ya se cambió cuál es la principal.
+     *
+     * @return array<string,string> clave en $foto => clave en $con
+     */
+    private function paresDeAngulo(int $indice, int $foto, int $con): array
+    {
+        $pares = [];
+
+        foreach ($this->clavesDeLaFoto($indice, $foto) as $c) {
+            if (($this->propuestas[$c]['estado'] ?? null) === 'repetida' && ($this->propuestas[$c]['repetida_de']['foto'] ?? null) === $con) {
+                $pares[$c] = $this->propuestas[$c]['repetida_de']['clave'];
+            }
+        }
+
+        return $pares;
+    }
+
+    /**
+     * Cuánto se sabe del objeto por esa foto: la marca, el modelo, lo que se
+     * lee, si ya se reconoció en el inventario y si se ve entero.
+     */
+    private function cuantoSeLee(string $clave): int
+    {
+        $p = $this->propuestas[$clave] ?? [];
+        $propuesta = $p['propuesta'] ?? [];
+
+        return (filled($propuesta['marca'] ?? null) ? 2 : 0)
+            + (filled($propuesta['modelo'] ?? null) ? 2 : 0)
+            + (filled($propuesta['texto_visible'] ?? null) ? 1 : 0)
+            + (! empty($p['mismo']) ? 3 : 0)
+            + (($p['objeto']['visibilidad'] ?? null) === 'completo' ? 1 : 0)
+            - (($p['objeto']['cortado'] ?? false) ? 1 : 0);
+    }
+
+    /**
+     * La copia pasa a ser la principal y la que era principal, otro ángulo:
+     * se lleva su estado, sus otros ángulos, sus partes y lo que se le había
+     * sugerido del inventario.
+     */
+    private function cambiarPrincipal(string $original, string $copia, int $fotoDeLaCopia, bool $malNombrada = false): void
+    {
+        $o = $this->propuestas[$original] ?? null;
+        $c = $this->propuestas[$copia] ?? null;
+
+        if (! $o || ! $c || ! in_array($o['estado'], ['pendiente', 'por_revisar'], true)) {
+            return;
+        }
+
+        $ref = ['foto' => $fotoDeLaCopia, 'objeto' => $c['objeto']['indice'] ?? 1, 'clave' => $copia];
+        $colgados = array_values(array_diff([...($o['otros_angulos'] ?? []), $original], [$copia]));
+
+        // Lo que se buscó con un nombre equivocado («fuente de voltaje») no se hereda.
+        foreach ($malNombrada ? ['por_foto'] : ['por_foto', 'por_texto'] as $lista) {
+            $this->propuestas[$copia][$lista] = collect($c[$lista] ?? [])->concat($o[$lista] ?? [])
+                ->sortByDesc('similitud')->unique('clave')->values()->all();
+        }
+
+        [$this->propuestas[$copia]['por_foto'], $this->propuestas[$copia]['por_texto']] = ReconocedorDeFotos::unSoloMasProbable(
+            $this->propuestas[$copia]['por_foto'], $this->propuestas[$copia]['por_texto'],
+        );
+
+        $this->propuestas[$copia]['estado'] = $o['estado'];
+        $this->propuestas[$copia]['filtro'] = $o['filtro'] ?? null;
+        $this->propuestas[$copia]['repetida_de'] = null;
+        $this->propuestas[$copia]['otros_angulos'] = $colgados;
+
+        $this->propuestas[$original]['estado'] = 'repetida';
+        $this->propuestas[$original]['filtro'] = null;
+        $this->propuestas[$original]['otros_angulos'] = [];
+
+        foreach ($colgados as $x) {
+            if (($this->propuestas[$x]['parte_de']['clave'] ?? null) === $original) {
+                $this->propuestas[$x]['parte_de']['clave'] = $copia;
+            } elseif ($x === $original || ($this->propuestas[$x]['repetida_de']['clave'] ?? null) === $original) {
+                $this->propuestas[$x]['repetida_de'] = $ref;
+            }
+        }
     }
 
     /** Las fotos de otros ángulos del mismo objeto quedan también como ejemplo. */
@@ -899,7 +1255,7 @@ class ActivoIa extends Page
     {
         $mensaje = $this->mensajes[$indice] ?? null;
 
-        if (! $mensaje || ! ($mensaje['filtro'] ?? false)) {
+        if (! $mensaje || ! ($mensaje['filtro'] ?? false) || $this->anguloPorContestar($mensaje) !== null) {
             return;
         }
 

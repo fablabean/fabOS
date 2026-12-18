@@ -240,8 +240,11 @@
                                     </div>
                                 @endif
 
-                                {{-- Primero se filtra qué es de verdad un objeto; después, el inventario. --}}
-                                @if ($msg['filtro'] ?? false)
+                                {{-- Primero, si dos fotos pueden ser lo mismo desde otro ángulo, se pregunta; luego se filtra qué es de verdad un objeto; después, el inventario. --}}
+                                @php($anguloPendiente = $this->anguloPorContestar($msg))
+                                @if ($anguloPendiente !== null)
+                                    @include('filament.pages.activo-ia.angulo', ['i' => $i, 'msg' => $msg, 'n' => $anguloPendiente])
+                                @elseif ($msg['filtro'] ?? false)
                                     @include('filament.pages.activo-ia.filtro', ['i' => $i, 'msg' => $msg])
                                 @else
                                 @foreach ($msg['propuestas'] as $clave)
@@ -253,7 +256,7 @@
                                 @endif
 
                                 {{-- Si el modelo no vio algo que está en la foto, se agrega a mano. --}}
-                                @if (! ($msg['filtro'] ?? false) && collect($msg['propuestas'])->contains(fn ($c) => ($propuestas[$c]['clase'] ?? null) === 'reconocimiento' && ($propuestas[$c]['estado'] ?? null) !== 'olvidada'))
+                                @if ($anguloPendiente === null && ! ($msg['filtro'] ?? false) && collect($msg['propuestas'])->contains(fn ($c) => ($propuestas[$c]['clase'] ?? null) === 'reconocimiento' && ($propuestas[$c]['estado'] ?? null) !== 'olvidada'))
                                     <div>
                                         <x-filament::button size="sm" color="gray" icon="heroicon-m-plus" wire:click="agregarArticulo({{ $i }})">
                                             Falta un artículo de la foto

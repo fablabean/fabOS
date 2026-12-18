@@ -492,8 +492,11 @@ class ReconocedorDeFotos
             // su pedal, su boquilla, sus mangueras.
             . '|soportes?|bases?|esponjas?|estuches?|fundas?|limpiador(es)? de puntas?|controles? remotos?|mandos?'
             . '|pedal(es)?|boquillas?|mangueras?|ductos?|accesorios?'
-            // Y el colector de polvo de la CNC: sus bolsas y sus filtros.
-            . '|bolsas?|filtros?|colector(es)?|extractor(es)?)\b/', $nombre($t))
+            // Y el colector de polvo de la CNC: sus bolsas y sus filtros. Pero
+            // no el extractor de humo de soldadura, que es un equipo propio: en
+            // una repisa con cuatro, cada uno se pegaba como pieza del vecino
+            // (una caja, una plancha) y no salía ninguno.
+            . '|bolsas?|filtros?|colector(es)?|extractor(es)?(?! de (humos?|gases|vapores|soldadura)))\b/', $nombre($t))
             || (bool) preg_match('/\b(con panel|panel de control|consola de control|tablero de control)\b/', $nombre($t));
         $esParte = $esParteDeNombre;
 
@@ -1818,9 +1821,171 @@ class ReconocedorDeFotos
                     $tomados[] = $mejor['clave'];
                 }
             }
+
+            $porFoto = $this->marcarLosDeLaMismaMarca($porFoto, $k, $tomados);
         }
 
         return $porFoto;
+    }
+
+    /**
+     * Equipos de la misma marca poco común en dos fotos: pueden ser los mismos
+     * vistos desde otro ángulo. Cuatro extractores Buhobha, de frente y desde
+     * arriba: de arriba el modelo los llamó «fuente de voltaje» y vio negras
+     * las tapas, y de frente «extractor de humo» rojo; nombre, color y recorte
+     * decían que no. Lo único igual era la marca, leída en las dos.
+     *
+     * No se junta nada: se marca en naranja y la persona confirma con «Sí, es
+     * el mismo». Solo equipos (activos y herramientas): de una marca de resina
+     * hay botes de varios colores que sí son distintos. Se empareja por el
+     * sitio, de izquierda a derecha, lo más cercano primero.
+     *
+     * @param  list<string>  $tomados  las claves de la foto anterior que ya tienen pareja
+     */
+    private function marcarLosDeLaMismaMarca(array $porFoto, int $k, array $tomados): array
+    {
+        $esEquipo = fn ($t) => self::esEquipo($t) && ! ($t['objeto']['tapado'] ?? false) && isset($t['objeto']['caja']);
+
+        // La marca, o lo que se lee: «obha» es «Buhobha» cortada en el borde.
+        $marcas = fn ($t) => collect(self::palabras(implode(' ', [$t['propuesta']['marca'] ?? '', $t['propuesta']['texto_visible'] ?? ''])))
+            ->filter(fn ($w) => strlen($w) >= 4 && ! preg_match('/\d/', $w) && self::colores($w) === [] && ! in_array($w, self::NO_DISTINGUEN, true))
+            ->values()->all();
+        $comparten = fn (array $a, array $b) => collect($a)->contains(fn ($x) => collect($b)->contains(
+            fn ($y) => $x === $y || (min(strlen($x), strlen($y)) >= 4 && (str_contains($x, $y) || str_contains($y, $x)))
+        ));
+        $centro = fn ($t) => ($t['objeto']['caja'][0] + $t['objeto']['caja'][2]) / 2;
+
+        // Lo que solo tiene la marca, al lado de otros de esa marca que sí se
+        // sabe qué son, suele ser su caja: no le quita la pareja a ninguno.
+        $esSuCaja = fn (array $t, array $foto) => self::queEs($t['propuesta'] ?? []) === ''
+            && collect($foto)->contains(fn ($o) => $o['clave'] !== $t['clave'] && $esEquipo($o)
+                && self::queEs($o['propuesta'] ?? []) !== '' && $comparten($marcas($o), $marcas($t)));
+
+        $candidatos = [];
+
+        foreach ($porFoto[$k] as $b => $tb) {
+            if (isset($tb['repetida_de']) || isset($tb['quizas_de']) || ! $esEquipo($tb) || ($mb = $marcas($tb)) === [] || $esSuCaja($tb, $porFoto[$k])) {
+                continue;
+            }
+
+            foreach (range(0, $k - 1) as $j) {
+                foreach ($porFoto[$j] as $ta) {
+                    $raiz = $ta['repetida_de'] ?? ['foto' => $j + 1, 'objeto' => $ta['objeto']['indice'] ?? 1, 'clave' => $ta['clave']];
+
+                    if (in_array($raiz['clave'], $tomados, true) || ! $esEquipo($ta) || ! $comparten($marcas($ta), $mb) || $esSuCaja($ta, $porFoto[$j])) {
+                        continue;
+                    }
+
+                    $candidatos[] = [$b, $raiz, abs($centro($ta) - $centro($tb))];
+                }
+            }
+        }
+
+        // Cada uno con el más cercano en su sitio, y cada uno de la otra foto una vez.
+        usort($candidatos, fn ($x, $y) => $x[2] <=> $y[2]);
+        $usados = [];
+
+        foreach ($candidatos as [$b, $raiz]) {
+            if (isset($porFoto[$k][$b]['quizas_de']) || in_array($raiz['clave'], $usados, true)) {
+                continue;
+            }
+
+            $porFoto[$k][$b]['quizas_de'] = $raiz + ['por_marca' => true];
+            $usados[] = $raiz['clave'];
+        }
+
+        return $porFoto;
+    }
+
+    private static function esEquipo(array $t): bool
+    {
+        return in_array($t['propuesta']['tipo'] ?? null, ['activo', 'herramienta'], true);
+    }
+
+    /** Qué es, según su nombre, sin la marca, el modelo, el color ni los números: «extractor de humo». */
+    public static function queEs(array $propuesta): string
+    {
+        $sobra = self::palabras(implode(' ', [$propuesta['marca'] ?? '', $propuesta['modelo'] ?? '']));
+
+        return collect(preg_split('/\s+/u', trim((string) ($propuesta['nombre'] ?? ''))))
+            ->reject(function ($w) use ($sobra) {
+                $limpia = self::comparable($w);
+
+                return $limpia === '' || preg_match('/\d/', $limpia) || self::colores($limpia) !== []
+                    || array_intersect(self::palabras($w), $sobra) !== [];
+            })->implode(' ');
+    }
+
+    /** Cuántos pares se le muestran al modelo para decidir el nombre. */
+    private const PARES_PARA_EL_NOMBRE = 4;
+
+    /**
+     * Dos fotos que pueden ser lo mismo desde otro ángulo y que llamaron
+     * distinto a lo mismo: cuál de las dos acertó. De arriba, cuatro
+     * extractores salían «fuente de voltaje»; de frente se les ve el filtro.
+     *
+     * Se le muestran al modelo las dos vistas juntas, par por par y en los dos
+     * órdenes —tiende a una de las opciones—, y decide la mayoría. Deja en la
+     * relación `mejor_nombre`: el número de la foto, o nada si no hay mayoría.
+     *
+     * @param  array{tarjetas:list<list<array<string,mixed>>>,relaciones:list<array<string,mixed>>}  $relacion
+     */
+    public function decidirQuienLosNombraMejor(array $relacion): array
+    {
+        $todas = collect($relacion['tarjetas'])->flatten(1)->keyBy('clave');
+
+        foreach ($relacion['relaciones'] as $n => $r) {
+            if ($r['misma'] || ($r['parte'] ?? false)) {
+                continue;
+            }
+
+            $votos = [];
+            $vistos = 0;
+
+            foreach ($relacion['tarjetas'][$r['foto'] - 1] ?? [] as $esta) {
+                $de = $esta['repetida_de'] ?? $esta['quizas_de'] ?? null;
+                $otra = $todas[$de['clave'] ?? ''] ?? null;
+
+                if (! $otra || $vistos >= self::PARES_PARA_EL_NOMBRE || ! self::esEquipo($esta) || ! self::esEquipo($otra)) {
+                    continue;
+                }
+
+                [$a, $b] = [self::queEs($otra['propuesta']), self::queEs($esta['propuesta'])];
+                [$ra, $rb] = [$this->huellaDe($otra['clave'])['ruta'] ?? null, $this->huellaDe($esta['clave'])['ruta'] ?? null];
+
+                if ($a === '' || $b === '' || self::comparable($a) === self::comparable($b) || ! $ra || ! $rb) {
+                    continue;
+                }
+
+                $vistos++;
+                [$ra, $rb] = [Storage::disk('local')->path($ra), Storage::disk('local')->path($rb)];
+
+                try {
+                    $elegidas = [
+                        ['A' => $de['foto'], 'B' => $r['foto']][$this->servidor->cualNombre($ra, $a, $rb, $b)] ?? null,
+                        ['A' => $r['foto'], 'B' => $de['foto']][$this->servidor->cualNombre($rb, $b, $ra, $a)] ?? null,
+                    ];
+                } catch (\Throwable $e) {
+                    // Es una ayuda: sin ella se elige la foto por lo que se lee.
+                    Log::warning('Activo IA: no se pudo decidir el nombre entre dos fotos', ['error' => $e->getMessage()]);
+
+                    break;
+                }
+
+                foreach (array_filter($elegidas) as $foto) {
+                    $votos[$foto] = ($votos[$foto] ?? 0) + 1;
+                }
+            }
+
+            arsort($votos);
+            $cuenta = array_values($votos);
+
+            if ($votos !== [] && $cuenta[0] > ($cuenta[1] ?? 0)) {
+                $relacion['relaciones'][$n]['mejor_nombre'] = array_key_first($votos);
+            }
+        }
+
+        return $relacion;
     }
 
     /** Qué tan lejos —en milésimas de la foto— puede caer de donde se esperaba. */
@@ -2116,7 +2281,11 @@ class ReconocedorDeFotos
          */
         $porEtiqueta = self::etiquetasCoinciden($a['propuesta'] ?? [], $b['propuesta'] ?? []);
 
-        if ($porEtiqueta !== null) {
+        // De un equipo del que solo se leyó la marca no se sabe qué es: la caja
+        // de cartón que dice «Buhobha» se daba por uno de los extractores.
+        $soloLaMarca = collect([$a, $b])->contains(fn ($t) => self::esEquipo($t) && self::queEs($t['propuesta'] ?? []) === '');
+
+        if ($porEtiqueta !== null && ! $soloLaMarca) {
             return 1.0 + $porEtiqueta;
         }
 

@@ -26,7 +26,10 @@
         @foreach ($deLaFoto as ['clave' => $clave, 'p' => $p])
             @php($decision = $p['filtro'] ?? null)
             @php($miniatura = $p['objeto']['miniatura'] ?? ($msg['fotos_filtro'][$numeroDeFoto]['miniatura'] ?? null))
-            @php($colgados = $colgadosDe($clave))
+            @php($todosLosColgados = $colgadosDe($clave))
+            {{-- Lo que va con él son sus partes; sus otros ángulos se dicen aparte: no son otra cosa que incluya. --}}
+            @php($colgados = $todosLosColgados->filter(fn ($x) => $x['p']['estado'] !== 'repetida'))
+            @php($tambienEn = $todosLosColgados->filter(fn ($x) => $x['p']['estado'] === 'repetida')->map(fn ($x) => (int) ($x['p']['objeto']['foto'] ?? 0))->filter()->unique()->sort()->values())
             <div @class(['candidato', 'probable' => $decision === 'si']) style="{{ $decision === 'no' ? 'opacity:.55' : '' }}" wire:key="filtro-{{ $clave }}">
                 <div class="fila" style="gap:.6rem;flex-wrap:nowrap;min-width:0">
                     @if ($miniatura)
@@ -46,6 +49,9 @@
                                     @endif
                                 @endforeach
                             </span>
+                        @endif
+                        @if ($tambienEn->isNotEmpty())
+                            <br><span class="gris" style="font-size:.74rem">También se ve en la foto {{ $tambienEn->join(', ', ' y ') }}: cuenta una sola vez.</span>
                         @endif
                     </div>
                 </div>

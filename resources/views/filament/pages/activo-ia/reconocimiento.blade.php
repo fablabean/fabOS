@@ -109,7 +109,7 @@
                 @if (($p['quizas_de'] ?? null) && $p['estado'] === 'pendiente')
                     <div class="fila" style="gap:.5rem;margin-top:.3rem;flex-wrap:wrap">
                         <p class="gris" style="font-size:.76rem;color:rgb(217 119 6);margin:0">
-                            Puede ser el objeto {{ $p['quizas_de']['objeto'] }} de la foto {{ $p['quizas_de']['foto'] }}, visto desde otro ángulo. Si es ese, no lo registres otra vez.
+                            Puede ser el objeto {{ $p['quizas_de']['objeto'] }} de la foto {{ $p['quizas_de']['foto'] }}, visto desde otro ángulo{{ ($p['quizas_de']['por_marca'] ?? false) ? ': tienen la misma marca' : '' }}. Si es ese, no lo registres otra vez.
                         </p>
                         <x-filament::button size="xs" color="warning" wire:click="esElMismo('{{ $clave }}')" title="Contarlo una sola vez">Sí, es el mismo</x-filament::button>
                     </div>

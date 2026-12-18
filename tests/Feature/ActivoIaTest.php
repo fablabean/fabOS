@@ -1159,7 +1159,7 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->call('enviar')
             ->assertSee('Recibí 2 fotos')
             ->assertSee('La foto 2 es lo mismo que la foto 1 desde otro ángulo')
@@ -1193,12 +1193,45 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->call('enviar')
             ->assertSee('En la foto 2 no encontré nada de las anteriores')
-            ->assertSee('4 objetos distintos');
+            ->assertSee('4 objetos distintos')
+            // Sin nada en naranja no se promete el botón «Sí, es el mismo»:
+            // se dice qué botón sí está.
+            ->assertDontSee('aparezcan en naranja')
+            ->assertSee('regístralo una sola vez y en la otra pulsa «Descartar»');
 
         $this->assertTrue(collect($pagina->get('propuestas'))->every(fn ($t) => $t['estado'] === 'pendiente'));
+    }
+
+    /** La misma foto elegida dos veces se analiza una sola: no salen dos repisas. */
+    public function test_la_misma_foto_dos_veces_se_analiza_una_sola(): void
+    {
+        $this->servidorConVariasFotos([[['Resina roja', 'Roja'], ['Resina azul', 'Azul']]], [1, 2]);
+
+        $pagina = Livewire::test(ActivoIa::class)
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('a.jpg', 1600, 1200)])
+            ->call('enviar')
+            ->assertSee('La foto 2 es exactamente la misma que la foto 1')
+            ->assertDontSee('Recibí 2 fotos');
+
+        $this->assertCount(2, $pagina->get('propuestas'), 'Dos objetos, no cuatro.');
+        $this->assertSame(1, \App\Models\ConsultaDeInventarioIa::whereNotNull('foto_path')->count());
+
+        // La copia no se queda en el disco: ni la foto, ni su miniatura.
+        $c = UploadedFile::fake()->image('c.jpg', 900, 700);
+        $d = UploadedFile::fake()->image('d.jpg', 900, 701);
+        $preparar = fn ($archivo) => app(\App\Services\Ia\Inventario\FotoParaLaIa::class)->preparar($archivo->getRealPath());
+        [$una, $copia, $otra] = [$preparar($c), $preparar($c), $preparar($d)];
+
+        [$quedan, $repetidas] = (fn ($f) => $this->sinFotosRepetidas($f))->call(new ActivoIa, [$una, $copia, $otra]);
+
+        $this->assertSame([$una['ruta'], $otra['ruta']], array_column($quedan, 'ruta'));
+        $this->assertSame([['foto' => 2, 'igual_a' => 1]], $repetidas);
+        Storage::disk('local')->assertMissing($copia['ruta']);
+        Storage::disk('local')->assertMissing(str_replace('.jpg', '.mini.jpg', $copia['ruta']));
+        Storage::disk('local')->assertExists($una['ruta']);
     }
 
     /**
@@ -1206,6 +1239,59 @@ class ActivoIaTest extends TestCase
      * del borde, pero en el mismo orden. Es otra parte de la misma repisa, y
      * lo compartido no se cuenta dos veces.
      */
+    /**
+     * Los mismos cuatro extractores, desde arriba y de frente (fotos reales).
+     * Desde arriba el modelo los llamó «fuente de voltaje» y vio negras dos
+     * tapas: ni el nombre, ni el color, ni el recorte los emparejaban. La
+     * marca, leída en las dos, sí: se marcan en naranja, sin juntarlos solos.
+     * Con insumos de una misma marca no: hay botes de varios colores.
+     */
+    public function test_equipos_de_la_misma_marca_en_dos_fotos_se_sugieren_como_el_mismo(): void
+    {
+        $tarjeta = fn (string $clave, string $nombre, ?string $marca, ?string $variante, array $caja, int $indice, string $tipo = 'activo') => [
+            'clave' => $clave, 'mismo' => false, 'por_foto' => [], 'por_texto' => [],
+            'propuesta' => ['nombre' => $nombre, 'tipo' => $tipo, 'marca' => $marca, 'variante' => $variante, 'texto_visible' => $marca ?? ''],
+            'objeto' => ['caja' => $caja, 'indice' => $indice, 'tapado' => false],
+        ];
+
+        $desdeArriba = [
+            $tarjeta('a1', 'Fuente de voltaje Buhobha roja', 'Buhobha', 'roja', [110, 300, 330, 560], 1),
+            $tarjeta('a2', 'Fuente de voltaje Buhobha negra', 'Buhobha', 'negra', [330, 380, 515, 560], 2),
+            $tarjeta('a3', 'Fuente de voltaje Buhobha roja', 'Buhobha', 'roja', [545, 380, 735, 560], 3),
+            $tarjeta('a4', 'Fuente de voltaje Buhobha negra', 'Buhobha', 'negra', [735, 400, 940, 580], 4),
+        ];
+        $deFrente = [
+            $tarjeta('b1', 'extractor de humo Buhobha rojo', 'Buhobha', 'rojo', [62, 204, 319, 516], 1),
+            $tarjeta('b2', 'plancha electrónica azul', null, 'azul', [547, 146, 687, 273], 2),
+            $tarjeta('b3', 'extractor de humo Buhobha rojo', 'Buhobha', 'rojo', [291, 251, 503, 576], 3),
+            $tarjeta('b4', 'extractor de humo obha rojo', 'obha', 'rojo', [531, 254, 752, 556], 4),
+            $tarjeta('b5', 'extractor de humo obha rojo', 'obha', 'rojo', [702, 286, 1000, 564], 5),
+        ];
+
+        $r = app(\App\Services\Ia\Inventario\ReconocedorDeFotos::class)->relacionarFotos([$desdeArriba, $deFrente]);
+        $sugeridos = collect($r['tarjetas'][1])->mapWithKeys(fn ($t) => [$t['clave'] => $t['quizas_de']['clave'] ?? null])->all();
+
+        // Cada extractor con el de su sitio, cada uno una vez; la plancha con ninguno.
+        $this->assertSame(['b1' => 'a1', 'b2' => null, 'b3' => 'a2', 'b4' => 'a3', 'b5' => 'a4'], $sugeridos);
+        $this->assertTrue($r['tarjetas'][1][0]['quizas_de']['por_marca']);
+        $this->assertFalse(collect($r['tarjetas'][1])->contains(fn ($t) => isset($t['repetida_de'])), 'Nada se junta solo.');
+
+        // Su caja de cartón, que solo dice la marca y el color de la tapa de
+        // uno, no se toma por él ni le quita la pareja al de verdad.
+        $conSuCaja = [$tarjeta('caja', 'Buhobha negro', 'Buhobha', 'número 05', [151, 43, 431, 286], 6), ...$deFrente];
+        $r = app(\App\Services\Ia\Inventario\ReconocedorDeFotos::class)->relacionarFotos([$desdeArriba, $conSuCaja]);
+        $this->assertSame(
+            ['caja' => null, 'b1' => 'a1', 'b2' => null, 'b3' => 'a2', 'b4' => 'a3', 'b5' => 'a4'],
+            collect($r['tarjetas'][1])->mapWithKeys(fn ($t) => [$t['clave'] => $t['quizas_de']['clave'] ?? $t['repetida_de']['clave'] ?? null])->all(),
+        );
+        $this->assertFalse(collect($r['tarjetas'][1])->contains(fn ($t) => isset($t['repetida_de'])));
+
+        // Resinas de la misma marca en dos fotos: no se sugiere nada.
+        $resinas = fn (string $p, array $colores) => collect($colores)->values()->map(fn ($c, $i) => $tarjeta($p . $i, "Resina Elegoo {$c}", 'Elegoo', $c, [100 + $i * 300, 300, 300 + $i * 300, 700], $i + 1, 'insumo'))->all();
+        $r = app(\App\Services\Ia\Inventario\ReconocedorDeFotos::class)->relacionarFotos([$resinas('r', ['roja', 'azul']), $resinas('s', ['verde', 'gris'])]);
+        $this->assertFalse(collect($r['tarjetas'][1])->contains(fn ($t) => isset($t['quizas_de'])));
+    }
+
     public function test_otra_parte_de_la_misma_repisa_no_cuenta_dos_veces_lo_del_borde(): void
     {
         // Foto 1: A B C D E. Foto 2, más a la derecha: D E F G H.
@@ -1218,7 +1304,7 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->call('enviar')
             ->assertSee('muestra otra parte de la misma repisa que la foto 1')
             ->assertSee('8 objetos distintos');
@@ -1244,13 +1330,154 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->call('enviar')
-            ->assertSee('La foto 2 tiene un objeto de la foto 1; puede ser el mismo lugar')
+            ->assertSee('La foto 2 puede ser lo mismo que la foto 1 desde otro ángulo')
+            ->assertSee('¿La foto 2 es lo mismo que la foto 1, desde otro ángulo?')
             ->assertSee('6 objetos distintos');
 
         $repetidas = collect($pagina->get('propuestas'))->where('estado', 'repetida')->pluck('propuesta.nombre')->all();
         $this->assertSame(['Pegante D'], $repetidas);
+    }
+
+    /** Las dos fotos de la prueba de arriba: A B C D, y de cerca D X Y. */
+    private function dosFotosConUnoEnComun(): \Livewire\Features\SupportTesting\Testable
+    {
+        $this->servidorConVariasFotos(
+            [
+                [['Pegante A', 'Rojo'], ['Pegante B', 'Azul'], ['Pegante C', 'Verde'], ['Pegante D', 'Negro']],
+                [['Pegante D', 'Negro'], ['Pegante X', 'Amarillo'], ['Pegante Y', 'Gris']],
+            ],
+            [1, 2, 3, 4, 4, 8, 9],
+        );
+
+        return Livewire::test(ActivoIa::class)
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
+            ->call('enviar');
+    }
+
+    /**
+     * Si dos fotos pueden ser el mismo lugar desde otro ángulo, primero se
+     * pregunta, y los objetos no se muestran hasta tener la respuesta. Con
+     * un «sí» y las dos fotos igual de claras, la persona elige cuál usar:
+     * la elegida queda como principal y la otra como otro ángulo.
+     */
+    public function test_si_dos_fotos_pueden_ser_lo_mismo_primero_se_pregunta(): void
+    {
+        $pagina = $this->dosFotosConUnoEnComun()
+            ->assertSee('Sí, es lo mismo')
+            ->assertSee('No, son cosas distintas')
+            ->assertDontSee('Falta un artículo de la foto');
+
+        $propuestas = collect($pagina->get('propuestas'));
+        $d1 = $propuestas->first(fn ($t) => $t['objeto']['foto'] === 1 && $t['propuesta']['nombre'] === 'Pegante D');
+        $d2 = $propuestas->first(fn ($t) => $t['objeto']['foto'] === 2 && $t['propuesta']['nombre'] === 'Pegante D');
+
+        $pagina->call('responderAngulo', 1, 0, true)
+            ->assertSee('En las dos se ven igual de bien: dime cuál uso')
+            ->assertSee('Usar la foto 2')
+            ->call('elegirFotoPrincipal', 1, 0, 2)
+            ->assertSee('Uso la foto 2; la foto 1 queda como otro ángulo')
+            ->assertDontSee('Sí, es lo mismo')
+            ->assertSee('Falta un artículo de la foto');
+
+        $this->assertSame('pendiente', $pagina->get("propuestas.{$d2['clave']}.estado"));
+        $this->assertNull($pagina->get("propuestas.{$d2['clave']}.repetida_de"));
+        $this->assertSame([$d1['clave']], $pagina->get("propuestas.{$d2['clave']}.otros_angulos"));
+        $this->assertSame('repetida', $pagina->get("propuestas.{$d1['clave']}.estado"));
+        $this->assertSame(['foto' => 2, 'objeto' => 1, 'clave' => $d2['clave']], $pagina->get("propuestas.{$d1['clave']}.repetida_de"));
+    }
+
+    public static function dondeSeLeeElModelo(): array
+    {
+        return ['de lejos' => [1], 'de cerca' => [2]];
+    }
+
+    /** Si en una de las fotos se lee más (aquí, el modelo), se usa esa sin preguntar. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('dondeSeLeeElModelo')]
+    public function test_con_un_si_se_usa_la_foto_en_que_mejor_se_ve(int $mejor): void
+    {
+        $pagina = $this->dosFotosConUnoEnComun();
+        $propuestas = collect($pagina->get('propuestas'));
+        $d = fn (int $foto) => $propuestas->first(fn ($t) => $t['objeto']['foto'] === $foto && $t['propuesta']['nombre'] === 'Pegante D');
+        $otra = 3 - $mejor;
+
+        $pagina->set("propuestas.{$d($mejor)['clave']}.propuesta.modelo", 'PX-20')
+            ->call('responderAngulo', 1, 0, true)
+            ->assertSee("uso la foto {$mejor}, donde se leen mejor las marcas y los nombres")
+            ->assertDontSee('Usar la foto');
+
+        $this->assertSame('pendiente', $pagina->get("propuestas.{$d($mejor)['clave']}.estado"));
+        $this->assertSame('repetida', $pagina->get("propuestas.{$d($otra)['clave']}.estado"));
+        $this->assertSame($d($mejor)['clave'], $pagina->get("propuestas.{$d($otra)['clave']}.repetida_de.clave"));
+    }
+
+    /**
+     * Cada foto les dio otro nombre a los mismos equipos: se le muestran al
+     * modelo las dos vistas juntas y decide la mayoría. Con el «sí» se usa esa
+     * foto, con la marca entera y sin lo que se buscó con el nombre equivocado.
+     */
+    public function test_si_cada_foto_les_da_otro_nombre_se_usa_la_que_acerto(): void
+    {
+        config(['fabos.servidor_fablab.activo' => true, 'fabos.servidor_fablab.url' => 'http://ia.prueba:11434']);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::disk('local')->put('activo-ia/x.jpg', 'x');
+
+        // Elige siempre el extractor, esté en A o en B, menos en la primera pregunta.
+        $preguntas = 0;
+        Http::fake(['ia.prueba:11434/api/chat' => function (Request $r) use (&$preguntas) {
+            $preguntas++;
+            $this->assertCount(2, $r['messages'][0]['images']);
+            $opcion = $preguntas === 1 ? 'ninguna' : (str_contains($r['messages'][0]['content'], 'A) «extractor de humo»') ? 'A' : 'B');
+
+            return Http::response(['message' => ['content' => json_encode(['que_se_ve' => 'un filtro', 'opcion' => $opcion])]]);
+        }]);
+
+        $reconocedor = app(\App\Services\Ia\Inventario\ReconocedorDeFotos::class);
+        $claveDeHuella = new \ReflectionMethod($reconocedor, 'claveDeHuella');
+        $tarjeta = function (string $clave, int $foto, int $indice, string $nombre, string $marca, array $caja) use ($reconocedor, $claveDeHuella) {
+            \Illuminate\Support\Facades\Cache::put($claveDeHuella->invoke($reconocedor, $clave), ['ruta' => 'activo-ia/x.jpg', 'huella' => [], 'modelo_huella' => null]);
+
+            return [
+                'clave' => $clave, 'clase' => 'reconocimiento', 'segundos' => 0.1, 'mismo' => false, 'por_foto' => [],
+                'por_texto' => [['clave' => 'activo:' . $foto, 'nombre' => 'Sugerido ' . $foto, 'similitud' => 0.5]], 'aviso_texto' => null, 'lugar' => null,
+                'propuesta' => ['nombre' => $nombre, 'tipo' => 'activo', 'marca' => $marca, 'variante' => null, 'texto_visible' => $marca],
+                'objeto' => ['foto' => $foto, 'caja' => $caja, 'indice' => $indice, 'tapado' => false],
+            ];
+        };
+        $porFoto = [
+            [$tarjeta('a1', 1, 1, 'Fuente de voltaje Buhobha roja', 'Buhobha', [100, 300, 300, 500]), $tarjeta('a2', 1, 2, 'Fuente de voltaje Buhobha negra', 'Buhobha', [500, 300, 700, 500])],
+            [$tarjeta('b1', 2, 1, 'extractor de humo Buhobha rojo', 'Buhobha', [100, 300, 300, 500]), $tarjeta('b2', 2, 2, 'extractor de humo obha rojo', 'obha', [500, 300, 700, 500])],
+        ];
+        $relacion = $reconocedor->decidirQuienLosNombraMejor($reconocedor->relacionarFotos($porFoto));
+        $this->assertSame(2, $relacion['relaciones'][0]['mejor_nombre']);
+        $this->assertSame(4, $preguntas, 'Cada par, en los dos órdenes.');
+
+        $pagina = new ActivoIa;
+        $pagina->mount();
+        (fn () => $this->terminarVarias([['ruta' => 'activo-ia/x.jpg', 'miniatura' => null], ['ruta' => 'activo-ia/x.jpg', 'miniatura' => null]], '',
+            ['por_foto' => $porFoto, 'errores' => [], 'relacion' => $relacion]))->call($pagina);
+        $pagina->responderAngulo(0, 0, true);
+
+        $this->assertSame(['a1' => 'repetida', 'a2' => 'repetida', 'b1' => 'pendiente', 'b2' => 'pendiente'], collect($pagina->propuestas)->map(fn ($p) => $p['estado'])->all());
+        $this->assertStringContainsString('uso la foto 2, donde se reconoce mejor qué son', $pagina->mensajes[0]['texto']);
+        $this->assertSame('extractor de humo Buhobha rojo', $pagina->propuestas['b2']['propuesta']['nombre'], '«obha» es «Buhobha» cortada.');
+        $this->assertSame(['activo:2'], array_column($pagina->propuestas['b1']['por_texto'], 'clave'), 'Sin lo que se buscó como fuente de voltaje.');
+    }
+
+    /** «No, son cosas distintas»: lo que se había dado por repetido se cuenta aparte. */
+    public function test_si_no_es_lo_mismo_todo_se_cuenta_aparte(): void
+    {
+        $pagina = $this->dosFotosConUnoEnComun()
+            ->call('responderAngulo', 1, 0, false)
+            ->assertSee('son de cosas distintas; cuento sus objetos aparte')
+            ->assertDontSee('Sí, es lo mismo');
+
+        $this->assertTrue(collect($pagina->get('propuestas'))->every(fn ($t) => $t['estado'] === 'pendiente' && empty($t['quizas_de'])));
+
+        // Contestada, no se vuelve a contestar.
+        $pagina->call('responderAngulo', 1, 0, true);
+        $this->assertSame(0, collect($pagina->get('propuestas'))->where('estado', 'repetida')->count());
     }
 
     /**
@@ -1373,6 +1600,66 @@ class ActivoIaTest extends TestCase
         $this->assertSame(['Consola de control de máquina CNC', 'Señalizador de seguridad'], collect($tarjetas->first()['objeto']['incluye'])->sort()->values()->all());
         $this->assertArrayNotHasKey('miniatura', $tarjetas->first()['objeto'], 'De la máquina entera se usa la foto entera, no un pedazo.');
         $pagina->assertSee('Incluye: ')->assertDontSee('Veo 2 objetos')->assertDontSee('Veo 3 objetos');
+    }
+
+    /**
+     * Cuatro extractores de humo en fila, junto a una caja y una plancha: cada
+     * uno es un equipo. «Extractor» estaba entre los nombres de partes (por el
+     * colector de polvo de la CNC), y se pegaban como piezas de lo de al lado:
+     * de la foto real solo salían la caja y la plancha. El extractor de polvo
+     * pegado a una CNC sí sigue siendo parte de ella.
+     */
+    public function test_los_extractores_de_humo_son_equipos_y_no_partes_de_lo_de_al_lado(): void
+    {
+        config(['fabos.servidor_fablab.activo' => true, 'fabos.servidor_fablab.url' => 'http://ia.prueba:11434',
+            'fabos.servidor_fablab.separar_objetos' => true]);
+
+        $objeto = fn (string $nombre, string $tipo, array $caja) => [
+            'nombre' => $nombre, 'tipo' => $tipo, 'categoria' => null, 'marca' => 'Buhobha', 'modelo' => null,
+            'variante' => null, 'texto_visible' => null, 'posicion' => 'centro', 'caja' => $caja,
+            'se_ve_completo' => true, 'es_inventariable' => true, 'visibilidad' => 'completo', 'confianza' => 'alta',
+        ];
+        // La foto real, con las cajas que dio el modelo.
+        $escena = [
+            $objeto('Extractor de humo Buhobha rojo', 'activo', [62, 204, 319, 516]),
+            $objeto('Caja de cartón con número 05', 'activo', [151, 43, 431, 286]),
+            $objeto('Extractor de humo Buhobha rojo', 'activo', [291, 251, 503, 576]),
+            $objeto('Extractor de humo Buhobha rojo', 'activo', [531, 254, 752, 556]),
+            $objeto('Fuente de voltaje azul', 'activo', [547, 146, 687, 273]),
+            $objeto('Extractor de humo Buhobha rojo', 'activo', [702, 286, 1000, 564]),
+        ];
+        $huellas = 0;
+        $llamada = 0;
+
+        Http::fake([
+            'ia.prueba:11434/v1/models' => Http::response(['data' => []]),
+            // La foto entera; de cerca o por partes, nada nuevo.
+            'ia.prueba:11434/api/chat' => function () use ($escena, &$llamada) {
+                $objetos = $llamada++ === 0 ? $escena : [];
+
+                return Http::response(['message' => ['content' => json_encode(['objetos' => $objetos])]]);
+            },
+            'ia.prueba:11434/vision/analizar' => function () use (&$huellas) {
+                return Http::response(['huella' => $this->huella(60 + $huellas++), 'segundos' => 0.1, 'propuesta' => null]);
+            },
+            'ia.prueba:11434/v1/embeddings' => fn (Request $r) => Http::response([
+                'data' => collect($r['input'])->values()->map(fn ($t, $i) => ['index' => $i, 'embedding' => [1.0, 0.0]])->all(),
+            ]),
+        ]);
+
+        $pagina = Livewire::test(ActivoIa::class)->set('foto', UploadedFile::fake()->image('extractores.jpg', 1600, 1200))->call('enviar');
+        $tarjetas = collect($pagina->get('propuestas'))->values();
+
+        $this->assertSame(4, $tarjetas->where('propuesta.nombre', 'Extractor de humo Buhobha rojo')->count(), 'Los cuatro, cada uno aparte.');
+        $this->assertTrue($tarjetas->every(fn ($t) => empty($t['objeto']['incluye'])), 'Ninguno quedó como pieza de la caja o de la plancha.');
+
+        // El extractor de polvo pegado a la CNC sí sigue yendo con ella.
+        $unidos = (fn (array $o) => $this->unirLasPartesDeLaMaquina($o))->call(app(\App\Services\Ia\Inventario\ReconocedorDeFotos::class), [
+            $objeto('Router CNC SS2-1325A', 'activo', [300, 300, 999, 999]),
+            $objeto('Extractor de polvo', 'activo', [150, 400, 290, 700]),
+        ]);
+        $this->assertSame(['Router CNC SS2-1325A'], array_column($unidos, 'nombre'));
+        $this->assertSame(['Extractor de polvo'], $unidos[0]['incluye']);
     }
 
     /**
@@ -1634,7 +1921,7 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', collect(range(1, 3))->map(fn ($i) => UploadedFile::fake()->image("f$i.jpg", 1600, 1200))->all())
+            ->set('fotos', collect(range(1, 3))->map(fn ($i) => UploadedFile::fake()->image("f$i.jpg", 1600, 1200 - $i))->all())
             ->call('enviar')
             ->assertSee('8 objetos distintos');
 
@@ -1664,7 +1951,7 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->call('enviar');
 
         $clave = collect($pagina->get('propuestas'))->search(fn ($t) => $t['objeto']['foto'] === 2 && $t['propuesta']['nombre'] === 'Botella marrón');
@@ -1677,7 +1964,7 @@ class ActivoIaTest extends TestCase
         }
 
         $pagina
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->assertSee('4 objetos distintos')
             ->assertSee('Sí, es el mismo');
         $this->assertSame(3, $pagina->get("propuestas.$clave.quizas_de.objeto"));
@@ -2172,7 +2459,7 @@ class ActivoIaTest extends TestCase
         );
 
         $pagina = Livewire::test(ActivoIa::class)
-            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1200)])
+            ->set('fotos', [UploadedFile::fake()->image('a.jpg', 1600, 1200), UploadedFile::fake()->image('b.jpg', 1600, 1199)])
             ->call('enviar');
 
         $repetida = collect($pagina->get('propuestas'))->firstWhere('estado', 'repetida');

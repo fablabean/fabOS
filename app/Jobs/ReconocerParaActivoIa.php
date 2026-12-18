@@ -169,7 +169,7 @@ class ReconocerParaActivoIa implements ShouldQueue
         return [
             'por_foto' => $porFoto,
             'errores' => $errores,
-            'relacion' => $reconocedor->relacionarFotos($porFoto, $enteras),
+            'relacion' => $reconocedor->decidirQuienLosNombraMejor($reconocedor->relacionarFotos($porFoto, $enteras)),
         ];
     }
 
