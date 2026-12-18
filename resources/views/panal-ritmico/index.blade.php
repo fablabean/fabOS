@@ -44,6 +44,12 @@
         .panal-mini{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;object-fit:cover}
         #panal-editar{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:10px;padding:1.2rem;max-width:min(34rem,92vw);max-height:90vh;overflow:auto}
         #panal-editar::backdrop{background:rgba(0,0,0,.55)}
+        #panal-confirmar{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:10px;padding:1.2rem;width:min(26rem,92vw);box-sizing:border-box}
+        #panal-confirmar::backdrop{background:rgba(0,0,0,.55)}
+        #panal-confirmar h2{margin:0 0 .5rem;font-size:1.1rem}
+        #panal-confirmar p{margin:0 0 1rem;white-space:pre-line;color:var(--muted)}
+        #panal-confirmar .panal-acciones{justify-content:flex-end}
+        #panal-confirmar.es-peligro #conf-ok{background:var(--bad);border-color:var(--bad);color:#fff}
         #panal-editar .panal-acciones{justify-content:flex-end}
         #ed-res{display:flex;flex-direction:column;gap:.3rem;max-height:14rem;overflow:auto}
         .panal-secciones{display:flex;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
@@ -209,7 +215,7 @@
         </p>
         @if ($canciones->contains(fn ($c) => $c->estado === \App\Models\PanalCancion::LISTO))
             <form method="POST" action="{{ route('panal.regenerar.todas') }}" style="margin:0 0 .75rem"
-                  onsubmit="return confirm('¿Volver a generar el nivel de TODAS las canciones listas? Se procesan de una en una y cada una deja de estar disponible en el juego mientras tanto.')">
+                  data-confirmar="Se procesan de una en una y cada una deja de estar disponible en el juego mientras tanto." data-confirmar-titulo="¿Volver a generar el nivel de TODAS las canciones listas?" data-confirmar-ok="Regenerar todas">
                 @csrf
                 <button type="submit">↻ Regenerar todas las listas</button>
                 <span class="help">Úsalo cuando se actualice el generador de niveles.</span>
@@ -240,6 +246,18 @@
     </div>
 
     @include('panal-ritmico._mundo')
+
+    {{-- Confirmaciones con el estilo de fabOS (en lugar de la ventana del navegador). Se usan desde panalConfirmar(). --}}
+    <dialog id="panal-confirmar" aria-labelledby="conf-titulo" aria-describedby="conf-texto">
+        <form method="dialog">
+            <h2 id="conf-titulo"></h2>
+            <p id="conf-texto"></p>
+            <div class="panal-acciones">
+                <button type="submit" value="no" class="secundario" id="conf-cancelar">Cancelar</button>
+                <button type="submit" value="si" id="conf-ok">Aceptar</button>
+            </div>
+        </form>
+    </dialog>
 
     {{-- Editar una canción ya cargada. Está fuera de la lista porque la lista se redibuja sola cada 5 s. --}}
     <dialog id="panal-editar" aria-labelledby="ed-titulo-h">
@@ -278,6 +296,40 @@
         var MAX = {{ (int) config('panal-ritmico.max_kb') }} * 1024;
         var EXT = @json(array_values($formatos));
         var $ = function (id) { return document.getElementById(id); };
+
+        // ---------- confirmaciones con el estilo de fabOS ----------
+        // panalConfirmar({titulo, mensaje, ok, peligro}) devuelve una promesa: true si la persona acepta.
+        // Los formularios con data-confirmar="…" (y opcionalmente data-confirmar-titulo, data-confirmar-ok, data-peligro)
+        // la piden antes de enviarse.
+        function panalConfirmar(o) {
+            var d = $('panal-confirmar');
+            if (!d || typeof d.showModal !== 'function') { return Promise.resolve(window.confirm((o.titulo || '') + (o.mensaje ? '\n\n' + o.mensaje : ''))); }
+            $('conf-titulo').textContent = o.titulo || '¿Seguro?';
+            $('conf-texto').textContent = o.mensaje || '';
+            $('conf-texto').hidden = !o.mensaje;
+            $('conf-ok').textContent = o.ok || 'Aceptar';
+            d.classList.toggle('es-peligro', !!o.peligro);
+            return new Promise(function (resolver) {
+                d.addEventListener('close', function alCerrar() {
+                    d.removeEventListener('close', alCerrar);
+                    resolver(d.returnValue === 'si');
+                });
+                d.returnValue = 'no';
+                d.showModal();
+                $('conf-cancelar').focus(); // por defecto, lo seguro
+            });
+        }
+        document.addEventListener('submit', function (e) {
+            var f = e.target;
+            if (!f.hasAttribute || !f.hasAttribute('data-confirmar') || f.dataset.confirmado) { return; }
+            e.preventDefault();
+            panalConfirmar({
+                titulo: f.dataset.confirmarTitulo, mensaje: f.dataset.confirmar,
+                ok: f.dataset.confirmarOk, peligro: f.hasAttribute('data-peligro')
+            }).then(function (si) {
+                if (si) { f.dataset.confirmado = '1'; f.submit(); }
+            });
+        });
 
         // ---------- un solo reproductor para todos los botones «Escuchar» ----------
         var audio = new Audio(), boton = null;
@@ -641,10 +693,13 @@
             if (v) {
                 e.preventDefault();
                 if (hayCambiosSinGuardar()) {
-                    if (!confirm('Tienes cambios sin guardar en este escenario. ¿Salir sin guardar?')) { return; }
-                    // se descartan: se vuelve a cargar la página tal como está guardada
-                    document.querySelectorAll('[data-tema-form]').forEach(function (f) { f.dataset.sucio = ''; });
-                    history.replaceState(null, '', '#temas'); location.reload(); return;
+                    panalConfirmar({titulo: 'Tienes cambios sin guardar', mensaje: 'Si sales ahora, se pierden los cambios de este escenario.', ok: 'Salir sin guardar', peligro: true}).then(function (si) {
+                        if (!si) { return; }
+                        // se descartan: se vuelve a cargar la página tal como está guardada
+                        document.querySelectorAll('[data-tema-form]').forEach(function (f) { f.dataset.sucio = ''; });
+                        history.replaceState(null, '', '#temas'); location.reload();
+                    });
+                    return;
                 }
                 ir('temas', true);
             }
@@ -911,7 +966,17 @@
         function subir() {
             if (!items.length) { return; }
             var repes = items.filter(function (it) { return repetida(it); }).length;
-            if (repes && !confirm(repes === 1 ? 'Una de las canciones parece repetida. ¿Subirla de todos modos?' : repes + ' canciones parecen repetidas. ¿Subirlas de todos modos?')) { return; }
+            if (repes) {
+                panalConfirmar({
+                    titulo: repes === 1 ? 'Una de las canciones parece repetida' : repes + ' canciones parecen repetidas',
+                    mensaje: repes === 1 ? '¿Subirla de todos modos?' : '¿Subirlas de todos modos?', ok: 'Subir de todos modos'
+                }).then(function (si) { if (si) { subirYa(); } });
+                return;
+            }
+            subirYa();
+        }
+
+        function subirYa() {
             error(''); $('panal-ok').style.display = 'none';
             var fd = new FormData();
             items.forEach(function (it, i) {

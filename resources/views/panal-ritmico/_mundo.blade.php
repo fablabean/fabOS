@@ -139,15 +139,15 @@
                             @endif
                             @php
                                 $enEscenarios = $m->usos->map(fn ($u) => $u->tema?->nombre)->filter()->unique()->values();
-                                $avisoBorrar = '¿Borrar el modelo «' . $m->nombre . '»? No se puede deshacer.';
+                                $avisoBorrar = 'No se puede deshacer.';
                                 if ($enEscenarios->isNotEmpty()) {
-                                    $avisoBorrar .= "\n\nEstá puesto en " . ($enEscenarios->count() > 1 ? 'los escenarios ' : 'el escenario ')
+                                    $avisoBorrar = 'Está puesto en ' . ($enEscenarios->count() > 1 ? 'los escenarios ' : 'el escenario ')
                                         . $enEscenarios->map(fn ($n) => '«' . $n . '»')->join(', ', ' y ')
-                                        . ". Al borrarlo, esos objetos volverán a su modelo de siempre.";
+                                        . '. Al borrarlo, esos objetos volverán a su modelo de siempre.' . "\n\n" . $avisoBorrar;
                                 }
                             @endphp
                             <form method="POST" action="{{ route('panal.modelos.destroy', $m->id) }}"
-                                  onsubmit="return confirm(@js($avisoBorrar))">
+                                  data-confirmar="{{ $avisoBorrar }}" data-confirmar-titulo="¿Borrar el modelo «{{ $m->nombre }}»?" data-confirmar-ok="Borrar" data-peligro>
                                 @csrf @method('DELETE')
                                 <button type="submit" title="Borrar el modelo">🗑 Borrar</button>
                             </form>
@@ -282,7 +282,7 @@
                     <button type="submit" class="secundario">{{ $tema->oculto ? '👁 Mostrar en el juego' : '🙈 Ocultar del juego' }}</button>
                 </form>
                 <form method="POST" action="{{ route('panal.temas.destroy', $tema->id) }}"
-                      onsubmit="return confirm(@js('¿Borrar el escenario «' . $tema->nombre . '»? Los modelos no se borran.'))">
+                      data-confirmar="Los modelos no se borran, solo este escenario." data-confirmar-titulo="¿Borrar el escenario «{{ $tema->nombre }}»?" data-confirmar-ok="Borrar escenario" data-peligro>
                     @csrf @method('DELETE')
                     <button type="submit" class="secundario peligro">🗑 Borrar escenario</button>
                 </form>

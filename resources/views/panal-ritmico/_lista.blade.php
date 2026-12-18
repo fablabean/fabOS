@@ -56,13 +56,13 @@
                         <button type="submit" title="{{ $c->oculta ? 'Vuelve a aparecer en el juego' : 'Deja de aparecer en el juego, sin borrarla' }}">{{ $c->oculta ? '👁 Mostrar' : '🚫 Ocultar' }}</button>
                     </form>
                     <form method="POST" action="{{ route('panal.regenerar', $c) }}"
-                          onsubmit="return confirm('¿Volver a generar el nivel? Mientras se procesa (unos minutos) no estará disponible en el juego.')">
+                          data-confirmar="Mientras se procesa (unos minutos) no estará disponible en el juego." data-confirmar-titulo="¿Volver a generar el nivel?" data-confirmar-ok="Regenerar">
                         @csrf
                         <button type="submit">↻ Regenerar</button>
                     </form>
                 @endif
                 <form method="POST" action="{{ route('panal.destroy', $c) }}"
-                      onsubmit="return confirm('¿Borrar esta canción? También se borra su nivel.')">
+                      data-confirmar="También se borra su nivel. No se puede deshacer." data-confirmar-titulo="¿Borrar esta canción?" data-confirmar-ok="Borrar" data-peligro>
                     @csrf
                     @method('DELETE')
                     <button type="submit">Borrar</button>

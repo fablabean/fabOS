@@ -442,6 +442,9 @@ class PanalConversionModelosTest extends TestCase
         $this->assertStringNotContainsString('Modelos del mundo', $html);
         $this->assertStringNotContainsString('Crear tema', $html);
         $this->assertStringNotContainsString('Guardar tema', $html);
+        // Las confirmaciones usan el cuadro de fabOS, no la ventana del navegador.
+        $this->assertStringContainsString('id="panal-confirmar"', $html);
+        $this->assertStringNotContainsString('onsubmit="return confirm(', $html);
         // El campo de varios archivos y el de carpeta existen; el servidor sigue recibiendo un solo «archivo».
         $this->assertStringContainsString('id="mod-archivo" type="file" multiple', $html);
         $this->assertStringContainsString('webkitdirectory', $html);
