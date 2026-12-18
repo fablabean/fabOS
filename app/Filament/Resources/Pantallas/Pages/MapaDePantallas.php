@@ -191,7 +191,8 @@ class MapaDePantallas extends Page
         $datos['leyenda'] = collect(ControlDeLlegada::ESTADOS)->except('por_empezar')->all() + ['sin_control' => ['Sin asignación activa', '#E4E2DC']];
         $datos['asignaciones'] = $this->asignaciones($this->cuando);
         $datos['sinRedes'] = ControlDeLlegada::redes() === [];
-        $datos['alertas'] = $porPiso->map(fn ($ps) => $ps->filter(fn (Pantalla $p) => in_array($activas[$p->id]['estado']['clave'] ?? null, $malos, true))->count());
+        $datos['alertas'] = $porPiso->map(fn ($ps) => $ps->filter(fn (Pantalla $p) => in_array($activas[$p->id]['estado']['clave'] ?? null, $malos, true)
+            || ($activas[$p->id]['estado']['fuera_de_red'] ?? false))->count());
         $datos['puntos'] = $piso ? ($porPiso[$piso->id] ?? collect())->map(function (Pantalla $p) use ($activas, $malos) {
             $fila = $activas[$p->id] ?? null;
             $estado = $fila['estado'] ?? null;
@@ -202,12 +203,13 @@ class MapaDePantallas extends Page
                 'etiqueta' => (string) $p->salon,
                 'estado' => $estado['clave'] ?? 'sin_control',
                 'color' => $estado['color'] ?? '#E4E2DC',
-                'alerta' => in_array($estado['clave'] ?? null, $malos, true),
+                'alerta' => in_array($estado['clave'] ?? null, $malos, true) || ($estado['fuera_de_red'] ?? false),
                 'detalle' => $fila
                     ? implode("\n", array_filter([
                         $fila['actividad']->titulo . ' · ' . $fila['actividad']->horario(),
                         'A cargo: ' . ($fila['actividad']->persona?->name ?? '—'),
                         $estado['texto'] . ($estado['llegada_at'] ? ' · marcó ' . $estado['llegada_at']->timezone(config('fabos.lab.timezone'))->format('H:i') : ''),
+                        $estado['fuera_de_red'] ? 'Marcó desde otra red, no la de la U' : null,
                     ]))
                     : 'Sin asignación activa',
                 'url' => PantallaResource::canEdit($p) ? PantallaResource::getUrl('edit', ['record' => $p]) : null,

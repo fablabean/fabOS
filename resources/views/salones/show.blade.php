@@ -35,6 +35,15 @@
             <h2 style="margin-top:0">Marcar mi llegada</h2>
             @if ($llegada)
                 <p class="help">Ya registraste tu llegada a «{{ $abierta->titulo }}» a las {{ $llegada->created_at->timezone($tz)->format('H:i') }}.</p>
+            @elseif ($preguntarRed)
+                <p class="msg error" style="margin-top:0">Estás en otra red, no en la de la universidad (tu conexión sale por {{ $preguntarRed }}).</p>
+                <p class="help">Eres la persona a cargo de «{{ $abierta->titulo }}». Si te conectas al Wi-Fi de la universidad y vuelves a abrir el QR, tu llegada se marca sola.
+                    ¿Deseas marcarla de todos modos? Quedará anotado que fue desde otra red.</p>
+                <form method="POST" action="{{ route('salon.llegada.store', $pantalla->codigo) }}">
+                    @csrf
+                    <input type="hidden" name="rol" value="dirige">
+                    <button type="submit" name="de_todos_modos" value="1">Sí, marcar mi llegada de todos modos</button>
+                </form>
             @else
                 <p class="help">Para «{{ $abierta->titulo }}». Quien la dirige y quienes asisten marcan aquí, con su cuenta.</p>
                 <form method="GET" action="{{ route('salon.llegada', $pantalla->codigo) }}">

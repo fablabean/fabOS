@@ -16,7 +16,8 @@ use Symfony\Component\HttpFoundation\IpUtils;
  * red de la universidad: así no sirve que un estudiante le mande la foto del
  * QR mientras viene en camino. Según cuántos minutos después de empezar
  * marcó, su llegada queda a tiempo, con unos minutos, tarde o fuera de la
- * ventana; y si pasa la ventana sin marcar, no llegó.
+ * ventana; y si pasa la ventana sin marcar, no llegó. Desde otra red puede
+ * marcar si lo confirma, y entonces queda anotado.
  */
 class ControlDeLlegada
 {
@@ -118,7 +119,7 @@ class ControlDeLlegada
      * Cómo va la llegada de la persona a cargo, o null si la actividad no
      * tiene a nadie asignado (y entonces no hay control).
      *
-     * @return array{clave:string, texto:string, color:string, minutos:?int, llegada_at:?Carbon}|null
+     * @return array{clave:string, texto:string, color:string, minutos:?int, llegada_at:?Carbon, fuera_de_red:bool}|null
      */
     public static function estado(ActividadDePantalla $a, ?Carbon $ahora = null): ?array
     {
@@ -142,7 +143,7 @@ class ControlDeLlegada
                 default => 'fuera',
             };
 
-            return self::armar($clave, $min, $llegada->created_at);
+            return self::armar($clave, $min, $llegada->created_at, (bool) $llegada->fuera_de_red);
         }
 
         $pasaron = (int) floor(($ahora->getTimestamp() - $a->inicia_at->getTimestamp()) / 60);
@@ -154,7 +155,7 @@ class ControlDeLlegada
         }, null, null);
     }
 
-    private static function armar(string $clave, ?int $minutos, ?Carbon $llegadaAt): array
+    private static function armar(string $clave, ?int $minutos, ?Carbon $llegadaAt, bool $fueraDeRed = false): array
     {
         [$texto, $color] = self::ESTADOS[$clave];
 
@@ -162,6 +163,6 @@ class ControlDeLlegada
             $texto .= ' (+' . $minutos . ' min)';
         }
 
-        return ['clave' => $clave, 'texto' => $texto, 'color' => $color, 'minutos' => $minutos, 'llegada_at' => $llegadaAt];
+        return ['clave' => $clave, 'texto' => $texto, 'color' => $color, 'minutos' => $minutos, 'llegada_at' => $llegadaAt, 'fuera_de_red' => $fueraDeRed];
     }
 }

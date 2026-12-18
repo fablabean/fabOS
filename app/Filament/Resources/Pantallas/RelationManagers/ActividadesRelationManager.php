@@ -86,7 +86,7 @@ class ActividadesRelationManager extends RelationManager
                     ->label('Llegada de quien está a cargo')
                     ->state(fn (ActividadDePantalla $a) => ControlDeLlegada::estado($a)['texto'] ?? 'Sin control')
                     ->description(fn (ActividadDePantalla $a) => ($e = ControlDeLlegada::estado($a)) && $e['llegada_at']
-                        ? 'Marcó a las ' . $e['llegada_at']->timezone(config('fabos.lab.timezone'))->format('H:i') : null)
+                        ? 'Marcó a las ' . $e['llegada_at']->timezone(config('fabos.lab.timezone'))->format('H:i') . ($e['fuera_de_red'] ? ' · desde otra red' : '') : null)
                     ->badge()
                     ->color(fn (ActividadDePantalla $a) => match (ControlDeLlegada::estado($a)['clave'] ?? null) {
                         'a_tiempo' => 'success',
@@ -134,7 +134,8 @@ class ActividadesRelationManager extends RelationManager
                         '<ul style="line-height:1.9">' . $record->llegadas()->with('user')->orderBy('created_at')->get()
                             ->map(fn (LlegadaDePantalla $l) => '<li><strong>' . e($l->created_at->timezone($tz)->format('H:i')) . '</strong> · '
                                 . e($l->user?->name ?? '—') . ' <span style="opacity:.6">(' . e(LlegadaDePantalla::ROLES[$l->rol] ?? $l->rol)
-                                . ($l->user_id === $record->responsable_id ? ', a cargo' : '') . ($l->ip ? ' · ' . e($l->ip) : '') . ')</span></li>')
+                                . ($l->user_id === $record->responsable_id ? ', a cargo' : '') . ($l->ip ? ' · ' . e($l->ip) : '')
+                                . ($l->fuera_de_red ? ' · desde otra red' : '') . ')</span></li>')
                             ->join('') . '</ul>'
                     )),
                 EditAction::make(),

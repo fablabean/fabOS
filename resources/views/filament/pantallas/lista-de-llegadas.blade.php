@@ -41,6 +41,9 @@
                                 @if ($e['llegada_at'])
                                     <span class="sub">Marcó a las {{ $e['llegada_at']->timezone($tz)->format('H:i') }}</span>
                                 @endif
+                                @if ($e['fuera_de_red'])
+                                    <span class="sub" style="color:#E0483E;opacity:1;font-weight:600">Desde otra red, no la de la U</span>
+                                @endif
                             </td>
                         </tr>
                     @endforeach

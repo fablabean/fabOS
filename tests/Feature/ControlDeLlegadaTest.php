@@ -63,29 +63,65 @@ class ControlDeLlegadaTest extends TestCase
         return $this->withHeader('CF-Connecting-IP', $ip)->post('/salon/' . $p->codigo . '/llegada', ['rol' => $rol]);
     }
 
-    public function test_quien_esta_a_cargo_solo_marca_desde_la_red_de_la_universidad(): void
+    public function test_quien_esta_a_cargo_llega_con_solo_leer_el_qr_desde_la_red_de_la_universidad(): void
     {
         $p = Pantalla::create(['nombre' => 'Pantalla 305', 'salon' => '305']);
         $ana = $this->persona();
         $a = $this->actividad($p, $ana);
-
-        $this->actingAs($ana)->get('/salon/' . $p->codigo . '/llegada')->assertOk()->assertSee('Estás a cargo de esta actividad');
-
-        // En camino, con los datos del celular y la foto del QR: no.
-        $this->marcar($p, '181.50.3.7')->assertSessionHasErrors(['llegada' => 'Para marcar tu llegada como persona a cargo tienes que estar '
-            . 'conectado a la red Wi-Fi de la universidad, no a los datos del celular. Tu conexión de ahora sale por 181.50.3.7.']);
-        $this->assertSame(0, LlegadaDePantalla::count());
-
-        // Ya en el salón, por el Wi-Fi de la U: sí, y cuenta como quien dirige aunque diga otra cosa.
         $this->travelTo(Carbon::parse('2026-11-25 10:07', $this->tz));
-        $this->marcar($p, '200.69.100.42')->assertSessionHas('status', fn ($s) => str_contains($s, 'unos minutos tarde (+7 min)'));
-        $llegada = $a->llegadas()->sole();
-        $this->assertSame(['dirige', '200.69.100.42'], [$llegada->rol, $llegada->ip]);
 
-        // Un estudiante con datos móviles marca igual: el control es solo para quien está a cargo.
+        // Sin sesión solo ve la página; al ingresar, el paso de elegir la devuelve al salón, que la marca.
+        $this->withHeader('CF-Connecting-IP', '200.69.100.42')->get('/salon/' . $p->codigo)->assertOk()->assertSee('Ingresar y marcar mi llegada');
+        $this->assertSame(0, LlegadaDePantalla::count());
+        $this->actingAs($ana)->get('/salon/' . $p->codigo . '/llegada')->assertRedirect('/salon/' . $p->codigo);
+
+        $this->withHeader('CF-Connecting-IP', '200.69.100.42')->get('/salon/' . $p->codigo)
+            ->assertOk()
+            ->assertSee('Listo: quedó registrada tu llegada a «Fabricación digital» a las 10:07 (unos minutos tarde (+7 min)).', false)
+            ->assertSee('Ya registraste tu llegada');
+        $llegada = $a->llegadas()->sole();
+        $this->assertSame(['dirige', '200.69.100.42', false], [$llegada->rol, $llegada->ip, $llegada->fuera_de_red]);
+
+        // Volver a leer el QR no la duplica ni le cambia la hora.
+        $this->travelTo(Carbon::parse('2026-11-25 10:30', $this->tz));
+        $this->withHeader('CF-Connecting-IP', '200.69.100.42')->get('/salon/' . $p->codigo)->assertSee('a las 10:07');
+        $this->assertSame(1, LlegadaDePantalla::count());
+
+        // Un estudiante con datos móviles marca igual, eligiendo: el control es solo para quien está a cargo.
         $this->actingAs($this->persona('Laura Ruiz'));
+        $this->withHeader('CF-Connecting-IP', '181.50.3.8')->get('/salon/' . $p->codigo)->assertSee('Marcar mi llegada')->assertDontSee('Estás en otra red');
+        $this->assertSame(1, LlegadaDePantalla::count());
         $this->marcar($p, '181.50.3.8')->assertSessionHas('status');
         $this->assertSame(2, LlegadaDePantalla::count());
+    }
+
+    public function test_desde_otra_red_se_le_pregunta_y_si_confirma_queda_anotado(): void
+    {
+        $p = Pantalla::create(['nombre' => 'Pantalla 305', 'salon' => '305']);
+        $ana = $this->persona();
+        $a = $this->actividad($p, $ana);
+        $this->actingAs($ana);
+
+        // Con los datos del celular: no se marca sola, se pregunta.
+        $this->withHeader('CF-Connecting-IP', '181.50.3.7')->get('/salon/' . $p->codigo)
+            ->assertOk()
+            ->assertSee('Estás en otra red, no en la de la universidad (tu conexión sale por 181.50.3.7).', false)
+            ->assertSee('¿Deseas marcarla de todos modos?', false)
+            ->assertSee('Sí, marcar mi llegada de todos modos');
+        $this->assertSame(0, LlegadaDePantalla::count());
+
+        // Sin confirmar, el formulario no marca: devuelve a la pregunta.
+        $this->marcar($p, '181.50.3.7', 'dirige')->assertRedirect('/salon/' . $p->codigo);
+        $this->assertSame(0, LlegadaDePantalla::count());
+
+        // Confirmando, sí, y queda anotado que fue desde otra red.
+        $this->travelTo(Carbon::parse('2026-11-25 10:02', $this->tz));
+        $this->withHeader('CF-Connecting-IP', '181.50.3.7')
+            ->post('/salon/' . $p->codigo . '/llegada', ['rol' => 'dirige', 'de_todos_modos' => '1'])
+            ->assertSessionHas('status', fn ($s) => str_contains($s, '(a tiempo, desde otra red)'));
+        $llegada = $a->llegadas()->sole();
+        $this->assertSame(['dirige', '181.50.3.7', true], [$llegada->rol, $llegada->ip, $llegada->fuera_de_red]);
+        $this->assertTrue(ControlDeLlegada::estado($a->fresh())['fuera_de_red']);
     }
 
     public function test_sin_persona_asignada_no_hay_control(): void
@@ -178,11 +214,13 @@ class ControlDeLlegadaTest extends TestCase
         $ana = $this->persona('Ana Pérez');
         $luis = $this->persona('Luis Gómez');
         $a = $this->actividad($p305, $ana, '10:00');
-        $this->actividad($p306, $luis, '10:00');
+        $b = $this->actividad($p306, $luis, '10:00');
         $this->actividad($p410, null, '10:00');
         $this->actividad($p410, $this->persona('Marta Díaz'), '16:00');
         $l = LlegadaDePantalla::create(['actividad_id' => $a->id, 'user_id' => $ana->id, 'rol' => 'dirige']);
         $l->forceFill(['created_at' => Carbon::parse('2026-11-25 10:03', $this->tz)->utc()])->save();
+        $m = LlegadaDePantalla::create(['actividad_id' => $b->id, 'user_id' => $luis->id, 'rol' => 'dirige', 'fuera_de_red' => true]);
+        $m->forceFill(['created_at' => Carbon::parse('2026-11-25 10:12', $this->tz)->utc()])->save();
 
         $this->travelTo(Carbon::parse('2026-11-25 10:20', $this->tz));
 
@@ -195,7 +233,8 @@ class ControlDeLlegadaTest extends TestCase
             ->assertSee('A tiempo')
             ->assertSee('Marcó a las 10:03')
             ->assertSee('Luis Gómez')
-            ->assertSee('No ha llegado')
+            ->assertSee('Tarde (+12 min)')
+            ->assertSee('Desde otra red, no la de la U')
             ->assertDontSee('Marta Díaz')
             ->assertSee('--color:#22A05A', false)
             ->assertSee('--color:#E0483E', false)
@@ -206,7 +245,7 @@ class ControlDeLlegadaTest extends TestCase
 
         // Desde la agenda de la pantalla se asigna la persona, y se ve cómo va su llegada.
         Livewire::test(ActividadesRelationManager::class, ['ownerRecord' => $p306, 'pageClass' => EditPantalla::class])
-            ->assertSee('No ha llegado')
+            ->assertSee('Tarde (+12 min)')
             ->callAction(TestAction::make('create')->table(), [
                 'titulo' => 'Robótica', 'responsable_id' => $ana->id,
                 'inicia_at' => '2026-11-25 14:00', 'minutos' => 90,

@@ -18,31 +18,47 @@ use Illuminate\Support\Carbon;
  * asiste marcan su llegada con su cuenta —así nadie marca por otro—, y
  * cualquiera, con o sin cuenta, reporta una novedad del espacio.
  *
- * Si la actividad tiene una persona a cargo, su llegada solo vale desde la
- * red de la universidad (ver ControlDeLlegada).
+ * Si la actividad tiene una persona a cargo y entra con su sesión, leer el
+ * QR ya marca su llegada desde la red de la universidad; desde otra red se le
+ * pregunta, y si confirma queda anotado que fue fuera de la red.
  */
 class SalonController extends Controller
 {
     /** Se puede marcar llegada desde un rato antes de empezar. */
     private const MINUTOS_ANTES = 30;
 
-    public function show(string $codigo)
+    public function show(Request $request, string $codigo)
     {
         $pantalla = $this->pantalla($codigo);
         $ahora = now();
+        $abierta = $this->abierta($pantalla, $ahora);
+        $llegada = auth()->check() && $abierta ? $abierta->llegadas()->where('user_id', auth()->id())->first() : null;
+        $preguntarRed = false;
+
+        // Quien está a cargo, con su sesión, llega con solo leer el QR: desde
+        // la red de la U se marca de una vez; desde otra, se le pregunta.
+        if ($abierta && ! $llegada && auth()->check() && $abierta->responsable_id === auth()->id()) {
+            $ip = ControlDeLlegada::ipDe($request);
+
+            if (ControlDeLlegada::desdeElCampus($ip)) {
+                $llegada = $this->registrar($abierta, $request->user()->id, LlegadaDePantalla::DIRIGE, $ip, false);
+                session()->now('status', $this->mensaje($abierta, $llegada, true));
+            } else {
+                $preguntarRed = $ip;
+            }
+        }
 
         return view('salones.show', [
             'pantalla' => $pantalla,
-            'abierta' => $this->abierta($pantalla, $ahora),
+            'abierta' => $abierta,
             'actual' => $pantalla->actividadEn($ahora),
             'siguiente' => $pantalla->siguienteDespuesDe($ahora),
-            'llegada' => auth()->check() && ($a = $this->abierta($pantalla, $ahora))
-                ? $a->llegadas()->where('user_id', auth()->id())->first()
-                : null,
+            'llegada' => $llegada,
+            'preguntarRed' => $preguntarRed,
         ]);
     }
 
-    /** Con la sesión iniciada: elegir si dirige o asiste. */
+    /** Con la sesión iniciada: elegir si dirige o asiste. Quien está a cargo no elige: vuelve al salón, que lo marca. */
     public function llegada(string $codigo)
     {
         $pantalla = $this->pantalla($codigo);
@@ -52,11 +68,11 @@ class SalonController extends Controller
             return redirect()->route('salon.show', $codigo)->withErrors(['llegada' => 'Ahora no hay una actividad en este salón para marcar llegada.']);
         }
 
-        return view('salones.llegada', [
-            'pantalla' => $pantalla,
-            'actividad' => $actividad,
-            'aCargo' => $actividad->responsable_id === auth()->id(),
-        ]);
+        if ($actividad->responsable_id === auth()->id()) {
+            return redirect()->route('salon.show', $codigo);
+        }
+
+        return view('salones.llegada', ['pantalla' => $pantalla, 'actividad' => $actividad]);
     }
 
     public function marcarLlegada(Request $request, string $codigo)
@@ -71,25 +87,36 @@ class SalonController extends Controller
 
         $ip = ControlDeLlegada::ipDe($request);
         $aCargo = $actividad->responsable_id === $request->user()->id;
+        $fueraDeRed = $aCargo && ! ControlDeLlegada::desdeElCampus($ip);
 
-        // Quien está a cargo tiene que estar aquí: una foto del QR no basta.
-        if ($aCargo && ! ControlDeLlegada::desdeElCampus($ip)) {
-            return redirect()->route('salon.show', $codigo)->withErrors(['llegada' => 'Para marcar tu llegada como persona a cargo tienes que estar '
-                . 'conectado a la red Wi-Fi de la universidad, no a los datos del celular. Tu conexión de ahora sale por ' . $ip . '.']);
+        // Desde otra red, quien está a cargo tiene que confirmarlo: queda anotado.
+        if ($fueraDeRed && ! $request->boolean('de_todos_modos')) {
+            return redirect()->route('salon.show', $codigo);
         }
 
-        $llegada = LlegadaDePantalla::firstOrCreate(
-            ['actividad_id' => $actividad->id, 'user_id' => $request->user()->id],
-            ['rol' => $aCargo ? LlegadaDePantalla::DIRIGE : $datos['rol'], 'ip' => $ip],
-        );
+        $llegada = $this->registrar($actividad, $request->user()->id, $aCargo ? LlegadaDePantalla::DIRIGE : $datos['rol'], $ip, $fueraDeRed);
 
+        return redirect()->route('salon.show', $codigo)->with('status', $this->mensaje($actividad, $llegada, $aCargo));
+    }
+
+    private function registrar(ActividadDePantalla $actividad, int $userId, string $rol, string $ip, bool $fueraDeRed): LlegadaDePantalla
+    {
+        return LlegadaDePantalla::firstOrCreate(
+            ['actividad_id' => $actividad->id, 'user_id' => $userId],
+            ['rol' => $rol, 'ip' => $ip, 'fuera_de_red' => $fueraDeRed],
+        );
+    }
+
+    private function mensaje(ActividadDePantalla $actividad, LlegadaDePantalla $llegada, bool $aCargo): string
+    {
         $tz = config('fabos.lab.timezone');
         $estado = $aCargo ? ControlDeLlegada::estado($actividad) : null;
-        $como = $estado ? ' (' . mb_strtolower($estado['texto']) . ')' : '';
+        $como = $estado ? ' (' . mb_strtolower($estado['texto']) . ($llegada->fuera_de_red ? ', desde otra red' : '') . ')' : '';
+        $hora = $llegada->created_at->timezone($tz)->format('H:i');
 
-        return redirect()->route('salon.show', $codigo)->with('status', $llegada->wasRecentlyCreated
-            ? 'Listo: quedó registrada tu llegada a «' . $actividad->titulo . '» a las ' . now()->timezone($tz)->format('H:i') . $como . '.'
-            : 'Ya tenías tu llegada registrada a las ' . $llegada->created_at->timezone($tz)->format('H:i') . $como . '.');
+        return $llegada->wasRecentlyCreated
+            ? 'Listo: quedó registrada tu llegada a «' . $actividad->titulo . '» a las ' . $hora . $como . '.'
+            : 'Ya tenías tu llegada registrada a las ' . $hora . $como . '.';
     }
 
     public function novedad(Request $request, string $codigo)
