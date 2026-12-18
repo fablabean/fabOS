@@ -34,6 +34,12 @@
                 <label>Nombre <input id="mod-nombre" maxlength="120" placeholder="Ej.: Balón de fútbol"></label>
                 <span class="help" id="mod-info"></span>
                 <div class="msg mod-aviso" id="mod-aviso" role="status" hidden></div>
+                <p id="mod-complemento" style="margin:0" hidden>
+                    <button type="button" class="secundario" id="mod-mas-archivos">＋ Añadir texturas u otros archivos</button>
+                    <button type="button" class="secundario" id="mod-mas-carpeta">📁 Añadir carpeta</button>
+                    <input id="mod-mas-input" type="file" multiple hidden>
+                    <input id="mod-mas-dir" type="file" webkitdirectory multiple hidden>
+                </p>
                 <p style="margin:0">
                     <button type="button" id="mod-subir">Subir modelo</button>
                     <button type="button" id="mod-cancelar">Cancelar</button>

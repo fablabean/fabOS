@@ -401,7 +401,7 @@
         var MOD_ORIGEN_MAX = {{ (int) $modelosOrigenMaxMb }} * 1024 * 1024; // otros formatos (se convierten)
         var MOD_FORMATOS = @json(array_merge(['glb'], $modelosFormatos));
         var URL_MODELOS = @json(route('panal.modelos.store'));
-        var modArchivo = null, modUrl = null, modOcupado = false;
+        var modArchivo = null, modUrl = null, modOcupado = false, modLista = [];
         // El modelo, de mejor a peor formato, cuando se eligen varios archivos a la vez.
         var MOD_PRIORIDAD = ['blend', 'fbx', 'gltf', 'glb', 'dae', 'usdz', 'usd', 'obj', 'ply', 'stl'].filter(function (e) { return MOD_FORMATOS.indexOf(e) >= 0; });
         var MOD_IMAGENES = ['jpg', 'jpeg', 'png', 'tga', 'bmp', 'tif', 'tiff', 'webp', 'dds', 'exr', 'hdr'];
@@ -482,6 +482,7 @@
                 return n.charAt(0) !== '.' && n !== 'Thumbs.db' && it.ruta.indexOf('__MACOSX/') < 0;
             });
             if (!lista.length) { return; }
+            modLista = lista;
 
             if (lista.length === 1) {
                 var f = lista[0].file, ext = modExt(f.name), esGlb = ext === 'glb';
@@ -490,6 +491,7 @@
                 if (f.size > MOD_ORIGEN_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosOrigenMaxMb }} MB).'); return; }
                 modMostrar(f, f.name + ' · ' + modMb(f.size) + '. ' + (esGlb ? 'Gíralo con el ratón para revisarlo antes de subir.' : 'Se convertirá a .glb en el servidor.'),
                            MOD_AVISO_SUELTO[ext] || '', esGlb, modBase(f.name));
+                $('mod-complemento').hidden = esGlb || ext === 'zip'; // a un .glb o a un .zip ya armado no se le suma nada aquí
                 return;
             }
 
@@ -514,6 +516,7 @@
                 if (modelos.length > 1) { aviso = (aviso ? aviso + ' ' : '') + 'Elegiste varios modelos; se usará «' + principal.name + '».'; }
                 modMostrar(zip, principal.name + ' + ' + (lista.length - 1) + ' archivos de apoyo (' + imagenes + ' imágenes) · ' + modMb(zip.size) + '. Se empaquetan solos y se convierten a .glb en el servidor.',
                            aviso, false, modBase(principal.name));
+                $('mod-complemento').hidden = false;
             }).catch(function () {
                 modOcupado = false; modCancelar();
                 modError('No se pudieron leer los archivos elegidos. Prueba con un .zip.');
@@ -538,13 +541,25 @@
             return lote();
         }
         function modCancelar() {
-            modArchivo = null; $('mod-elegido').hidden = true; $('mod-archivo').value = ''; $('mod-carpeta').value = ''; modAviso('');
+            modArchivo = null; modLista = []; $('mod-complemento').hidden = true; $('mod-elegido').hidden = true; $('mod-archivo').value = ''; $('mod-carpeta').value = ''; modAviso('');
             if (modUrl) { URL.revokeObjectURL(modUrl); modUrl = null; }
             $('mod-previa').removeAttribute('src'); $('mod-previa').hidden = false; $('mod-sin-previa').hidden = true;
         }
         $('mod-archivo').addEventListener('change', function () { modRecibir(modDeInput(this)); });
         $('mod-carpeta').addEventListener('change', function () { modRecibir(modDeInput(this)); });
         $('mod-carpeta-boton').addEventListener('click', function () { $('mod-carpeta').click(); });
+        // Complementar lo ya elegido (por ejemplo las texturas de un .fbx) antes de subir: se suma a la lista y se vuelve a empaquetar.
+        function modSumar(input) {
+            var nuevos = modDeInput(input), tenidos = {};
+            modLista.forEach(function (it) { tenidos[it.ruta] = true; });
+            var base = modLista.concat(nuevos.filter(function (it) { return !tenidos[it.ruta]; }));
+            input.value = '';
+            modRecibir(base);
+        }
+        $('mod-mas-archivos').addEventListener('click', function () { $('mod-mas-input').click(); });
+        $('mod-mas-carpeta').addEventListener('click', function () { $('mod-mas-dir').click(); });
+        $('mod-mas-input').addEventListener('change', function () { modSumar(this); });
+        $('mod-mas-dir').addEventListener('change', function () { modSumar(this); });
         ['dragenter', 'dragover'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.add('sobre'); }); });
         ['dragleave', 'drop'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.remove('sobre'); }); });
         $('mod-zona').addEventListener('drop', function (e) {

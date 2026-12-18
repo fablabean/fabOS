@@ -448,6 +448,7 @@ class PanalConversionModelosTest extends TestCase
         // El campo de varios archivos y el de carpeta existen; el servidor sigue recibiendo un solo «archivo».
         $this->assertStringContainsString('id="mod-archivo" type="file" multiple', $html);
         $this->assertStringContainsString('webkitdirectory', $html);
+        $this->assertStringContainsString('id="mod-mas-archivos"', $html); // completar el modelo antes de subirlo
     }
 
     public function test_un_zip_armado_por_el_navegador_se_convierte_como_cualquier_zip(): void
