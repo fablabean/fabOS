@@ -187,9 +187,15 @@ class PanalModelosController extends Controller
             'archivo.max'        => 'Los archivos pesan demasiado (máximo ' . intdiv((int) config('panal-ritmico.modelos_origen_max_kb'), 1024) . ' MB).',
         ]);
 
+        // Los temporales se borran al final de todo: el paquete armado tiene que seguir ahí mientras se guarda.
         $temporales = [];
         try {
-            $nuevo = $this->mezclarTexturas($modelo, $request->file('archivo')->getRealPath(), $temporales);
+            $paquete = $this->mezclarTexturas($modelo, $request->file('archivo')->getRealPath(), $temporales);
+
+            $ruta = config('panal-ritmico.carpeta') . '/modelos/originales/' . Str::uuid() . '.zip';
+            $flujo = fopen($paquete, 'rb');
+            $disco->put($ruta, $flujo);
+            fclose($flujo);
         } catch (ModeloInvalidoException $e) {
             return $volver->withErrors(['modelo' => $e->getMessage()]);
         } finally {
@@ -197,13 +203,6 @@ class PanalModelosController extends Controller
                 @unlink($t);
             }
         }
-
-        $carpeta = config('panal-ritmico.carpeta') . '/modelos/originales';
-        $ruta = $carpeta . '/' . Str::uuid() . '.zip';
-        $flujo = fopen($nuevo, 'rb');
-        $disco->put($ruta, $flujo);
-        fclose($flujo);
-        @unlink($nuevo);
 
         $anterior = $modelo->ruta_original;
         $modelo->update(['ruta_original' => $ruta, 'reconvirtiendo' => true, 'motivo' => null, 'detalle' => null]);

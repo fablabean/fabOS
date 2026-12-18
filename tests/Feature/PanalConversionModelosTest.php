@@ -584,12 +584,13 @@ class PanalConversionModelosTest extends TestCase
     public function test_anadir_texturas_no_aplica_a_un_glb_ni_sin_original_ni_con_otro_en_curso(): void
     {
         $ana = $this->admin();
+        $m = $this->modeloConvertido($ana);
+
         Queue::fake();
         $this->subir($ana, 'balon.glb', $this->glb(12))->assertCreated();
-        $glb = PanalModelo::firstOrFail();
+        $glb = PanalModelo::where('formato_origen', 'glb')->firstOrFail();
         $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $glb->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])->assertNotFound();
 
-        $m = $this->modeloConvertido($ana);
         $m->update(['reconvirtiendo' => true]);
         $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])
             ->assertSessionHasErrors('modelo');
