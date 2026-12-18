@@ -105,6 +105,26 @@ class PlanosDePisosTest extends TestCase
         Storage::disk('local')->assertMissing("pisos/{$piso->id}/boceto.webp");
     }
 
+    public function test_si_el_servidor_reconstruye_en_lineas_ese_es_el_boceto(): void
+    {
+        // El script de OpenCV deja su PNG en la ruta de salida; aquí, uno azul.
+        \Illuminate\Support\Facades\Process::fake(function ($proceso) {
+            [$python, $script, $entrada, $salida] = $proceso->command;
+            $this->assertSame([base_path('herramientas/planos/lineas.py'), true], [$script, is_file($entrada)]);
+            $im = new Imagick();
+            $im->newImage(400, 280, new ImagickPixel('#2040C0'), 'png');
+            $im->writeImage($salida);
+
+            return \Illuminate\Support\Facades\Process::result();
+        });
+
+        $piso = $this->pisoConPlano();
+
+        $boceto = new Imagick();
+        $boceto->readImageBlob(Storage::disk('local')->get($piso->boceto));
+        $this->assertGreaterThan(150, $boceto->getImagePixelColor(200, 140)->getColor()['b']);
+    }
+
     public function test_el_plano_solo_lo_ve_quien_administra(): void
     {
         $piso = $this->pisoConPlano();

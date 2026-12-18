@@ -85,6 +85,12 @@ RUN if [ -n "$PHP_EXTENSIONS" ]; then \
     && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*; \
 fi
 
+# OpenCV para reconstruir en líneas los planos de los pisos (herramientas/planos/lineas.py).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-numpy python3-opencv \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN setcap "cap_net_bind_service=+ep" /usr/bin/php8.5
 
 RUN userdel -r ubuntu

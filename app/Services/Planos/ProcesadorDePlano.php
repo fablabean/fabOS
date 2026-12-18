@@ -3,15 +3,18 @@
 namespace App\Services\Planos;
 
 use App\Models\Piso;
+use Illuminate\Support\Facades\Process;
 use Imagick;
 use ImagickException;
 use RuntimeException;
 
 /**
  * Deja listo el plano de un piso: la imagen a tamaño web y su versión en
- * boceto, de lápiz sobre papel.
+ * boceto. El boceto es una reconstrucción en líneas del modelo (OpenCV, ver
+ * herramientas/planos/lineas.py); si el servidor no la puede hacer, queda el
+ * de lápiz sobre papel.
  *
- * El boceto es el truco clásico del dibujo a lápiz: la imagen en grises, una
+ * El de lápiz es el truco clásico: la imagen en grises, una
  * copia invertida y desenfocada, y las dos juntas en «sobreexponer color»; lo
  * plano queda blanco y solo sobreviven los bordes. Se conserva la
  * transparencia del render, para que el edificio flote sobre el papel.
@@ -42,7 +45,7 @@ class ProcesadorDePlano
             $foto->resizeImage(self::ANCHO, 0, Imagick::FILTER_LANCZOS, 1);
         }
 
-        $boceto = $this->boceto($foto);
+        $boceto = $this->lineas($origen) ?? $this->boceto($foto);
 
         $carpeta = "pisos/{$piso->id}";
         $disco = \Illuminate\Support\Facades\Storage::disk('local');
@@ -59,6 +62,29 @@ class ProcesadorDePlano
         $piso->save();
 
         return $piso;
+    }
+
+    /**
+     * La reconstrucción en líneas (herramientas/planos/lineas.py, con OpenCV).
+     * Null si no se puede: el servidor sin OpenCV se queda con el boceto a lápiz.
+     */
+    private function lineas(string $origen): ?Imagick
+    {
+        $salida = tempnam(sys_get_temp_dir(), 'lineas') . '.png';
+
+        try {
+            $proceso = Process::timeout(120)->run(['python3', base_path('herramientas/planos/lineas.py'), $origen, $salida]);
+
+            if (! $proceso->successful() || ! is_file($salida) || filesize($salida) === 0) {
+                return null;
+            }
+
+            return new Imagick($salida);
+        } catch (\Throwable) {
+            return null;
+        } finally {
+            @unlink($salida);
+        }
     }
 
     private function boceto(Imagick $foto): Imagick
