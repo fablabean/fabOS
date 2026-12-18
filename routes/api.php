@@ -47,3 +47,17 @@ Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1'
 if (config('panal-ritmico.activo')) {
     require __DIR__ . '/panal-ritmico-api.php';
 }
+
+/*
+ * Presentaciones en vivo (módulos de las zonas): el estado, los votos y el
+ * control del profesor. El límite va por navegador, no por IP: en el salón
+ * todos salen por la misma IP de la universidad.
+ */
+Route::prefix('envivo/{sala}')->where(['sala' => '[a-z0-9-]+'])->middleware('throttle:envivo')->name('api.envivo.')->group(function () {
+    Route::get('/estado', [\App\Http\Controllers\Api\EnVivoController::class, 'estado'])->name('estado');
+    Route::post('/votar', [\App\Http\Controllers\Api\EnVivoController::class, 'votar'])->name('votar');
+    Route::post('/muro', [\App\Http\Controllers\Api\EnVivoController::class, 'aportar'])->name('muro');
+    Route::post('/tuit', [\App\Http\Controllers\Api\EnVivoController::class, 'tuit'])->name('tuit');
+    Route::post('/registro', [\App\Http\Controllers\Api\EnVivoController::class, 'registro'])->name('registro');
+    Route::post('/control',[\App\Http\Controllers\Api\EnVivoController::class, 'control'])->name('control');
+});

@@ -157,6 +157,106 @@ class BackofficeProyectosTest extends TestCase
         $this->assertSame('idea', $p->stage);
     }
 
+    /** Quien pide sin cuenta se crea desde el proyecto, con los datos de contacto ya escritos. */
+    public function test_quien_pide_se_crea_desde_el_proyecto(): void
+    {
+        $admin = $this->conRol(User::ROL_ADMINISTRADOR);
+        $this->entra($admin);
+        $categoria = \App\Models\UserCategory::create(['slug' => 'externo', 'name' => 'Externo', 'can_reserve' => false, 'rate_factor' => 1]);
+
+        $pagina = Livewire::test(\App\Filament\Resources\Projects\Pages\CreateProject::class)
+            ->fillForm(['name' => 'Maqueta Metro', 'source' => 'correo', 'contact_name' => 'Ana Ruiz', 'contact_email' => 'Ana.Ruiz@empresa.co'])
+            ->mountAction(TestAction::make('createOption')->schemaComponent('requested_by', schema: 'form'))
+            ->assertSchemaStateSet(['name' => 'Ana Ruiz', 'email' => 'Ana.Ruiz@empresa.co'])
+            ->callMountedAction()
+            ->assertHasActionErrors(['user_category_id']);
+
+        $pagina->callAction(TestAction::make('createOption')->schemaComponent('requested_by', schema: 'form'), [
+            'name' => 'Ana Ruiz', 'email' => 'Ana.Ruiz@empresa.co', 'user_category_id' => $categoria->id,
+        ])->assertHasNoActionErrors();
+
+        $ana = User::where('email', 'ana.ruiz@empresa.co')->sole();
+        $pagina->assertSet('data.requested_by', $ana->id)
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame($ana->id, Project::where('name', 'Maqueta Metro')->sole()->requested_by);
+    }
+
+    /** Cambiar la etapa en la ficha puede no mandar el correo: se le escribe a mano en la conversación. */
+    public function test_cambiar_la_etapa_en_la_ficha_sin_avisar_por_correo(): void
+    {
+        $admin = $this->conRol(User::ROL_ADMINISTRADOR);
+        $this->entra($admin);
+        $herbert = User::create(['name' => 'Herbert', 'email' => 'herbert@test.co', 'status' => 'activo', 'distincion' => 'Fundador']);
+        $p = $this->proyecto($admin);
+        $p->update(['requested_by' => $herbert->id, 'contact_email' => 'herbert@test.co']);
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->assertFormFieldHidden('avisar_cambio_de_etapa')
+            ->fillForm(['stage' => 'brief'])
+            ->assertFormFieldVisible('avisar_cambio_de_etapa')
+            ->fillForm(['avisar_cambio_de_etapa' => false])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('brief', $p->fresh()->stage);
+        $constancia = $p->comments()->latest('id')->value('body');
+        $this->assertStringContainsString('No se envió aviso por correo', $constancia);
+        $this->assertSame(0, \App\Models\NotificationLog::where('to', 'herbert@test.co')->count());
+
+        // Con la casilla prendida (por defecto), el correo sale como siempre.
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['stage' => 'contrato'])
+            ->assertFormSet(['avisar_cambio_de_etapa' => true])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertStringNotContainsString('No se envió aviso por correo', $p->comments()->latest('id')->value('body'));
+    }
+
+    /** El avance se fija a mano en la ficha; vacío vuelve a calcularse con las tareas. */
+    public function test_el_avance_se_fija_a_mano_o_sale_de_las_tareas(): void
+    {
+        $admin = $this->conRol(User::ROL_ADMINISTRADOR);
+        $this->entra($admin);
+        $p = $this->proyecto($admin);
+        $p->tasks()->create(['title' => 'Carcasa', 'status' => 'pendiente', 'progress' => 40]);
+        $p->tasks()->create(['title' => 'Pantallas', 'status' => 'hecha', 'progress' => 0]);
+
+        $this->assertSame(70, $p->fresh()->avance());
+        $this->assertFalse($p->fresh()->avanceEsManual());
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['avance_manual' => 80])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $p = $p->fresh();
+        $this->assertSame(80, $p->avance());
+        $this->assertSame(70, $p->avanceDeTareas());
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['avance_manual' => 120])
+            ->call('save')
+            ->assertHasFormErrors(['avance_manual']);
+
+        Livewire::test(\App\Filament\Resources\Projects\Pages\EditProject::class, ['record' => $p->getRouteKey()])
+            ->fillForm(['avance_manual' => null])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(70, $p->fresh()->avance());
+    }
+
+    /** La distinción sale junto al nombre en los selectores, sin cambiar la categoría. */
+    public function test_la_distincion_se_ve_junto_al_nombre(): void
+    {
+        $u = User::create(['name' => 'Herbert', 'email' => 'h2@test.co', 'status' => 'activo', 'distincion' => 'Fundador']);
+        $this->assertSame('Herbert · ★ Fundador', $u->fresh()->etiquetaConCargo());
+        $this->assertStringContainsString('★ Fundador', \App\Filament\Componentes\SelectorDePersona::personas()[$u->id]);
+    }
+
     /** Gerencia manda proyectos, y no es ni correo ni iniciativa propia. */
     public function test_gerencia_es_un_origen_valido(): void
     {

@@ -43,8 +43,17 @@ class NotificationTemplate extends Model
      */
     public function render(string $campo, array $datos): string
     {
-        $texto = (string) ($this->{$campo} ?? '');
+        return self::reemplazar((string) ($this->{$campo} ?? ''), $datos);
+    }
 
+    /**
+     * Lo mismo, sobre un texto que no está guardado: el que alguien acaba de
+     * redactar en el panel antes de enviarlo.
+     *
+     * @param  array<string,mixed>  $datos
+     */
+    public static function reemplazar(string $texto, array $datos): string
+    {
         foreach ($datos as $llave => $valor) {
             $texto = str_replace('{' . $llave . '}', (string) $valor, $texto);
         }

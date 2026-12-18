@@ -186,7 +186,8 @@ class ProjectsTable
                     ->label('Avance')
                     ->alignEnd()
                     ->state(fn (Project $r) => $r->avance() . '%')
-                    ->description(fn (Project $r) => $r->tasks()->count() . ' tareas'),
+                    ->description(fn (Project $r) => $r->avanceEsManual() ? 'fijado a mano' : $r->tasks()->count() . ' tareas')
+                    ->tooltip(fn (Project $r) => $r->avanceEsManual() ? 'Por las tareas: ' . $r->avanceDeTareas() . '%' : null),
 
                 /*
                  * Cuando entro, y cuanto lleva.
@@ -278,6 +279,9 @@ class ProjectsTable
                 // Para mirar solo lo que no es un encargo, que se cuenta de
                 // otra manera. Es a donde llevan las tarjetas de alianzas.
                 SelectFilter::make('modality')->label('Modalidad')->options(Project::MODALIDADES),
+
+                // Los de clientes de fuera: a donde lleva la caracterización (INV-113/114).
+                SelectFilter::make('client_kind')->label('Cliente')->options(Project::CLIENTES),
 
                 SelectFilter::make('stage')->label('Etapa')->options(Project::ETAPAS),
                 SelectFilter::make('status')->label('Estado')->options(Project::ESTADOS)->default('activo'),

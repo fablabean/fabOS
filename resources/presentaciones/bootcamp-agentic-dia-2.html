@@ -1,0 +1,1759 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Día 2 · Bootcamp AGENTIC</title>
+<meta name="description" content="Sesión 02 del Bootcamp AGENTIC: retos en paralelo y trabajo autónomo con el asistente de fabOS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E1513; --bg2:#141D1A; --card:#18231F; --rule:#2A3832; --ink:#ECF1EE; --soft:#B7C4BE; --muted:#83948C;
+    --accent:#5CE0B8; --accent2:#FF7A3D; --warn:#F4C14B; --ok:#5CE0B8; --bad:#FF6B6B; --code:#0A100E;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:calc(var(--barra,3.3rem) + .5rem)}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+  a{color:var(--accent)}
+  code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+  .wrap{max-width:62rem;margin:0 auto;padding:0 1.2rem}
+
+  /* IA y nivel, como en «Prepárate» */
+  [data-ia]{display:none}
+  body.ia-claude [data-ia~=claude], body.ia-gemini [data-ia~=gemini], body.ia-gpt [data-ia~=gpt]{display:block}
+  body.ia-claude span[data-ia~=claude], body.ia-gemini span[data-ia~=gemini], body.ia-gpt span[data-ia~=gpt]{display:inline}
+
+  /* barra */
+  .barra{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+  .barra .wrap{display:flex;gap:.6rem 1rem;align-items:center;justify-content:space-between;padding-top:.55rem;padding-bottom:.55rem;flex-wrap:wrap}
+  .marca{font-weight:800;letter-spacing:.04em;font-size:.9rem;white-space:nowrap}
+  .marca b{color:var(--accent2)}
+  .so{display:inline-flex;border:1px solid var(--rule);border-radius:99px;overflow:hidden}
+  .so button{background:none;border:0;color:var(--soft);padding:.35rem .85rem;font:600 .82rem Inter,sans-serif;cursor:pointer}
+  .so button[aria-pressed=true]{background:var(--accent);color:#06231A}
+  .reloj{flex:1 1 16rem;max-width:26rem;min-width:13rem}
+  .reloj .txt{font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between;gap:.6rem}
+  .reloj .txt b{color:var(--ink);font-weight:600}
+  .pista{position:relative;height:8px;background:var(--rule);border-radius:9px;margin-top:.25rem}
+  .pista .lleno{position:absolute;inset:0 auto 0 0;width:0;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--warn));transition:width .4s}
+  .pista .ahora{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg);transition:left .4s}
+  .pista .corte{position:absolute;top:0;bottom:0;width:2px;background:var(--bg)}
+  .ritmo{font-weight:700}
+  .ritmo.bien{color:var(--accent)} .ritmo.tarde{color:var(--bad)} .ritmo.antes{color:var(--warn)}
+
+  /* portada */
+  header.portada{padding:4rem 0 2.6rem;border-bottom:1px solid var(--rule);
+    background:radial-gradient(60rem 30rem at 85% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent),
+               radial-gradient(40rem 25rem at -10% 110%,color-mix(in srgb,var(--accent2) 14%,transparent),transparent)}
+  .kicker{font:600 .78rem "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent2)}
+  h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1.02;margin:.6rem 0 1rem;letter-spacing:-.03em;font-weight:800}
+  h1 span{color:var(--accent)}
+  .lead{font-size:1.15rem;color:var(--soft);max-width:46rem}
+  .datos{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.6rem}
+  .dato{border:1px solid var(--rule);background:var(--card);border-radius:10px;padding:.55rem .9rem;font-size:.9rem}
+  .dato b{display:block;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+  .nivel-tit{margin:2rem 0 .7rem;font-weight:600}
+  .nivel{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem;max-width:46rem}
+  .nivel button{position:relative;text-align:left;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:1rem 3rem 1rem 1.2rem;color:var(--ink);cursor:pointer;font:inherit}
+  .nivel button:hover{border-color:var(--accent)}
+  .nivel button::before{content:"";position:absolute;top:1.1rem;right:1.1rem;width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid var(--muted)}
+  .nivel button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+  .nivel button[aria-pressed=true]::before{border:4px solid var(--accent);background:#06231A}
+  .nivel .t{display:block;font-weight:800;font-size:1.15rem}
+  .nivel .s{display:block;color:var(--soft);font-size:.9rem;margin-top:.25rem;line-height:1.45}
+
+  /* los tres días */
+  .dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;margin:1.6rem 0 0}
+  .dia{border:1px solid var(--rule);border-radius:12px;padding:.9rem 1rem;background:var(--bg2);color:var(--soft);font-size:.9rem}
+  .dia .n{font:600 .72rem "JetBrains Mono",monospace;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .dia .t{display:block;color:var(--ink);font-weight:700;font-size:1.05rem;margin:.15rem 0 .2rem}
+  .dia.hoy{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg2))}
+  .dia.hoy .n{color:var(--accent)} .dia.hoy .n::after{content:" · hoy"}
+
+  /* agenda */
+  section.agenda{padding:3rem 0 2.5rem;border-bottom:1px solid var(--rule)}
+  .mando{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1.2rem 0}
+  .boton{display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;border:1px solid var(--rule);border-radius:99px;padding:.5rem 1.05rem;
+    background:var(--bg2);color:var(--ink);font:600 .88rem Inter,sans-serif;text-decoration:none}
+  .boton:hover{border-color:var(--accent)}
+  .boton.pri{background:var(--accent);border-color:var(--accent);color:#06231A}
+  .boton.chico{padding:.3rem .75rem;font-size:.8rem}
+  .tabla{width:100%;border-collapse:collapse;font-size:.92rem}
+  .tabla th{font:600 .68rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:.5rem .5rem;border-bottom:1px solid var(--rule)}
+  .tabla td{padding:.55rem .5rem;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent);vertical-align:middle}
+  .tabla td.h{font-family:"JetBrains Mono",monospace;color:var(--soft);white-space:nowrap}
+  .tabla td a{color:var(--ink);text-decoration:none;font-weight:600} .tabla td a:hover{color:var(--accent)}
+  .tabla input{width:3.6rem;background:var(--code);border:1px solid var(--rule);border-radius:6px;color:var(--ink);padding:.2rem .35rem;font:600 .85rem "JetBrains Mono",monospace;text-align:right}
+  .tabla tr.en-curso td{background:color-mix(in srgb,var(--warn) 8%,transparent)}
+  .tabla tr.listo td{color:var(--muted)} .tabla tr.listo td a{color:var(--muted)}
+  .estado{font-size:.8rem;white-space:nowrap}
+  .tabla tfoot td{font-weight:700;border-bottom:0;padding-top:.8rem}
+  /* El trabajo autónomo: después de la sesión, en otro color. */
+  .tabla tr.fila-auto td{color:var(--accent2);font-weight:600;padding-top:.75rem;padding-bottom:.75rem;
+    background:color-mix(in srgb,var(--accent2) 9%,transparent);border-top:1px dashed color-mix(in srgb,var(--accent2) 55%,transparent);border-bottom:1px dashed color-mix(in srgb,var(--accent2) 55%,transparent)}
+  .tabla tr.fila-auto td:first-child{border-left:1px dashed color-mix(in srgb,var(--accent2) 55%,transparent);border-radius:10px 0 0 10px}
+  .tabla tr.fila-auto td:last-child{border-right:1px dashed color-mix(in srgb,var(--accent2) 55%,transparent);border-radius:0 10px 10px 0}
+  .tabla tr.fila-auto td a{color:var(--accent2)} .tabla tr.fila-auto td a:hover{color:var(--ink)}
+  .tabla tr.fila-auto small{display:block;font-weight:400;font-size:.82rem;color:var(--soft);margin-top:.15rem}
+  @media (min-width:700px){.tabla tr.fila-auto td.mono{white-space:nowrap}}
+  .aviso-plan{font-size:.85rem;margin-top:.6rem;color:var(--muted)}
+  .aviso-plan.mal{color:var(--bad)}
+  .resumen-ritmo{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;margin:1.3rem 0 0}
+  .resumen-ritmo div{border:1px solid var(--rule);border-radius:10px;padding:.6rem .85rem;background:var(--card);font-size:1.05rem;font-weight:700}
+  .resumen-ritmo b{display:block;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+  @media (max-width:640px){.tabla .opc{display:none}}
+
+  /* bloques */
+  section.bloque{padding:3.2rem 0;border-bottom:1px solid var(--rule)}
+  .cab{display:flex;gap:1rem;align-items:flex-start}
+  .num{flex:0 0 auto;width:3rem;height:3rem;border-radius:12px;display:grid;place-items:center;background:var(--card);border:1px solid var(--rule);font:700 1.1rem "JetBrains Mono",monospace;color:var(--accent)}
+  section.bloque.listo .num{background:var(--accent);color:#06231A;border-color:var(--accent)}
+  section.bloque.en-curso .num{border-color:var(--warn);color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 25%,transparent)}
+  h2{font-size:1.65rem;margin:0;letter-spacing:-.02em}
+  .para{color:var(--muted);font-size:.92rem;margin:.15rem 0 0}
+  .hora{display:inline-block;font:600 .72rem "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:99px;padding:.08rem .6rem;color:var(--muted);margin-left:.35rem;vertical-align:middle;white-space:nowrap}
+  section.bloque.en-curso .hora{border-color:var(--warn);color:var(--warn)}
+  .cuerpo{margin-left:4rem}
+  .cuerpo > p, .cuerpo li{color:var(--soft)}
+  .cuerpo h3{margin:1.6rem 0 .4rem;font-size:1.12rem}
+  .simple{border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--rule));background:color-mix(in srgb,var(--accent) 5%,transparent);border-radius:10px;padding:.75rem 1rem;margin:1rem 0;color:var(--soft)}
+  .simple b{color:var(--accent)}
+  .nota{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 8%,transparent);padding:.7rem 1rem;border-radius:0 8px 8px 0;margin:1rem 0;color:var(--soft);font-size:.93rem}
+  .nota b{color:var(--warn)}
+  .nota.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,transparent)} .nota.ok b{color:var(--ok)}
+  .facilita{border:1px solid color-mix(in srgb,var(--accent2) 45%,var(--rule));border-radius:10px;padding:.6rem .9rem;margin:1rem 0;font-size:.88rem;color:var(--soft);background:color-mix(in srgb,var(--accent2) 6%,transparent)}
+  .facilita b{color:var(--accent2);font:600 .7rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;display:block}
+  .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;margin:1rem 0}
+  .tarjeta{border:1px solid var(--rule);border-radius:12px;padding:.9rem 1rem;background:var(--bg2)}
+  .tarjeta h4{margin:0 0 .3rem;font-size:1rem}
+  .tarjeta p{margin:0;font-size:.88rem;color:var(--soft)}
+  .tarjeta .n{font:700 .72rem "JetBrains Mono",monospace;color:var(--accent);letter-spacing:.08em}
+  .tarjeta.mal{border-color:color-mix(in srgb,var(--bad) 50%,var(--rule))} .tarjeta.mal .n{color:var(--bad)}
+  .tarjeta.bien{border-color:color-mix(in srgb,var(--accent) 50%,var(--rule))}
+  .escalera{display:grid;gap:.5rem;margin:1.2rem 0}
+  .escalon{display:grid;grid-template-columns:2.6rem 1fr;gap:.9rem;align-items:start;border:1px solid var(--rule);border-radius:12px;padding:.8rem 1rem;background:var(--bg2)}
+  .escalon .e{display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:10px;font:800 1rem "JetBrains Mono",monospace;background:var(--card);color:var(--accent);border:1px solid var(--rule)}
+  .escalon h4{margin:0;font-size:1.02rem} .escalon p{margin:.15rem 0 0;font-size:.9rem;color:var(--soft)}
+  .escalon .quien{font-size:.8rem;color:var(--muted);margin-top:.3rem}
+  .escalon:nth-child(1){margin-right:9%} .escalon:nth-child(2){margin-left:3%;margin-right:6%} .escalon:nth-child(3){margin-left:6%;margin-right:3%} .escalon:nth-child(4){margin-left:9%}
+  .escalon.dia3 .e{color:var(--accent2)}
+  @media (max-width:640px){.escalon{margin:0 !important}}
+  .formula{font-size:1.15rem;line-height:1.55;border:1px solid var(--rule);border-radius:12px;padding:1rem 1.2rem;background:var(--card);margin:1rem 0}
+  .formula em{font-style:normal;color:var(--warn);border-bottom:1px dashed var(--warn)}
+  .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:1rem 0}
+  .tres > div{border-radius:12px;padding:.8rem 1rem;border:1px solid var(--rule);background:var(--bg2);font-size:.9rem;color:var(--soft)}
+  .tres h4{margin:0 0 .3rem;font-size:.95rem;color:var(--ink)}
+  .tres > div:nth-child(1){border-color:var(--accent)} .tres > div:nth-child(2){border-color:var(--warn)}
+  @media (max-width:640px){.tres{grid-template-columns:1fr}}
+  ol.pasitos{padding-left:1.2rem;color:var(--soft)} ol.pasitos li{margin:.35rem 0}
+
+  /* código y pedidos para copiar */
+  .cmd{position:relative;margin:.8rem 0}
+  .cmd .lbl{font:600 .68rem "JetBrains Mono",monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.25rem}
+  .cmd pre{margin:0;background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:.85rem 1rem 2.6rem;overflow-x:auto;font-size:.86rem;line-height:1.55;color:#D8F5EA;white-space:pre-wrap}
+  .cmd pre .c{color:var(--muted)}
+  .cmd pre .hueco{color:var(--warn)}
+  .copiar{position:absolute;right:.5rem;bottom:.5rem;background:var(--card);border:1px solid var(--rule);color:var(--soft);border-radius:7px;font:600 .75rem Inter,sans-serif;padding:.3rem .6rem;cursor:pointer}
+  .copiar:hover{border-color:var(--accent);color:var(--ink)}
+
+  /* el cronómetro de un minuto */
+  .crono{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;border:1px solid var(--rule);border-radius:14px;padding:.8rem 1.1rem;background:var(--card);margin:1rem 0;width:max-content;max-width:100%}
+  .crono .cifra{font:800 2.4rem "JetBrains Mono",monospace;letter-spacing:-.02em;min-width:6.5rem}
+  .crono.corre .cifra{color:var(--warn)}
+  .crono.fin .cifra{color:var(--bad);animation:late 1s steps(2) infinite}
+  @keyframes late{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.crono.fin .cifra{animation:none}}
+  .crono .cuantos{font-size:.85rem;color:var(--muted)}
+
+  /* casillas del participante */
+  .check{display:flex;gap:.9rem;align-items:center;padding:.85rem 1.1rem;margin:1rem 0 .4rem;cursor:pointer;border:2px dashed color-mix(in srgb,var(--warn) 70%,transparent);border-radius:12px;background:color-mix(in srgb,var(--warn) 7%,var(--bg2))}
+  .check input{appearance:none;-webkit-appearance:none;margin:0;flex:0 0 auto;width:1.7rem;height:1.7rem;border-radius:7px;border:2.5px solid var(--warn);background:var(--code);display:grid;place-items:center;cursor:pointer}
+  .check input::after{content:"";width:.45rem;height:.85rem;border:solid #06231A;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-2px);opacity:0}
+  .check input:checked{background:var(--accent);border-color:var(--accent)} .check input:checked::after{opacity:1}
+  .check.ok{border-style:solid;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg2))}
+
+  /* cierre de bloque */
+  .fin-bloque{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:2rem 0 0 4rem}
+  .fin-bloque .real{font-size:.85rem;color:var(--muted)}
+  section.bloque.listo .fin-bloque .boton{border-color:var(--accent);color:var(--accent)}
+  @media (max-width:640px){.cuerpo,.fin-bloque{margin-left:0} .cab{margin-bottom:.6rem}}
+  /* trabajo autónomo: fuera de la agenda */
+  section.autonomo{padding:3.2rem 0;border-bottom:1px solid var(--rule)}
+  section.autonomo .num{color:var(--accent2);border-color:color-mix(in srgb,var(--accent2) 55%,var(--rule))}
+  section.autonomo > .cab .hora{border-color:color-mix(in srgb,var(--accent2) 55%,var(--rule));color:var(--accent2)}
+  .asistente{display:flex;gap:1.2rem 2rem;align-items:center;flex-wrap:wrap;border:1px solid var(--accent);border-radius:16px;padding:1.3rem 1.5rem;margin:1.8rem 0;
+    background:radial-gradient(30rem 14rem at 100% 0%,color-mix(in srgb,var(--accent) 14%,transparent),transparent),var(--bg2)}
+  .asistente > div{flex:1 1 22rem}
+  .asistente h3{margin:.3rem 0 .4rem}
+  .asistente p{color:var(--soft)}
+  .boton.grande{padding:.9rem 1.6rem;font-size:1.05rem}
+  .tres.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tres.dos > div:nth-child(2){border-color:var(--warn)} .tres.dos > div:nth-child(1){border-color:var(--accent)}
+  .tres.dos ul{padding-left:1.1rem;margin:.4rem 0 0} .tres.dos li{margin:.35rem 0}
+  @media (max-width:640px){.tres.dos{grid-template-columns:1fr}}
+  footer{padding:3rem 0 4rem;color:var(--muted);font-size:.88rem}
+  @media print{.barra,.copiar,.mando,.fin-bloque,.crono{display:none} body{background:#fff;color:#000} [data-ia]{display:block !important}}
+  /* En pantallas anchas el contenido aprovecha el espacio; en las muy grandes, el texto crece un poco. */
+  @media (min-width:1300px){.wrap{max-width:min(90vw,86rem)}}
+  @media (min-width:1800px){body{font-size:17px}}
+
+  /* La barra de avance lleva a cada bloque: clic en su tramo. */
+  .pista{cursor:pointer}
+  .pista::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
+  .pista:hover{background:color-mix(in srgb,var(--rule) 70%,var(--muted))}
+
+  /* Las notas para quien facilita: un ícono; el texto, al pasar el mouse.
+     La pantalla del profesor se proyecta y los participantes no las ven. */
+  .facilita{display:inline-block;position:relative;border:0;background:none;padding:0;margin:.5rem 0;vertical-align:middle}
+  .facilita > .ico-f{display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;border:1px solid var(--rule);background:transparent;
+    color:var(--muted);font:700 .8rem Inter,sans-serif;cursor:help;opacity:.55;padding:0}
+  .facilita:hover > .ico-f,.facilita:focus-within > .ico-f{opacity:1;color:var(--accent2);border-color:var(--accent2)}
+  .facilita > .facilita-txt{display:none;position:absolute;left:0;top:calc(100% + .4rem);z-index:30;width:min(34rem,82vw);
+    border:1px solid color-mix(in srgb,var(--accent2) 55%,var(--rule));border-radius:10px;padding:.7rem .95rem;font-size:.9rem;color:var(--soft);
+    background:color-mix(in srgb,var(--accent2) 7%,var(--card));box-shadow:0 14px 34px rgba(0,0,0,.5)}
+  .facilita:hover > .facilita-txt,.facilita:focus-within > .facilita-txt{display:block}
+  body.es-participante .facilita{display:none !important}
+
+  /* En vivo: quien presenta lleva la agenda y los demás la siguen. */
+  .solo-profe{display:none !important} body.es-profe .solo-profe{display:inline-flex !important}
+  body.es-profe .facilita.solo-profe{display:inline-block !important}
+  body.es-profe .marca::after{content:" · profesor";color:var(--accent2)}
+  body.es-participante .mando:not(.siempre), body.es-participante .fin-bloque .boton{display:none}
+  .modo{font-size:.86rem;border:1px dashed var(--rule);border-radius:10px;padding:.5rem .8rem;color:var(--soft);margin:.9rem 0 0}
+  body.es-profe .modo{border:0;padding:0;margin:.3rem 0 0}
+  body.es-profe .modo b{color:var(--accent2)}
+  body:not(.en-vivo) .modo{display:none}
+
+  /* El QR para seguir en el celular. */
+  header.portada > .wrap{position:relative}
+  .qr-portada{position:absolute;right:1.2rem;top:2.6rem;width:15rem;text-align:center;border:1px solid var(--rule);border-radius:16px;padding:1rem;background:var(--card)}
+  .qr-portada .qr{display:block;width:100%;height:auto;border-radius:8px}
+  .qr-portada b{display:block;margin:.7rem 0 .15rem;font-size:.95rem}
+  .qr-portada span{display:block;font:600 .72rem "JetBrains Mono",monospace;color:var(--accent);word-break:break-all}
+  .qr-portada small{display:block;color:var(--muted);font-size:.78rem;margin-top:.3rem;line-height:1.35}
+  @media (min-width:1101px){header.portada > .wrap{padding-right:calc(1.2rem + 17rem)}}
+  @media (max-width:1100px){.qr-portada{position:static;width:auto;max-width:22rem;display:grid;grid-template-columns:7rem 1fr;gap:.9rem;align-items:center;text-align:left;margin-top:1.4rem}
+    .qr-portada b{margin-top:0}
+    header.portada > .wrap{display:flex;flex-direction:column} .qr-portada{order:1} header.portada .dias{order:2}}
+  @media (max-width:760px){.qr-portada{display:none}}
+  .qr-grande{position:fixed;inset:0;z-index:50;display:grid;place-items:center;align-content:center;gap:1rem;background:color-mix(in srgb,var(--bg) 94%,transparent);cursor:pointer;text-align:center;padding:1rem}
+  .qr-grande[hidden]{display:none}
+  .qr-grande .qr{width:min(70vh,80vw);height:auto;border-radius:14px}
+  .qr-grande b{font-size:clamp(1.2rem,2.6vw,2rem)}
+  .qr-grande span{font:600 clamp(1rem,2vw,1.5rem) "JetBrains Mono",monospace;color:var(--accent)}
+  .solo-part{display:none !important} body.es-participante .solo-part{display:inline-flex !important}
+  #seguir[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+
+  /* Tu ID del bootcamp: se pide el nombre al entrar. */
+  .mi-id{display:none !important} body.es-participante.con-registro .mi-id{display:inline-flex !important}
+  .mi-id b{font-family:"JetBrains Mono",monospace;letter-spacing:.12em;color:var(--accent);margin-left:.35rem}
+  .bienv{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:1rem;background:color-mix(in srgb,var(--bg) 88%,transparent);overflow-y:auto}
+  .bienv[hidden]{display:none}
+  .bienv .caja{width:min(31rem,100%);border:1px solid var(--rule);border-radius:18px;padding:1.5rem 1.5rem 1.3rem;background:var(--card);box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .bienv h3{margin:0 0 .4rem;font-size:1.35rem}
+  .bienv p{color:var(--soft);font-size:.95rem;margin:.4rem 0}
+  .bienv form{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0 .3rem}
+  .bienv input{flex:1 1 12rem;min-width:0;padding:.65rem .8rem;border-radius:10px;border:1px solid var(--rule);background:var(--bg2);color:var(--ink);font:500 1rem Inter,sans-serif}
+  .bienv input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .bienv input.cod{text-transform:uppercase;letter-spacing:.3em;font-family:"JetBrains Mono",monospace;flex:0 1 9rem}
+  .bienv .error{color:var(--bad);font-size:.85rem;min-height:1.2em;margin:.2rem 0}
+  .bienv .enlace{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:.86rem;text-decoration:underline;cursor:pointer}
+  .bienv .codigo{font:800 clamp(2.6rem,10vw,3.6rem) "JetBrains Mono",monospace;letter-spacing:.22em;color:var(--accent);text-align:center;margin:.6rem 0 .1rem;padding:.4rem 0;
+    border:1px dashed color-mix(in srgb,var(--accent) 50%,var(--rule));border-radius:14px}
+  .bienv .nota{font-size:.82rem;color:var(--muted);text-align:center;margin:0 0 .9rem}
+  .bienv .acciones{display:flex;flex-direction:column;gap:.55rem;margin-top:1rem}
+  .bienv .acciones .boton{justify-content:center;text-align:center}
+  .bienv .acciones .boton[hidden]{display:none}
+  .bienv [data-paso]{display:none} .bienv[data-en=nombre] [data-paso=nombre],.bienv[data-en=codigo] [data-paso=codigo],.bienv[data-en=listo] [data-paso=listo]{display:block}
+
+  /* ------------------------------------------------ 00 · repaso del día 1 */
+  section.repaso .num{color:var(--accent2)}
+  .rp{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:1rem;margin-top:1.3rem}
+  .rp-col{border:1px solid var(--rule);border-radius:18px;background:var(--bg2);padding:1rem 1.1rem 1.1rem;display:flex;flex-direction:column;gap:.8rem;min-width:0}
+  .rp-tit{display:flex;align-items:center;gap:.6rem}
+  .rp-tit .ico{width:2.3rem;height:2.3rem;border-radius:11px;display:grid;place-items:center;font-size:1.2rem;background:color-mix(in srgb,var(--c) 16%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+  .rp-tit b{font:800 1.15rem Inter,sans-serif;letter-spacing:-.01em}
+  .rp-tit span{font:600 .68rem "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--c);display:block}
+  .rp-col.ed{--c:var(--accent)} .rp-col.ia{--c:#9C8CFF} .rp-col.co{--c:var(--accent2)}
+  .rp-lema{margin:auto 0 0;font-weight:700;font-size:.95rem;color:var(--ink);border-top:1px dashed var(--rule);padding-top:.7rem}
+  .rp-lema em{font-style:normal;color:var(--c)}
+
+  /* El editor, dibujado */
+  .rp-ed{border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--code);font:500 .74rem "JetBrains Mono",monospace}
+  .rp-ed-barra{display:flex;align-items:center;gap:.3rem;padding:.4rem .6rem;background:#111a17;border-bottom:1px solid var(--rule);color:var(--muted)}
+  .rp-ed-barra i{width:.55rem;height:.55rem;border-radius:50%;background:var(--rule)} .rp-ed-barra i:first-child{background:#ff6b6b99} .rp-ed-barra span{margin-left:.4rem}
+  .rp-ed-cuerpo{display:grid;grid-template-columns:42% 58%;min-height:8.5rem}
+  .rp-arbol{list-style:none;margin:0;padding:.5rem .5rem;border-right:1px solid var(--rule);color:var(--soft)}
+  .rp-arbol li{padding:.18rem .3rem;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rp-arbol li.nuevo{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .rp-chat{padding:.5rem;display:flex;flex-direction:column;gap:.35rem}
+  .rp-b{padding:.3rem .5rem;border-radius:8px;font-family:Inter,sans-serif;font-size:.74rem;line-height:1.3;max-width:95%}
+  .rp-b.yo{align-self:flex-end;background:color-mix(in srgb,var(--accent) 18%,var(--card));color:var(--ink)}
+  .rp-b.ia{align-self:flex-start;background:var(--card);color:var(--soft);border:1px solid var(--rule)}
+  .rp-permiso{display:flex;gap:.3rem;align-self:flex-start}
+  .rp-permiso span{padding:.12rem .55rem;border-radius:6px;border:1px solid var(--rule);color:var(--muted);font-family:Inter,sans-serif;font-size:.7rem}
+  .rp-permiso span:first-child{border-color:var(--accent);color:#06231A;background:var(--accent);font-weight:700}
+  .rp-term{border-top:1px solid var(--rule);padding:.35rem .6rem;color:var(--muted)} .rp-term b{color:var(--accent)}
+  .rp-chips{display:flex;flex-wrap:wrap;gap:.35rem}
+  .rp-chips span{font-size:.78rem;padding:.2rem .55rem;border-radius:999px;border:1px solid color-mix(in srgb,var(--c) 40%,var(--rule));color:var(--soft)}
+
+  /* La escalera, chiquita */
+  .rp-esc{display:flex;align-items:flex-end;gap:.35rem;height:8.6rem}
+  .rp-esc div{flex:1;border-radius:9px 9px 4px 4px;padding:.4rem .35rem;display:flex;flex-direction:column;justify-content:flex-start;
+    background:color-mix(in srgb,var(--c) 10%,var(--card));border:1px solid color-mix(in srgb,var(--c) 28%,var(--rule));min-width:0}
+  .rp-esc div:nth-child(1){height:34%} .rp-esc div:nth-child(2){height:56%} .rp-esc div:nth-child(3){height:78%} .rp-esc div:nth-child(4){height:100%}
+  .rp-esc b{font-size:.78rem;line-height:1.15} .rp-esc small{font:600 .6rem "JetBrains Mono",monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .rp-esc .aqui{background:color-mix(in srgb,var(--c) 30%,var(--card));border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+  .rp-esc .aqui small{color:var(--c)}
+  .rp-esc .luego{border-style:dashed;opacity:.75}
+  .rp-entrevista{display:flex;flex-direction:column;gap:.3rem}
+  .rp-entrevista .rp-b.ia{border-color:color-mix(in srgb,var(--c) 50%,var(--rule))}
+  .rp-entrevista .rp-b.yo{background:color-mix(in srgb,var(--c) 16%,var(--card))}
+  .rp-mini{font:600 .66rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0}
+
+  /* El concepto */
+  .rp-vs{display:grid;grid-template-columns:1fr auto 1fr;gap:.45rem;align-items:center}
+  .rp-vs .no,.rp-vs .si{border-radius:10px;padding:.45rem .6rem;font-size:.8rem;line-height:1.3}
+  .rp-vs .no{border:1px solid color-mix(in srgb,var(--bad) 45%,var(--rule));color:var(--muted);text-decoration:line-through;text-decoration-color:var(--bad)}
+  .rp-vs .si{border:1px solid color-mix(in srgb,var(--accent) 55%,var(--rule));color:var(--ink);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+  .rp-vs .no small,.rp-vs .si small{display:block;text-decoration:none;font:700 .6rem "JetBrains Mono",monospace;letter-spacing:.1em;margin-bottom:.1rem}
+  .rp-vs .no small{color:var(--bad)} .rp-vs .si small{color:var(--accent)}
+  .rp-vs > i{font-style:normal;color:var(--muted);font-size:1.1rem}
+  .rp-5{display:grid;grid-template-columns:repeat(5,1fr);gap:.3rem}
+  .rp-5 div{text-align:center;border-radius:10px;padding:.4rem .15rem;background:var(--card);border:1px solid var(--rule);font-size:.72rem;color:var(--soft);line-height:1.2}
+  .rp-5 div b{display:block;font-size:1.05rem;margin-bottom:.1rem}
+  .rp-5 div:last-child{border-color:color-mix(in srgb,var(--c) 55%,var(--rule))}
+  .rp-formula{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;font-size:.8rem;color:var(--muted)}
+  .rp-formula span{padding:.15rem .5rem;border-radius:7px;border:1px dashed color-mix(in srgb,var(--c) 60%,var(--rule));color:var(--ink);font-weight:600}
+  .rp-alcance{display:flex;gap:.3rem;align-items:stretch;height:2.4rem}
+  .rp-alcance div{border-radius:8px;display:grid;place-items:center;font-size:.74rem;font-weight:700;padding:0 .3rem;text-align:center;line-height:1.1}
+  .rp-alcance .imp{flex:5;background:var(--accent);color:#06231A}
+  .rp-alcance .des{flex:3;background:color-mix(in srgb,var(--accent) 25%,var(--card));color:var(--ink)}
+  .rp-alcance .des2{flex:2;background:var(--card);color:var(--muted);border:1px dashed var(--rule)}
+
+  /* El camino: del martes al jueves */
+  .rp-camino{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;margin-top:1.1rem;justify-content:center}
+  .rp-camino div{border:1px solid var(--rule);border-radius:12px;padding:.45rem .8rem;background:var(--bg2);font-weight:700;font-size:.9rem;text-align:center;line-height:1.2}
+  .rp-camino div small{display:block;font:600 .6rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .rp-camino div.hecho{border-color:color-mix(in srgb,var(--accent) 45%,var(--rule))} .rp-camino div.hecho small{color:var(--accent)}
+  .rp-camino div.hoy{border-color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 22%,transparent)} .rp-camino div.hoy small{color:var(--warn)}
+  .rp-camino div.luego{border-style:dashed;color:var(--soft)}
+  .rp-camino > i{font-style:normal;color:var(--muted)}
+
+  /* Aparece por partes al llegar a la sección. */
+  .repaso.anima .rp-col,.repaso.anima .rp-camino{opacity:0;transform:translateY(14px)}
+  .repaso.anima.ver .rp-col,.repaso.anima.ver .rp-camino{opacity:1;transform:none;transition:opacity .55s ease-out,transform .55s ease-out}
+  .repaso.anima.ver .rp-col:nth-child(2){transition-delay:.25s} .repaso.anima.ver .rp-col:nth-child(3){transition-delay:.5s} .repaso.anima.ver .rp-camino{transition-delay:.8s}
+  .repaso.anima .rp-esc div{transform:scaleY(0);transform-origin:bottom}
+  .repaso.anima.ver .rp-esc div{transform:none;transition:transform .45s cubic-bezier(.2,.8,.3,1.2)}
+  .repaso.anima.ver .rp-esc div:nth-child(1){transition-delay:.45s} .repaso.anima.ver .rp-esc div:nth-child(2){transition-delay:.6s}
+  .repaso.anima.ver .rp-esc div:nth-child(3){transition-delay:.75s} .repaso.anima.ver .rp-esc div:nth-child(4){transition-delay:.9s}
+  .repaso.anima.ver .rp-arbol li.nuevo{animation:rp-brilla 1.4s ease-out 1s 2}
+  @keyframes rp-brilla{50%{background:color-mix(in srgb,var(--accent) 35%,transparent)}}
+  @media (prefers-reduced-motion:reduce){.repaso.anima .rp-col,.repaso.anima .rp-camino,.repaso.anima .rp-esc div{opacity:1;transform:none;transition:none;animation:none}}
+  @media (max-width:1000px){.rp{grid-template-columns:1fr 1fr} .rp-col.co{grid-column:1/-1}}
+  @media (max-width:680px){.rp{grid-template-columns:1fr} section.repaso .cuerpo{margin-left:0}}
+
+  /* Íconos de línea: toman el color del texto. */
+  .ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em;flex:0 0 auto}
+  .num .ic{width:1.35rem;height:1.35rem}
+
+  .rp-tit .ico{color:var(--c)} .rp-tit .ico .ic{width:1.2rem;height:1.2rem}
+  .rp-arbol .ic{color:var(--muted);margin-right:.25rem} .rp-arbol li.nuevo .ic{color:var(--accent)}
+  .rp-chips .ic{color:var(--c);margin-right:.2rem}
+  .rp-5 div b{display:grid;place-items:center;color:var(--soft)} .rp-5 div b .ic{width:1.2rem;height:1.2rem}
+  .rp-5 div:last-child b{color:var(--c)}
+  .fila-auto .ic{width:1.15em;height:1.15em}
+
+  /* El QR pequeño, fijo en la esquina (para quien presenta). */
+  .qr-fijo{position:fixed;right:1rem;top:calc(var(--barra,3.3rem) + .8rem);z-index:40;width:7.6rem;padding:.45rem .45rem .35rem;border-radius:12px;
+    background:var(--card);border:1px solid var(--rule);box-shadow:0 10px 26px rgba(0,0,0,.45);text-align:center;cursor:zoom-in}
+  .qr-fijo[hidden],body:not(.es-profe) .qr-fijo{display:none}
+  .qr-fijo .qr{display:block;width:100%;height:auto;border-radius:6px}
+  .qr-fijo span{display:block;font:600 .56rem "JetBrains Mono",monospace;color:var(--accent);margin-top:.25rem;word-break:break-all;line-height:1.25}
+  .qr-fijo button{position:absolute;top:-.55rem;right:-.55rem;width:1.4rem;height:1.4rem;border-radius:50%;border:1px solid var(--rule);background:var(--bg2);color:var(--muted);
+    cursor:pointer;font:700 .8rem Inter,sans-serif;line-height:1;padding:0;opacity:0;transition:opacity .2s}
+  .qr-fijo:hover button,.qr-fijo button:focus{opacity:1}
+  .qr-grande .fijar{font:600 .95rem Inter,sans-serif}
+  #ver-qr[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+
+  /* ------------------------------------------------ 01 · las tres vías */
+  .vias-zona{display:flex;flex-direction:column;align-items:stretch}
+  .vias-nodo{align-self:center;display:flex;flex-direction:column;align-items:center;gap:.15rem;margin-top:1rem}
+  .vias-nodo > span{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border-radius:12px;border:1px solid var(--rule);background:var(--card);font-weight:700}
+  .vias-nodo > span .ic{width:1.2rem;height:1.2rem;color:var(--accent)}
+  .vias-nodo small{color:var(--muted);font-size:.8rem}
+  .vias-nodo.fin{margin:0} .vias-nodo.fin > span{border-color:color-mix(in srgb,var(--warn) 60%,var(--rule))} .vias-nodo.fin > span .ic{color:var(--warn)}
+  .vias-rama{width:100%;height:2.4rem;display:block;overflow:visible}
+  .vias-rama path{fill:none;stroke:var(--rule);stroke-width:1.6;vector-effect:non-scaling-stroke}
+  .vias{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+  .via{min-width:0;border:1px solid var(--rule);border-radius:16px;background:var(--bg2);padding:1rem 1rem .9rem;display:flex;flex-direction:column;gap:.9rem;align-items:center;text-align:center}
+  .via-cab{display:flex;align-items:center;gap:.6rem;align-self:stretch}
+  .via-l{flex:0 0 auto;width:2.1rem;height:2.1rem;border-radius:10px;display:grid;place-items:center;border:1.5px solid var(--accent);color:var(--accent);font:800 1rem "JetBrains Mono",monospace}
+  .via-cab b{font-size:1.05rem;text-align:left;line-height:1.25}
+  .via-flujo{display:flex;align-items:flex-start;justify-content:center;gap:.35rem;width:100%}
+  .vp{display:flex;flex-direction:column;align-items:center;gap:.3rem;flex:1;min-width:0;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer}
+  .vp-i{position:relative;transition:border-color .15s,transform .15s}
+  .vp:hover .vp-i,.vp:focus-visible .vp-i{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+  .vp:focus-visible{outline:none}
+  .vp-baja{position:absolute;right:-.45rem;bottom:-.45rem;width:1.25rem;height:1.25rem;border-radius:50%;display:grid;place-items:center;
+    background:var(--bg2);border:1px solid var(--rule);color:var(--muted)}
+  .vp-baja .ic{width:.75rem;height:.75rem}
+  .vp:hover .vp-baja{background:var(--accent);border-color:var(--accent);color:#06231A}
+  .vp.bajado .vp-baja{background:var(--accent);border-color:var(--accent);color:#06231A}
+  .vp-i{width:3.1rem;height:3.1rem;border-radius:12px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--card);color:var(--soft)}
+  .vp-i .ic{width:1.45rem;height:1.45rem}
+  .vp:last-child .vp-i{border-color:color-mix(in srgb,var(--accent) 55%,var(--rule));color:var(--accent)}
+  .vp small{font-size:.74rem;color:var(--muted);line-height:1.2}
+  .vf{font-style:normal;color:var(--muted);margin-top:.9rem}
+  .via-desc{margin:-.2rem 0 0;font-size:.86rem;line-height:1.45;color:var(--soft);max-width:22rem}
+  .via-tag{margin-top:auto;font:600 .68rem "JetBrains Mono",monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);border:1px dashed var(--rule);border-radius:999px;padding:.2rem .7rem}
+  /* Aparece de arriba hacia abajo al llegar. */
+  .vias-zona.anima > *{opacity:0;transform:translateY(10px)}
+  .vias-zona.anima.ver > *{opacity:1;transform:none;transition:opacity .5s ease-out,transform .5s ease-out}
+  .vias-zona.anima.ver > :nth-child(2){transition-delay:.2s} .vias-zona.anima.ver > :nth-child(3){transition-delay:.4s}
+  .vias-zona.anima.ver > :nth-child(4){transition-delay:.9s} .vias-zona.anima.ver > :nth-child(5){transition-delay:1.1s} .vias-zona.anima.ver > :nth-child(6){transition-delay:1.1s}
+  .vias-zona.anima .via{opacity:0;transform:translateY(10px)}
+  .vias-zona.anima.ver .via{opacity:1;transform:none;transition:opacity .5s ease-out,transform .5s ease-out}
+  .vias-zona.anima.ver .via:nth-child(1){transition-delay:.45s} .vias-zona.anima.ver .via:nth-child(2){transition-delay:.6s} .vias-zona.anima.ver .via:nth-child(3){transition-delay:.75s}
+  @media (prefers-reduced-motion:reduce){.vias-zona.anima > *,.vias-zona.anima .via{opacity:1;transform:none;transition:none}}
+  @media (max-width:760px){.vias{grid-template-columns:1fr} .vias-rama{display:none} .vias-nodo{margin:.8rem 0}}
+
+  /* Ver un ejemplo sin salir de la presentación (vista del profesor). */
+  .vista{position:fixed;inset:0;z-index:55;display:grid;place-items:center;padding:1.2rem;background:color-mix(in srgb,var(--bg) 82%,transparent)}
+  .vista[hidden]{display:none}
+  .vista-caja{width:min(66rem,100%);max-height:calc(100vh - 2.4rem);display:flex;flex-direction:column;border:1px solid var(--rule);border-radius:16px;background:var(--card);box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden}
+  .vista-cab{display:flex;align-items:center;gap:.8rem;padding:.75rem 1rem;border-bottom:1px solid var(--rule)}
+  .vista-cab b{font-size:1rem;color:var(--accent)} .vista-cab span{color:var(--muted);font-size:.85rem;margin-right:auto}
+  .vista-x{width:2rem;height:2rem;border-radius:50%;border:1px solid var(--rule);background:none;color:var(--soft);font:700 1.1rem Inter,sans-serif;cursor:pointer;line-height:1}
+  .vista-x:hover{border-color:var(--accent);color:var(--accent)}
+  .vista-cuerpo{overflow:auto;padding:1rem 1.2rem}
+  .vista-cuerpo pre{margin:0;font:400 .88rem/1.6 "JetBrains Mono",monospace;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+  .vista-cuerpo pre .cm{color:var(--muted)}
+  .vista-cuerpo table{border-collapse:collapse;width:100%;font-size:.86rem}
+  .vista-cuerpo .pest ~ table{font-size:.78rem} .vista-cuerpo .pest ~ table td,.vista-cuerpo .pest ~ table th{padding:.3rem .4rem}
+  .vista-cuerpo th,.vista-cuerpo td{border:1px solid var(--rule);padding:.35rem .55rem;text-align:left;vertical-align:top}
+  .vista-cuerpo th{background:var(--bg2);font-weight:700;color:var(--soft);white-space:nowrap}
+  .vista-cuerpo td.fx{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+  .vista-cuerpo tr.urgente td{color:#ffb4b4;background:color-mix(in srgb,var(--bad) 12%,transparent)}
+  .vista-cuerpo h3{margin:.2rem 0 .6rem;font-size:1.15rem} .vista-cuerpo h4{margin:1.2rem 0 .5rem;font-size:1rem}
+  .vista-cuerpo p{color:var(--soft);margin:.5rem 0}
+  .vista-cuerpo .pest{display:flex;gap:.4rem;margin-bottom:.8rem}
+  .vista-cuerpo .pest span{font:600 .75rem "JetBrains Mono",monospace;padding:.2rem .6rem;border-radius:6px;border:1px solid var(--rule);color:var(--muted)}
+  .vista-cuerpo .pest span:first-child{border-color:var(--accent);color:var(--accent)}
+
+  /* ------------------------------------------------ 02 · el ciclo */
+  .ciclo{position:relative;width:min(46rem,100%);aspect-ratio:46/30;margin:1rem auto 0;
+    display:grid;grid-template-columns:1fr 1.1fr 1fr;grid-template-rows:1fr 1.15fr 1fr;
+    grid-template-areas:". a ." "d c b" ". e .";align-items:center;justify-items:center}
+  .ciclo-aro{position:absolute;left:50%;top:50%;width:62%;height:auto;transform:translate(-50%,-50%);overflow:visible;pointer-events:none}
+  .ciclo-aro > path{fill:none;stroke:color-mix(in srgb,var(--muted) 55%,var(--rule));stroke-width:1.6;stroke-linecap:round}
+  .ce{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.25rem;max-width:13rem;
+    background:var(--bg);padding:.4rem .6rem;border-radius:14px}
+  .ce-arriba{grid-area:a} .ce-der{grid-area:b} .ce-abajo{grid-area:e} .ce-izq{grid-area:d}
+  .ce-i{position:relative;width:3.6rem;height:3.6rem;border-radius:16px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--card);color:var(--accent)}
+  .ce-i .ic{width:1.6rem;height:1.6rem}
+  .ce-i span{position:absolute;top:-.5rem;left:-.5rem;width:1.35rem;height:1.35rem;border-radius:50%;display:grid;place-items:center;
+    background:var(--accent);color:#06231A;font:800 .72rem "JetBrains Mono",monospace}
+  .ce b{font-size:1.08rem;margin-top:.25rem} .ce small{color:var(--soft);font-size:.86rem;line-height:1.35}
+  .ce-centro{grid-area:c;position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:.3rem;width:min(12rem,100%);
+    padding:.9rem .8rem;border-radius:50%;aspect-ratio:1;justify-content:center;text-decoration:none;color:var(--ink);
+    border:1.5px dashed color-mix(in srgb,#9C8CFF 70%,var(--rule));background:color-mix(in srgb,#9C8CFF 9%,var(--bg))}
+  .ce-centro .ce-i{width:3rem;height:3rem;border-radius:50%;color:#9C8CFF;border-color:color-mix(in srgb,#9C8CFF 55%,var(--rule))}
+  .ce-centro b{font-size:.98rem;line-height:1.2} .ce-centro small{font-size:.76rem;color:var(--soft);line-height:1.3}
+  .ce-centro:hover{border-style:solid;border-color:#9C8CFF}
+  .ciclo-pie{text-align:center;color:var(--muted);margin:.8rem 0 0} .ciclo-pie b{color:var(--ink)}
+  /* Las etapas aparecen en orden, como se recorren. */
+  .ciclo.anima .ce,.ciclo.anima .ce-centro,.ciclo.anima .ciclo-aro{opacity:0}
+  .ciclo.anima.ver .ce,.ciclo.anima.ver .ce-centro,.ciclo.anima.ver .ciclo-aro{opacity:1;transition:opacity .5s ease-out}
+  .ciclo.anima.ver .ce-arriba{transition-delay:.15s} .ciclo.anima.ver .ce-der{transition-delay:.45s}
+  .ciclo.anima.ver .ce-abajo{transition-delay:.75s} .ciclo.anima.ver .ce-izq{transition-delay:1.05s}
+  .ciclo.anima.ver .ciclo-aro{transition-delay:1.3s} .ciclo.anima.ver .ce-centro{transition-delay:1.6s}
+  @media (prefers-reduced-motion:reduce){.ciclo.anima .ce,.ciclo.anima .ce-centro,.ciclo.anima .ciclo-aro{opacity:1;transition:none}}
+  @media (max-width:700px){
+    .ciclo{aspect-ratio:auto;grid-template-columns:1fr;grid-template-rows:none;grid-template-areas:"a" "b" "e" "d" "c";gap:.8rem}
+    .ciclo-aro{display:none} .ce{max-width:none} .ce-centro{border-radius:16px;aspect-ratio:auto;width:100%}}
+
+  /* ------------------------------------------------ 03 · los retos */
+  .retos .reto{position:relative;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;gap:.15rem;padding-top:1rem;transition:border-color .15s,transform .15s}
+  .retos .reto:hover,.retos .reto:focus-visible{border-color:var(--accent);transform:translateY(-2px);outline:none}
+  .reto-i{width:2.6rem;height:2.6rem;border-radius:12px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--card);color:var(--accent);margin-bottom:.5rem}
+  .reto-i .ic{width:1.35rem;height:1.35rem}
+  .reto[data-reto="3"] .reto-i{color:var(--accent2)}
+  .reto-ver{margin-top:auto;padding-top:.7rem;display:inline-flex;align-items:center;gap:.35rem;font-size:.8rem;font-weight:600;color:var(--muted)}
+  .reto:hover .reto-ver{color:var(--accent)}
+  .reto-caja{width:min(48rem,100%)}
+  .reto-pest{display:flex;gap:.4rem;margin-bottom:.8rem}
+  .reto-pest button{border:1px solid var(--rule);background:none;color:var(--soft);border-radius:99px;padding:.35rem .9rem;font:600 .85rem Inter,sans-serif;cursor:pointer}
+  .reto-pest button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:#06231A}
+  #reto-pre .rdato{color:var(--warn)}
+  .reto-pie{color:var(--muted);font-size:.86rem;margin:.6rem 0 0}
+
+  /* ------------------------------------------------ 04 · la IA adentro */
+  .tw-flujo{display:flex;align-items:flex-start;justify-content:center;gap:.5rem;flex-wrap:wrap;margin:1rem 0 1.2rem}
+  .tw-flujo > i{font-style:normal;color:var(--muted);margin-top:.9rem}
+  .tw-p{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.2rem;min-width:8.5rem}
+  .tw-pi{width:2.9rem;height:2.9rem;border-radius:13px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--card);color:var(--soft)}
+  .tw-pi .ic{width:1.35rem;height:1.35rem}
+  .tw-p.ia .tw-pi{border-color:#9C8CFF;color:#9C8CFF;box-shadow:0 0 0 3px color-mix(in srgb,#9C8CFF 18%,transparent)}
+  .tw-p b{font-size:.92rem} .tw-p small{font-size:.76rem;color:var(--muted)}
+  .tw-zona{display:grid;grid-template-columns:minmax(16rem,22rem) minmax(0,1fr);gap:1.4rem;align-items:start}
+  .tw-form{border:1px solid var(--rule);border-radius:14px;background:var(--card);padding:.9rem 1rem}
+  .tw-form textarea{width:100%;resize:none;margin-top:.2rem;padding:.6rem .7rem;border-radius:10px;border:1px solid var(--rule);background:var(--bg2);color:var(--ink);font:500 .98rem/1.45 Inter,sans-serif}
+  .tw-form textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .tw-pie{display:flex;justify-content:space-between;align-items:center;margin-top:.5rem}
+  .tw-pie span{font-size:.75rem;color:var(--muted)} .tw-pie span.casi{color:var(--warn)}
+  .tw-aviso{font-size:.8rem;color:var(--muted);margin:.5rem 0 0} .tw-aviso.ok{color:var(--accent)} .tw-aviso.mal{color:var(--bad)}
+  .tw-quedan{font-size:.78rem;color:var(--muted);margin-left:auto}
+  body.es-profe .tw-form textarea,body.es-profe #tw-publicar{opacity:.45;pointer-events:none}
+  .tw-tonos{margin-top:1rem;display:grid;gap:.4rem}
+  .tw-t{display:grid;grid-template-columns:1.2rem 6.6rem 1fr 1.6rem;align-items:center;gap:.45rem;font-size:.82rem;color:var(--soft)}
+  .tw-t .ic{width:1rem;height:1rem;color:var(--muted)}
+  .tw-t .barra-t{height:.55rem;border-radius:99px;background:var(--bg2);overflow:hidden}
+  .tw-t .barra-t i{display:block;height:100%;width:var(--w,0%);border-radius:99px;background:var(--accent);transition:width .6s ease-out}
+  .tw-t b{font:600 .78rem "JetBrains Mono",monospace;color:var(--ink);text-align:right}
+  .tw-cab{display:flex;align-items:center;gap:.7rem;margin-bottom:.6rem} .tw-cab b{font-size:1.05rem} .tw-cab span{color:var(--muted);font-size:.88rem;margin-right:auto}
+  .tw-muro{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.7rem;max-height:calc(100vh - var(--barra,3.3rem) - 17rem);overflow-y:auto;padding-right:.2rem}
+  .tw-vacio{grid-column:1/-1;border:1px dashed var(--rule);border-radius:12px;padding:2.4rem 1rem;text-align:center;color:var(--muted);margin:0}
+  .tw-c{position:relative;border:1px solid var(--rule);border-radius:14px;background:var(--bg2);padding:.75rem .85rem .65rem;display:flex;flex-direction:column;gap:.4rem}
+  .tw-c.mio{border-color:color-mix(in srgb,var(--accent) 55%,var(--rule))}
+  .tw-c.nuevo{animation:tw-llega .6s ease-out}
+  @keyframes tw-llega{from{opacity:0;transform:translateY(8px) scale(.98)}}
+  .tw-c .quien{font-size:.78rem;color:var(--muted)} .tw-c .quien b{color:var(--soft)}
+  .tw-c .texto{margin:0;font-size:.95rem;line-height:1.4;color:var(--ink)}
+  .tw-c .ia{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+  .tw-c .tono{display:inline-flex;align-items:center;gap:.3rem;font-size:.76rem;font-weight:700;padding:.12rem .55rem;border-radius:99px;border:1px solid color-mix(in srgb,#9C8CFF 55%,var(--rule));color:#C9C1FF}
+  .tw-c .tono .ic{width:.9rem;height:.9rem}
+  .tw-c .hash{font:600 .76rem "JetBrains Mono",monospace;color:var(--accent)}
+  .tw-c .resp{margin:0;font-size:.84rem;color:var(--soft);font-style:italic;line-height:1.35}
+  .tw-c .regla{font:500 .68rem "JetBrains Mono",monospace;color:var(--muted);border-top:1px dashed var(--rule);padding-top:.35rem}
+  .tw-c .leyendo{font-size:.8rem;color:#C9C1FF;animation:tw-late 1.2s ease-in-out infinite}
+  @keyframes tw-late{50%{opacity:.4}}
+  .tw-c .x{position:absolute;top:.3rem;right:.35rem;width:1.4rem;height:1.4rem;border-radius:50%;border:1px solid var(--rule);background:var(--bg);color:var(--muted);cursor:pointer;font:700 .8rem Inter,sans-serif;line-height:1;padding:0}
+  .tw-nota{display:flex;gap:.6rem;align-items:flex-start;margin:1rem 0 0;font-size:.9rem;color:var(--soft)}
+  .tw-nota > .ic{width:1.2rem;height:1.2rem;color:var(--warn);margin-top:.15rem}
+  .tw-nota b{color:var(--ink)} .tw-nota em{font-style:normal;color:#C9C1FF}
+  @media (max-width:900px){.tw-zona{grid-template-columns:1fr} .tw-muro{max-height:none}}
+
+  /* ------------------------------------------------ 05 · la IA que investiga */
+  section.extra .num{color:#9C8CFF}
+  .ag-flujo{display:flex;align-items:flex-start;justify-content:center;gap:.4rem;flex-wrap:wrap;margin:1rem 0 1.3rem}
+  .ag-flujo > i{font-style:normal;color:var(--muted);margin-top:2.1rem}
+  .ag-p{display:flex;flex-direction:column;align-items:center;text-align:center;gap:.2rem;width:8.6rem}
+  .ag-quien{font:700 .6rem "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;padding:.1rem .5rem;border-radius:99px}
+  .ag-i{width:3rem;height:3rem;border-radius:14px;display:grid;place-items:center;border:1px solid var(--rule);background:var(--card);margin-top:.2rem}
+  .ag-i .ic{width:1.4rem;height:1.4rem}
+  .ag-p.tu .ag-quien{color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 50%,transparent)} .ag-p.tu .ag-i{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--rule))}
+  .ag-p.ia .ag-quien{color:#C9C1FF;border:1px solid color-mix(in srgb,#9C8CFF 50%,transparent)} .ag-p.ia .ag-i{color:#9C8CFF;border-color:color-mix(in srgb,#9C8CFF 45%,var(--rule))}
+  .ag-p b{font-size:.92rem;margin-top:.15rem} .ag-p small{font-size:.76rem;color:var(--muted);line-height:1.25}
+  .ag-zona{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:1.3rem;align-items:start}
+  .ag-zona .cmd{margin:0}
+  .ag-mini{font:600 .66rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 .45rem}
+  .ag-tabla{border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin-bottom:1rem;font-size:.74rem}
+  .ag-fila{display:grid;grid-template-columns:1.3fr 1fr .8fr 1.1fr 1fr;border-top:1px solid var(--rule)}
+  .ag-fila:first-child{border-top:0}
+  .ag-fila span{padding:.4rem .45rem;display:flex;align-items:center;gap:.25rem;min-width:0}
+  .ag-fila.cab{background:var(--card);font:600 .68rem "JetBrains Mono",monospace;color:var(--soft)}
+  .ag-fila i{display:block;height:.45rem;width:100%;border-radius:99px;background:var(--rule)}
+  .ag-fila span.f{color:var(--accent)} .ag-fila.cab span.f{color:var(--accent)} .ag-fila span.f .ic{width:.85rem;height:.85rem;flex:0 0 auto}
+  .ag-fila span.f i{background:color-mix(in srgb,var(--accent) 35%,var(--rule))}
+  .ag-fila .nf{font:600 .58rem "JetBrains Mono",monospace;color:var(--warn)}
+  .ag-reglas{list-style:none;margin:0;padding:0;display:grid;gap:.45rem}
+  .ag-reglas li{display:flex;gap:.55rem;align-items:flex-start;font-size:.86rem;color:var(--soft);line-height:1.35}
+  .ag-reglas .ic{width:1.05rem;height:1.05rem;color:var(--accent);margin-top:.1rem}
+  .ag-reglas b{color:var(--ink)}
+  .ag-ia{font-size:.8rem;color:var(--muted);margin:.6rem 0 0;line-height:1.4}
+  .ag-der .ag-mini + .ag-pasos{margin-top:0}
+  .ag-donde{display:grid;gap:.45rem}
+  .ag-donde > div{display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--rule);border-radius:10px;padding:.5rem .65rem;background:var(--bg2)}
+  .ag-donde > div > .ic{width:1.15rem;height:1.15rem;color:var(--muted);margin-top:.15rem;flex:0 0 auto}
+  .ag-donde > div.ve > .ic{color:#9C8CFF}
+  .ag-donde b{display:block;font-size:.86rem;color:var(--ink)}
+  .ag-donde span{font-size:.8rem;color:var(--soft);line-height:1.4}
+  .ag-donde em{font-style:normal;color:#C9C1FF;font-weight:600}
+  .ag-donde .mono{color:var(--accent);font-size:.92em}
+  .ag-pasos{margin:0;padding-left:1.15rem;font-size:.84rem;color:var(--soft);display:grid;gap:.3rem;line-height:1.4}
+  .ag-pasos .mono{color:var(--accent);font-size:.82em}
+  .ag-reglas{margin-bottom:1rem !important}
+  @media (max-width:900px){.ag-zona{grid-template-columns:1fr}}
+
+  /* La plantilla de la bitácora, al lado de su casilla. */
+  .check .check-ver{margin-left:auto;flex:0 0 auto}
+
+  /* Una sección por pantalla: la portada, la agenda y cada bloque. */
+  html{scroll-snap-type:y mandatory;scroll-padding-top:var(--barra,3.3rem)}
+  header.portada{padding:2.2rem 0 2rem !important}
+  section.agenda,section.bloque,section.autonomo{padding-top:2rem !important;padding-bottom:2rem !important}
+  .fin-bloque{margin-top:1.4rem !important}
+  header.portada,section.agenda,section.bloque,section.autonomo{min-height:calc(100vh - var(--barra,3.3rem));min-height:calc(100svh - var(--barra,3.3rem));
+    display:flex;flex-direction:column;justify-content:center;scroll-snap-align:start}
+  header.portada > .wrap{width:100%}
+  /* Lo que no cabe en la pantalla se lee entero y se ajusta también a su final. */
+  .largo{justify-content:flex-start !important}
+  .largo > :last-child{scroll-snap-align:end}
+  footer{scroll-snap-align:end}
+  @media print{html{scroll-snap-type:none} header.portada,section.agenda,section.bloque,section.autonomo{min-height:0}}
+</style>
+</head>
+<body class="nivel-basico ia-claude">
+
+<div class="barra">
+  <div class="wrap">
+    <div class="marca">BOOTCAMP <b>AGENTIC</b> · día 2 de 3</div>
+    <button type="button" class="boton chico solo-profe" id="ver-qr" title="Mostrar el QR en grande">▦ QR</button>
+    <button type="button" class="boton chico mi-id" id="mi-id" title="Tu ID del bootcamp">Recibir mi ID</button>
+    <button type="button" class="boton chico solo-part" id="seguir" aria-pressed="true" title="Tu pantalla pasa sola a la sección que muestra quien presenta">● Siguiendo a quien presenta</button>
+    <div class="reloj" aria-live="off">
+      <div class="txt"><span id="r-hora">—</span><span id="r-bloque">—</span><span class="ritmo" id="r-ritmo">—</span></div>
+      <div class="pista" id="r-pista"><div class="lleno" id="r-lleno"></div><div class="ahora" id="r-ahora"></div></div>
+    </div>
+  </div>
+</div>
+
+<header class="portada" id="portada">
+  <div class="wrap">
+    <div class="qr-portada"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="qr" role="img" aria-label="Código QR de la presentación"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#0e1513" d="M2 2.5h7m2 0h1m1 0h1m1 0h2m7 0h7m-29 1h1m5 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m6 0h1m3 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m2 0h1m3 0h2m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h4m2 0h2m4 0h1m-21 1h1m5 0h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h1m1 0h2m2 0h3m-27 1h1m1 0h2m2 0h1m2 0h1m3 0h2m1 0h3m3 0h2m1 0h2m-28 1h4m2 0h3m1 0h1m1 0h1m2 0h3m2 0h2m2 0h1m-25 1h1m2 0h1m1 0h1m2 0h1m5 0h1m3 0h4m1 0h1m1 0h1m-26 1h1m1 0h2m2 0h1m1 0h1m1 0h1m3 0h1m1 0h1m3 0h1m1 0h2m4 0h1m-29 1h2m2 0h2m1 0h3m3 0h1m1 0h2m1 0h3m1 0h3m2 0h2m-29 1h1m1 0h2m1 0h2m2 0h4m1 0h2m2 0h1m1 0h2m3 0h2m-27 1h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m7 0h2m3 0h1m1 0h1m1 0h1m-28 1h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h3m7 0h2m-27 1h6m2 0h4m2 0h3m2 0h2m1 0h3m1 0h3m-29 1h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h3m1 0h3m1 0h1m1 0h2m2 0h1m-29 1h1m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m2 0h2m2 0h3m2 0h1m-25 1h1m3 0h5m1 0h1m1 0h1m4 0h8m1 0h3m-21 1h3m1 0h1m1 0h2m1 0h2m1 0h1m3 0h2m-26 1h7m2 0h1m1 0h1m3 0h3m1 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m2 0h2m1 0h1m3 0h1m3 0h1m3 0h1m2 0h1m-28 1h1m1 0h3m1 0h1m4 0h1m1 0h4m2 0h7m1 0h1m-28 1h1m1 0h3m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m1 0h2m3 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h1m1 0h3m1 0h10m-28 1h1m5 0h1m2 0h2m1 0h1m2 0h1m6 0h1m2 0h2m1 0h1m-29 1h7m1 0h4m2 0h2m1 0h1m1 0h1m3 0h2m1 0h1"/></svg><div><b>Síguela en tu celular</b><span>fablabean.com/zonas/agentic/dia-2</span><small>Escanéalo: verás la presentación en vivo, al ritmo de quien presenta.</small></div></div>
+    <div class="kicker">Sesión 02 · miércoles 25 de noviembre · 6:00 p. m.</div>
+    <h1>Construir en paralelo, <span>con la IA de tu lado</span>.</h1>
+    <p class="lead">Hoy es de hacer. Una hora corta para pasar de tu <span class="mono">PROYECTO.md</span> a una primera versión que funcione, cada quien en su reto y todos comparando caminos. Después sigue el trabajo autónomo con el asistente de fabOS: ahí vas a ver qué hace la IA y qué sigues haciendo tú.</p>
+    <div class="datos">
+      <div class="dato"><b>Duración</b>1 hora + trabajo autónomo</div>
+      <div class="dato"><b>Antes</b><a href="https://fablabean.com/zonas/agentic/dia-1" target="_blank" rel="noopener">Día 1 ↗</a> (tu PROYECTO.md)</div>
+      <div class="dato"><b>Trae</b>Un ejemplo real de tu problema</div>
+      <div class="dato"><b>Sales con</b>Una primera versión que funciona</div>
+    </div>
+    <div class="dias">
+      <div class="dia"><span class="n">Día 1 · mar 24</span><span class="t">Entender</span>El problema, el objetivo y la IA en el editor. Qué es una API y para qué sirve.</div>
+      <div class="dia hoy"><span class="n">Día 2 · mié 25</span><span class="t">Construir</span>Retos en paralelo, y trabajo autónomo con el asistente de fabOS.</div>
+      <div class="dia"><span class="n">Día 3 · jue 26</span><span class="t">Conectar</span>Tu programa habla con la IA por API, y el concepto de agente.</div>
+    </div>
+  </div>
+</header>
+
+<div class="qr-grande" id="qr-grande" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="qr" role="img" aria-label="Código QR de la presentación"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#0e1513" d="M2 2.5h7m2 0h1m1 0h1m1 0h2m7 0h7m-29 1h1m5 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m6 0h1m3 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m2 0h1m3 0h2m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h4m2 0h2m4 0h1m-21 1h1m5 0h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h1m1 0h2m2 0h3m-27 1h1m1 0h2m2 0h1m2 0h1m3 0h2m1 0h3m3 0h2m1 0h2m-28 1h4m2 0h3m1 0h1m1 0h1m2 0h3m2 0h2m2 0h1m-25 1h1m2 0h1m1 0h1m2 0h1m5 0h1m3 0h4m1 0h1m1 0h1m-26 1h1m1 0h2m2 0h1m1 0h1m1 0h1m3 0h1m1 0h1m3 0h1m1 0h2m4 0h1m-29 1h2m2 0h2m1 0h3m3 0h1m1 0h2m1 0h3m1 0h3m2 0h2m-29 1h1m1 0h2m1 0h2m2 0h4m1 0h2m2 0h1m1 0h2m3 0h2m-27 1h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m7 0h2m3 0h1m1 0h1m1 0h1m-28 1h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h3m7 0h2m-27 1h6m2 0h4m2 0h3m2 0h2m1 0h3m1 0h3m-29 1h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h3m1 0h3m1 0h1m1 0h2m2 0h1m-29 1h1m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m2 0h2m2 0h3m2 0h1m-25 1h1m3 0h5m1 0h1m1 0h1m4 0h8m1 0h3m-21 1h3m1 0h1m1 0h2m1 0h2m1 0h1m3 0h2m-26 1h7m2 0h1m1 0h1m3 0h3m1 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m2 0h2m1 0h1m3 0h1m3 0h1m3 0h1m2 0h1m-28 1h1m1 0h3m1 0h1m4 0h1m1 0h4m2 0h7m1 0h1m-28 1h1m1 0h3m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m1 0h2m3 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h1m1 0h3m1 0h10m-28 1h1m5 0h1m2 0h2m1 0h1m2 0h1m6 0h1m2 0h2m1 0h1m-29 1h7m1 0h4m2 0h2m1 0h1m1 0h1m3 0h2m1 0h1"/></svg><b>Escanéalo para seguir en vivo</b><span>fablabean.com/zonas/agentic/dia-2</span><button type="button" class="boton fijar" id="fijar-qr">Dejarlo pequeño en la esquina</button></div>
+<div class="qr-fijo" id="qr-fijo" hidden title="Clic para verlo en grande"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="qr" role="img" aria-label="Código QR de la presentación"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#0e1513" d="M2 2.5h7m2 0h1m1 0h1m1 0h2m7 0h7m-29 1h1m5 0h1m1 0h1m2 0h1m2 0h1m1 0h3m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h2m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m6 0h1m3 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m2 0h1m3 0h2m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h4m2 0h2m4 0h1m-21 1h1m5 0h1m1 0h1m1 0h1m1 0h4m1 0h1m1 0h1m1 0h2m2 0h3m-27 1h1m1 0h2m2 0h1m2 0h1m3 0h2m1 0h3m3 0h2m1 0h2m-28 1h4m2 0h3m1 0h1m1 0h1m2 0h3m2 0h2m2 0h1m-25 1h1m2 0h1m1 0h1m2 0h1m5 0h1m3 0h4m1 0h1m1 0h1m-26 1h1m1 0h2m2 0h1m1 0h1m1 0h1m3 0h1m1 0h1m3 0h1m1 0h2m4 0h1m-29 1h2m2 0h2m1 0h3m3 0h1m1 0h2m1 0h3m1 0h3m2 0h2m-29 1h1m1 0h2m1 0h2m2 0h4m1 0h2m2 0h1m1 0h2m3 0h2m-27 1h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h1m7 0h2m3 0h1m1 0h1m1 0h1m-28 1h1m1 0h1m2 0h1m1 0h3m1 0h2m1 0h3m7 0h2m-27 1h6m2 0h4m2 0h3m2 0h2m1 0h3m1 0h3m-29 1h2m1 0h1m1 0h2m1 0h1m1 0h1m1 0h1m1 0h3m1 0h3m1 0h1m1 0h2m2 0h1m-29 1h1m1 0h1m2 0h1m1 0h1m2 0h1m1 0h1m2 0h2m2 0h3m2 0h1m-25 1h1m3 0h5m1 0h1m1 0h1m4 0h8m1 0h3m-21 1h3m1 0h1m1 0h2m1 0h2m1 0h1m3 0h2m-26 1h7m2 0h1m1 0h1m3 0h3m1 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m2 0h2m1 0h1m3 0h1m3 0h1m3 0h1m2 0h1m-28 1h1m1 0h3m1 0h1m4 0h1m1 0h4m2 0h7m1 0h1m-28 1h1m1 0h3m1 0h1m3 0h1m1 0h2m1 0h2m1 0h1m1 0h2m3 0h2m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m1 0h1m1 0h3m1 0h10m-28 1h1m5 0h1m2 0h2m1 0h1m2 0h1m6 0h1m2 0h2m1 0h1m-29 1h7m1 0h4m2 0h2m1 0h1m1 0h1m3 0h2m1 0h1"/></svg><span>fablabean.com/zonas/agentic/dia-2</span><button type="button" id="soltar-qr" aria-label="Quitar el QR de la esquina">×</button></div>
+
+<div class="bienv" id="bienv" hidden data-en="nombre" role="dialog" aria-modal="true" aria-labelledby="bienv-t">
+  <div class="caja">
+    <div data-paso="nombre">
+      <h3 id="bienv-t">¡Hola! ¿Cómo te llamas?</h3>
+      <p>Escribe tu nombre y te doy tu <b>ID del bootcamp</b>: cuatro letras y números que son solo tuyos.</p>
+      <p>Con ese ID te reconozco cuando me escribas. Agrégame en LinkedIn y escríbeme con él: te respondo personalmente tus dudas y, si sale una buena idea, podemos empezar un proyecto juntos.</p>
+      <form id="f-nombre"><input name="nombre" maxlength="80" autocomplete="name" placeholder="Tu nombre y apellido" aria-label="Tu nombre"><button type="submit" class="boton pri">Recibir mi ID</button></form>
+      <p class="error" data-error></p>
+      <button type="button" class="enlace" data-ir="codigo">Ya tengo un ID</button> · <button type="button" class="enlace" data-cerrar>Ahora no</button>
+    </div>
+    <div data-paso="codigo">
+      <h3>Escribe tu ID</h3>
+      <p>El que recibiste antes (en esta sesión o en otra del bootcamp).</p>
+      <form id="f-codigo"><input name="codigo" class="cod" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7Q2" aria-label="Tu ID"><button type="submit" class="boton pri">Es el mío</button></form>
+      <p class="error" data-error></p>
+      <button type="button" class="enlace" data-ir="nombre">No tengo ID todavía</button> · <button type="button" class="enlace" data-cerrar>Ahora no</button>
+    </div>
+    <div data-paso="listo">
+      <h3><span data-nombre></span>, este es tu ID</h3>
+      <div class="codigo" data-codigo>····</div>
+      <p class="nota">Guárdalo: tómale foto o anótalo. Sirve también el jueves.</p>
+      <p>Agrégame en LinkedIn y escríbeme con tu ID: así sé que estuviste en el bootcamp y te respondo a ti.</p>
+      <div class="acciones">
+        <a class="boton pri" data-linkedin href="https://www.linkedin.com/in/erickhansen/" target="_blank" rel="noopener" hidden>Agregarme en LinkedIn ↗</a>
+        <button type="button" class="boton" data-copiar>Copiar mensaje para LinkedIn</button>
+        <button type="button" class="boton" data-cerrar>Listo, seguir con la sesión</button>
+      </div>
+      <p style="text-align:center;margin-top:.8rem"><button type="button" class="enlace" data-ir="nombre">Corregir mi nombre</button></p>
+    </div>
+  </div>
+</div>
+
+<div class="vista" id="vista" hidden role="dialog" aria-modal="true" aria-labelledby="vista-t">
+  <div class="vista-caja">
+    <div class="vista-cab"><b id="vista-t" class="mono"></b><span id="vista-nota"></span>
+      <button type="button" class="boton chico" id="vista-bajar">Descargar</button><button type="button" class="vista-x" data-cerrar-vista aria-label="Cerrar">×</button></div>
+    <div class="vista-cuerpo" id="vista-cuerpo"></div>
+  </div>
+</div>
+
+<div class="vista" id="reto-v" hidden role="dialog" aria-modal="true" aria-labelledby="reto-t">
+  <div class="vista-caja reto-caja">
+    <div class="vista-cab"><b id="reto-t"></b><span id="reto-nivel"></span><button type="button" class="vista-x" data-cerrar-reto aria-label="Cerrar">×</button></div>
+    <div class="vista-cuerpo">
+      <div class="reto-pest" role="tablist"><button type="button" role="tab" data-pest="vacio" aria-selected="true">Para copiar</button><button type="button" role="tab" data-pest="lleno" aria-selected="false">Con datos de ejemplo</button></div>
+      <div class="cmd"><div class="lbl" id="reto-lbl">Pedido para copiar</div><pre id="reto-pre"></pre></div>
+      <p class="reto-pie" id="reto-pie"></p>
+    </div>
+  </div>
+</div>
+<template id="reto-1-vacio">Vamos con el paso 1 del plan.
+Construye la versión más simple posible que tome este ejemplo real
+y muestre el resultado esperado. Usa un solo archivo.
+Antes de crearlo, explícame en tres líneas qué vas a hacer.
+Después dime exactamente cómo lo ejecuto para probarlo.
+
+Ejemplo real: <span class="hueco">[pega aquí tu ejemplo]</span>
+Resultado esperado: <span class="hueco">[cómo debería verse]</span></template>
+<template id="reto-1-lleno">Vamos con el paso 1 del plan.
+Construye la versión más simple posible que tome este ejemplo real
+y muestre el resultado esperado. Usa un solo archivo.
+Antes de crearlo, explícame en tres líneas qué vas a hacer.
+Después dime exactamente cómo lo ejecuto para probarlo.
+
+Ejemplo real: <span class="rdato">«¿Puedo usar la cortadora láser mañana en la tarde?
+Es para la maqueta de Arquitectura.» (Laura Gómez)</span>
+Resultado esperado: <span class="rdato">Grupo: RESERVA · Urgente: SÍ</span></template>
+<template id="reto-2-vacio">Ahora haz que funcione con la entrada real: <span class="hueco">[archivo, carpeta u hoja]</span>.
+Si algo viene vacío o con un formato raro, que lo diga en un mensaje claro
+en lugar de fallar. Agrega una prueba con tres ejemplos reales y su resultado esperado.
+Muéstrame los cambios antes de aplicarlos.</template>
+<template id="reto-2-lleno">Ahora haz que funcione con la entrada real: <span class="rdato">correos.csv (10 correos del FabLab)</span>.
+Si algo viene vacío o con un formato raro, que lo diga en un mensaje claro
+en lugar de fallar. Agrega una prueba con tres ejemplos reales y su resultado esperado.
+Muéstrame los cambios antes de aplicarlos.
+
+Los tres ejemplos de la prueba:
+<span class="rdato">1. «Quisiera reservar la impresora de resina para el viernes» → RESERVA · SÍ
+2. «¿Qué precio tiene grabar 50 llaveros de madera?» → COTIZACIÓN · NO
+3. «Solo quería agradecerles por la ayuda» → REVISAR · NO</span></template>
+<template id="reto-3-vacio">Ya resolví mi problema por la vía <span class="hueco">[A, B o C]</span>.
+Ayúdame a resolverlo también por la vía <span class="hueco">[otra]</span>, con los mismos tres ejemplos.
+Luego arma una tabla que compare las dos: tiempo de uso, costo,
+errores que encontramos y quién podría mantenerla sin mí.
+No decidas por mí cuál es mejor: dame los criterios.</template>
+<template id="reto-3-lleno">Ya resolví mi problema por la vía <span class="rdato">A (un pedido bien escrito)</span>.
+Ayúdame a resolverlo también por la vía <span class="rdato">B (un script en Python que lee correos.csv)</span>, con los mismos tres ejemplos.
+Luego arma una tabla que compare las dos: tiempo de uso, costo,
+errores que encontramos y quién podría mantenerla sin mí.
+No decidas por mí cuál es mejor: dame los criterios.</template>
+
+<div class="vista" id="bitacora-v" hidden role="dialog" aria-modal="true" aria-labelledby="bitacora-t">
+  <div class="vista-caja reto-caja">
+    <div class="vista-cab"><b id="bitacora-t">Tu bitácora</b><span>para copiar al final de PROYECTO.md</span><button type="button" class="vista-x" data-cerrar-bitacora aria-label="Cerrar">×</button></div>
+    <div class="vista-cuerpo">
+      <div class="cmd"><div class="lbl">Para copiar en PROYECTO.md</div><pre id="bitacora-pre">## Bitácora
+| Qué le pedí | Qué hizo la IA | Qué decidí yo | Qué corregí |
+|-------------|----------------|---------------|-------------|
+|             |                |               |             |</pre></div>
+      <p class="reto-pie">Anota cada vez que trabajes con la IA. El jueves la usamos para hablar de qué parte del trabajo fue tuya.</p>
+    </div>
+  </div>
+</div>
+<main class="wrap">
+
+  <!-- ===================================================== agenda -->
+  <section class="agenda" id="agenda">
+    <div class="kicker">La agenda de hoy</div>
+    <h2>Cinco bloques, sesenta minutos</h2>
+    <div class="mando">
+      <button type="button" class="boton pri" id="empezar">▶ Empezamos ahora</button>
+      <button type="button" class="boton" id="a-las-6">Empezó a las 6:00 p. m.</button>
+      <button type="button" class="boton" id="reiniciar">Borrar lo marcado</button>
+    </div>
+    <p class="modo" id="modo"></p>
+    <table class="tabla">
+      <thead><tr><th>Hora</th><th>Bloque</th><th>Min</th><th class="opc">Estado</th></tr></thead>
+      <tbody id="filas"></tbody>
+      <tfoot><tr><td></td><td>Total</td><td id="total" class="mono"></td><td class="opc"></td></tr>
+        <tr class="fila-auto"><td class="h" id="auto-h">7:00 p. m.</td><td><a href="#autonomo">Bonus: trabajo autónomo<small>Tú, tu proyecto y el asistente de fabOS. Sin profe mirando <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></small></a></td><td class="mono">60 + lo que dures <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></td><td class="opc">hasta las <span id="auto-fin">8:00 p. m.</span> (o más)</td></tr></tfoot>
+    </table>
+    <p class="aviso-plan" id="aviso-plan"></p>
+    <div class="resumen-ritmo" style="display:none">
+      <div><b>Llevamos</b><span id="m-llevamos">—</span></div>
+      <div><b>Bloque en curso</b><span id="m-bloque">—</span></div>
+      <div><b>Al ritmo de ahora, terminamos</b><span id="m-fin">—</span></div>
+    </div>
+    <div class="mando siempre"><a class="boton" href="#autonomo">Ir al trabajo autónomo ↓</a></div>
+  </section>
+
+  <!-- ===================================================== 0 · repaso -->
+  <section class="bloque repaso" id="b-repaso">
+    <div class="cab"><div class="num">00</div><div><h2>Lo que nos dejó el martes</h2><p class="para">Tres ideas, una pantalla.</p></div></div>
+    <div class="cuerpo">
+      <div class="rp">
+
+        <div class="rp-col ed">
+          <div class="rp-tit"><div class="ico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></div><div><span>1 · El editor</span><b>Donde la IA trabaja</b></div></div>
+          <div class="rp-ed" aria-hidden="true">
+            <div class="rp-ed-barra"><i></i><i></i><i></i><span>bootcamp</span></div>
+            <div class="rp-ed-cuerpo">
+              <ul class="rp-arbol"><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>bootcamp</li><li class="nuevo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>PROYECTO.md</li><li class="nuevo"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>CLAUDE.md</li><li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>.env</li></ul>
+              <div class="rp-chat">
+                <div class="rp-b yo">Crea PROYECTO.md con mi problema</div>
+                <div class="rp-b ia">Este es el archivo. ¿Lo creo?</div>
+                <div class="rp-permiso"><span>Sí</span><span>No</span></div>
+              </div>
+            </div>
+            <div class="rp-term"><b>$</b> claude ▍</div>
+          </div>
+          <div class="rp-chips"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>lee tus archivos</span><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>propone cambios</span><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M14 10.5V6a1.5 1.5 0 0 1 3 0v7.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15.4a1.5 1.5 0 0 1 2.4-1.8L8 16"/></svg>pide permiso</span></div>
+          <p class="rp-lema">Ya no copias y pegas: <em>queda un archivo</em>.</p>
+        </div>
+
+        <div class="rp-col ia">
+          <div class="rp-tit"><div class="ico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="3"/><circle cx="12" cy="5" r="1.6"/><path d="M12 6.6V10"/><path d="M9 15h.01M15 15h.01"/></svg></div><div><span>2 · La IA</span><b>Ya no es un chat</b></div></div>
+          <div class="rp-esc" aria-label="La escalera: chat, editor, API, agente">
+            <div><small>✓</small><b>Chat</b></div>
+            <div class="aqui"><small>hoy</small><b>Editor</b></div>
+            <div class="luego"><small>jueves</small><b>API</b></div>
+            <div class="luego"><small>jueves</small><b>Agente</b></div>
+          </div>
+          <p class="rp-mini">Entrevistadora, no solucionadora</p>
+          <div class="rp-entrevista" aria-hidden="true">
+            <div class="rp-b ia">¿Quién lo sufre?</div>
+            <div class="rp-b yo">La coordinadora</div>
+            <div class="rp-b ia">¿Cada cuánto pasa?</div>
+          </div>
+          <p class="rp-lema">Tú decides, <em>la IA propone</em>.</p>
+        </div>
+
+        <div class="rp-col co">
+          <div class="rp-tit"><div class="ico"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></div><div><span>3 · El concepto</span><b>Primero el problema</b></div></div>
+          <div class="rp-vs">
+            <div class="no"><small>SOLUCIÓN</small>Quiero un chatbot</div><i>→</i>
+            <div class="si"><small>PROBLEMA</small>Respondo 40 correos iguales por semana</div>
+          </div>
+          <div class="rp-5" aria-label="Cinco preguntas">
+            <div><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></b>Quién</div><div><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></b>Cuándo</div><div><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/></svg></b>Cuánto</div><div><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4.5 4.5 0 0 0 5.9 5.9l-8.9 8.9a2.1 2.1 0 0 1-3-3Z" transform="rotate(0)"/><path d="M14.7 6.3l2.5-2.5a4.5 4.5 0 0 1 3 3l-2.5 2.5"/></svg></b>Cómo hoy</div><div><b><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.2-2.4 3.6"/><path d="M12 17h.01"/></svg></b>Por qué ×3</div>
+          </div>
+          <p class="rp-mini">Un objetivo, y solo uno</p>
+          <div class="rp-formula">Que <span>quién</span> pueda <span>qué</span> en <span>cuánto</span> en lugar de <span>hoy</span></div>
+          <div class="rp-alcance" aria-label="Alcance">
+            <div class="imp">Imprescindible</div><div class="des">Deseable</div><div class="des2">Después</div>
+          </div>
+          <p class="rp-lema">El problema lo conoces <em>tú</em>.</p>
+        </div>
+
+      </div>
+
+      <div class="rp-camino" aria-label="El camino del bootcamp">
+        <div class="hecho"><small>martes ✓</small>Problema</div><i>→</i>
+        <div class="hecho"><small>martes ✓</small>Objetivo</div><i>→</i>
+        <div class="hecho"><small>martes ✓</small>PROYECTO.md</div><i>→</i>
+        <div class="hoy"><small>hoy</small>Primera versión</div><i>→</i>
+        <div class="luego"><small>jueves</small>Conectar por API</div>
+      </div>
+      <div class="facilita">Pregunta a la sala: ¿quién tiene su PROYECTO.md abierto? Mano arriba. Quien no lo tenga, se sienta con alguien que sí durante el bloque 3.</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 1 -->
+  <section class="bloque" id="b-encuadre" data-min="5" data-titulo="Encuadre: varias vías">
+    <div class="cab"><div class="num">01</div><div><h2>De <span class="mono">PROYECTO.md</span> a algo que funciona <span class="hora"></span></h2><p class="para">Cada quien construye lo suyo; entre todos, comparamos caminos.</p></div></div>
+    <div class="cuerpo vias-zona">
+      <div class="vias-nodo"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg><span class="mono">PROYECTO.md</span></span><small>un mismo problema: clasificar los correos del FabLab · toca un ícono para bajar su ejemplo</small></div>
+      <svg class="vias-rama" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M300 0V14Q300 20 294 20H106Q100 20 100 26V40"/><path d="M300 0V40"/><path d="M300 0V14Q300 20 306 20H494Q500 20 500 26V40"/></svg>
+      <div class="vias">
+        <div class="via"><div class="via-cab"><span class="via-l">A</span><b>Un pedido bien escrito</b></div>
+          <div class="via-flujo"><button type="button" class="vp" data-archivo="correos-ejemplo.txt" title="Descargar correos-ejemplo.txt"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>tu ejemplo</small></button><i class="vf">→</i><button type="button" class="vp" data-archivo="pedido-clasificar.txt" title="Descargar pedido-clasificar.txt"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14h4"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>el pedido</small></button><i class="vf">→</i><button type="button" class="vp" data-archivo="resultado.md" title="Descargar resultado.md"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="m9 14.5 2 2 4-4"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>el resultado</small></button></div>
+          <p class="via-desc">Pegas tu ejemplo y el pedido, siempre el mismo, te devuelve el resultado en el formato que necesitas.</p>
+          <span class="via-tag">sin programar</span></div>
+        <div class="via"><div class="via-cab"><span class="via-l">B</span><b>Un script hecho por la IA</b></div>
+          <div class="via-flujo"><button type="button" class="vp" data-archivo="correos.csv" title="Descargar correos.csv"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>un archivo</small></button><i class="vf">→</i><button type="button" class="vp" data-archivo="clasificar.py" title="Descargar clasificar.py"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>el script</small></button><i class="vf">→</i><button type="button" class="vp" data-archivo="correos-clasificados.csv" title="Descargar correos-clasificados.csv"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="m9 14.5 2 2 4-4"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>el resultado</small></button></div>
+          <p class="via-desc">La IA del editor escribe un programa pequeño que lee tu archivo y entrega el resultado, sin copiar y pegar.</p>
+          <span class="via-tag">la IA lo escribe</span></div>
+        <div class="via"><div class="via-cab"><span class="via-l">C</span><b>Una automatización</b></div>
+          <div class="via-flujo"><button type="button" class="vp" data-archivo="formulario.txt" title="Descargar formulario.txt"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>formulario</small></button><i class="vf">→</i><button type="button" class="vp" data-archivo="consultas.xlsx" title="Descargar consultas.xlsx"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>la hoja</small></button><i class="vf">→</i><button type="button" class="vp" data-archivo="aviso.gs" title="Descargar aviso.gs"><span class="vp-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="vp-baja"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span></span><small>el aviso</small></button></div>
+          <p class="via-desc">Una hoja o un formulario que ordena, cuenta o avisa: a veces la mejor solución no necesita IA en cada paso.</p>
+          <span class="via-tag">IA solo donde suma</span></div>
+      </div>
+      <svg class="vias-rama" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M100 0V14Q100 20 106 20H294Q300 20 300 26V40"/><path d="M300 0V40"/><path d="M500 0V14Q500 20 494 20H306Q300 20 300 26V40"/></svg>
+      <div class="vias-nodo fin"><span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7 2 13a3 3 0 0 0 6 0Z"/><path d="m19 7-3 6a3 3 0 0 0 6 0Z"/></svg>Comparamos</span><small>¿cuál conviene, y cuándo?</small></div>
+      <div class="facilita"><b>Para quien facilita</b>Tablero rápido (en el tablero o en una hoja compartida): nombre, proyecto en cinco palabras y vía A, B o C. Que haya gente en las tres vías; quien no sepa cuál elegir, empieza por la A.</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 2 -->
+  <section class="bloque" id="b-ciclo" data-min="10" data-titulo="El ciclo de trabajo con IA">
+    <div class="cab"><div class="num">02</div><div><h2>El ciclo de trabajo con IA <span class="hora"></span></h2><p class="para">Pasos que se repiten. Es lo que separa «la IA hizo algo» de «yo construí algo con la IA».</p></div></div>
+    <div class="cuerpo">
+      <div class="ciclo">
+        <svg class="ciclo-aro" viewBox="0 0 200 200" aria-hidden="true"><defs><marker id="punta" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#83948C"/></marker></defs><path d="M128 22A82 82 0 0 1 178 72" marker-end="url(#punta)"/><path d="M178 128A82 82 0 0 1 128 178" marker-end="url(#punta)"/><path d="M72 178A82 82 0 0 1 22 128" marker-end="url(#punta)"/><path d="M22 72A82 82 0 0 1 72 22" marker-end="url(#punta)"/></svg>
+        <div class="ce ce-arriba"><div class="ce-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg><span>1</span></div><b>Planear</b><small>Pasos pequeños. Tú decides el orden.</small></div>
+        <div class="ce ce-der"><div class="ce-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14h4"/></svg><span>2</span></div><b>Pedir</b><small>Un paso a la vez, con tu ejemplo.</small></div>
+        <div class="ce ce-abajo"><div class="ce-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span>3</span></div><b>Revisar</b><small>Nada se aplica sin que lo leas.</small></div>
+        <div class="ce ce-izq"><div class="ce-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M7 3v5h8V3"/><rect x="7" y="13" width="10" height="6" rx="1"/></svg><span>4</span></div><b>Probar y guardar</b><small>Si funciona, guárdalo y sigue.</small></div>
+        <a class="ce-centro" href="https://fablabean.com/asistente/agentic" target="_blank" rel="noopener"><span class="ce-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="10" width="18" height="11" rx="3"/><circle cx="12" cy="5" r="1.6"/><path d="M12 6.6V10"/><path d="M9 15h.01M15 15h.01"/></svg></span><b>Asistente del bootcamp</b><small>Entras con tu ID: una hora al día, también después de la sesión</small></a>
+      </div>
+      <p class="ciclo-pie">Cada vuelta deja algo que funciona. La IA propone; <b>tú decides, revisas y guardas</b>.</p>
+    </div>
+  </section>
+
+  <!-- ===================================================== 3 -->
+  <section class="bloque" id="b-retos" data-min="10" data-titulo="Retos en paralelo">
+    <div class="cab"><div class="num">03</div><div><h2>Retos en paralelo <span class="hora"></span></h2><p class="para">Elige el reto que va con tu proyecto. Toca uno para ver su pedido.</p></div></div>
+    <div class="cuerpo">
+      <div class="tarjetas retos">
+        <button type="button" class="tarjeta reto bien" data-reto="1"><span class="reto-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-8"/><path d="M12 13c0-4 3-6 7-6 0 4-3 6-7 6Z"/><path d="M12 15c0-3-2.5-5-6-5 0 3 2.5 5 6 5Z"/></svg></span><div class="n">RETO 1 · BÁSICO</div><h4>La versión más simple</h4><p>Que la IA del editor construya lo mínimo que procese <strong>un</strong> ejemplo real tuyo: un script o una página que lo reciba y muestre el resultado.</p><span class="reto-ver"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Ver el pedido</span></button>
+        <button type="button" class="tarjeta reto" data-reto="2"><span class="reto-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><div class="n">RETO 2 · INTERMEDIO</div><h4>Que aguante la realidad</h4><p>Que lea la entrada real (un archivo, una carpeta, una hoja), que avise claro cuando algo viene mal, y una prueba que lo demuestre.</p><span class="reto-ver"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Ver el pedido</span></button>
+        <button type="button" class="tarjeta reto" data-reto="3"><span class="reto-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M7 21h10M5 7h14"/><path d="M5 7 2 13a3 3 0 0 0 6 0Z"/><path d="m19 7-3 6a3 3 0 0 0 6 0Z"/></svg></span><div class="n" style="color:var(--accent2)">RETO 3 · AVANZADO</div><h4>Dos vías, una comparación</h4><p>Resuelve tu problema por dos de las vías (A, B o C) y compáralas: tiempo, costo, errores y quién lo puede mantener.</p><span class="reto-ver"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>Ver el pedido</span></button>
+      </div>
+      <p class="nota"><b>Si la IA se enreda</b> o lleva tres intentos sin funcionar: para, vuelve a tu último punto guardado y pide un paso más pequeño.</p>
+      <div class="facilita"><b>Para quien facilita</b>Rondas por las mesas cada diez minutos: ¿en qué paso vas?, ¿qué probaste? Junta en parejas a quienes estén en la misma vía o con problemas parecidos (los que se anotaron ayer). Que nadie se quede más de cinco minutos bloqueado sin pedir ayuda.</div>
+      <label class="check"><input type="checkbox"><span>Mi primera versión funciona con un ejemplo real</span></label>
+    </div>
+  </section>
+
+  <!-- ===================================================== 4 -->
+  <section class="bloque" id="b-muestra" data-min="15" data-titulo="La IA, adentro">
+    <div class="cab"><div class="num">04</div><div><h2>La IA, adentro del programa <span class="hora"></span></h2><p class="para">Hasta ahora la IA te ayudó a programar. Ahora vive dentro de lo que construiste.</p></div></div>
+    <div class="cuerpo">
+      <div class="tw-flujo"><div class="tw-p"><span class="tw-pi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14h4"/></svg></span><b>Tu tweet</b><small>desde tu celular</small></div><i>→</i><div class="tw-p"><span class="tw-pi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><b>El programa</b><small>fabOS lo recibe</small></div><i>→</i><div class="tw-p ia"><span class="tw-pi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/><path d="M10 10h4v4h-4z"/></svg></span><b>La IA del FabLab</b><small>lo lee y entiende</small></div><i>→</i><div class="tw-p"><span class="tw-pi"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></span><b>El resultado</b><small>tono · #hashtag · respuesta</small></div></div>
+      <div class="tw-zona">
+        <div class="tw-izq">
+          <form class="tw-form" id="tw-form" autocomplete="off">
+            <div class="enc-cab"><b>Tu tweet</b><span class="tw-quedan" id="tw-quedan"></span></div>
+            <textarea name="texto" maxlength="140" rows="3" placeholder="Lo que quieras: cómo te sientes con la IA, tu proyecto, el tráfico de hoy…" aria-label="Tu tweet"></textarea>
+            <div class="tw-pie"><span id="tw-cuenta" class="mono">0/140</span><button type="submit" class="boton pri" id="tw-publicar">Publicar</button></div>
+            <p class="tw-aviso" id="tw-aviso">Hasta 3 por persona, con tu ID.</p>
+          </form>
+          <div class="tw-tonos" id="tw-tonos" aria-label="Tonos de la sala"></div>
+        </div>
+        <div class="tw-der">
+          <div class="tw-cab"><b>El muro</b><span id="tw-n"></span><button type="button" class="boton chico solo-profe" id="tw-vaciar">Vaciar</button></div>
+          <div class="tw-muro" id="tw-muro"><p class="tw-vacio">Aquí aparecen los tweets, y lo que la IA entendió de cada uno.</p></div>
+        </div>
+      </div>
+      <p class="tw-nota"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/></svg><span><b>Antes de meter IA, pregúntate si alcanza una regla.</b> Una regla es gratis, instantánea y siempre responde igual: debajo de cada tweet ves lo que diría. La IA entra cuando hace falta <em>entender</em>.</span></p>
+      <div class="facilita">Pide que publiquen desde el celular. Mientras llegan, lee dos o tres en voz alta y compara la regla con la IA: ¿dónde acierta la regla?, ¿dónde solo la IA entiende el tono? Con la × quitas un tweet; «Vaciar» borra el muro.</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== autónomo (fuera de la agenda) -->
+  <!-- ===================================================== 5 · la IA que investiga -->
+  <section class="bloque" id="b-investiga" data-min="20" data-titulo="La IA que investiga">
+    <div class="cab"><div class="num">05</div><div><h2>La IA que investiga por ti <span class="hora"></span></h2><p class="para">Un agente que busca, lee y organiza. Tú pones la pregunta y verificas.</p></div></div>
+    <div class="cuerpo">
+      <div class="ag-flujo"><div class="ag-p tu"><span class="ag-quien">tú</span><span class="ag-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span><b>Tu pregunta</b><small>y las páginas donde buscar</small></div><i>→</i><div class="ag-p ia"><span class="ag-quien">la IA</span><span class="ag-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg></span><b>Plan</b><small>qué revisar y qué sacar</small></div><i>→</i><div class="ag-p ia"><span class="ag-quien">la IA</span><span class="ag-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><b>Busca y lee</b><small>en tu navegador, a la vista</small></div><i>→</i><div class="ag-p ia"><span class="ag-quien">la IA</span><span class="ag-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></span><b>Organiza</b><small>una tabla con la fuente</small></div><i>→</i><div class="ag-p tu"><span class="ag-quien">tú</span><span class="ag-i"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2 2 4-4"/></svg></span><b>Verificas</b><small>abres dos fuentes y comparas</small></div></div>
+      <div class="ag-zona">
+        <div class="cmd"><div class="lbl">Pedido para copiar · sirve en el editor, en Chrome o en claude.ai</div><pre>Actúa como un investigador. No cambies los archivos de mi proyecto.
+
+Pregunta: ¿qué convocatorias abiertas hay este mes para proyectos
+de innovación o emprendimiento en Colombia?
+Fuentes: minciencias.gov.co, innpulsacolombia.com y bogota.gov.co
+(y las páginas que encuentres enlazadas desde ahí).
+
+1. Primero muéstrame tu plan: qué páginas vas a revisar y qué datos sacarás.
+2. Usa mi navegador (Claude in Chrome), no la búsqueda web: abre cada
+   página, navega como lo haría una persona (menús, enlaces, «ver más»)
+   y saca los datos de lo que ves en pantalla.
+   Solo información pública: nada que pida usuario o clave.
+3. Organiza lo que encuentres en convocatorias.csv (o en una tabla, si
+   no puedes crear archivos) con estas columnas:
+   nombre, entidad, fecha de cierre, a quién va dirigida, monto, fuente
+   (la dirección exacta de la página de donde sacaste cada dato).
+4. Si un dato no aparece, escribe NO ENCONTRADO. No inventes.
+5. Al final, dime en tres líneas qué encontraste y qué no pudiste verificar.</pre></div>
+        <div class="ag-der">
+          <p class="ag-mini">Lo que te entrega</p>
+          <div class="ag-tabla" aria-hidden="true">
+            <div class="ag-fila cab"><span>nombre</span><span>entidad</span><span>cierre</span><span>monto</span><span class="f">fuente</span></div>
+            <div class="ag-fila"><span><i></i></span><span><i></i></span><span><i></i></span><span class="nf">NO ENCONTRADO</span><span class="f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><i></i></span></div>
+            <div class="ag-fila"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span class="f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><i></i></span></div>
+            <div class="ag-fila"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span><span class="f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><i></i></span></div>
+          </div>
+          <p class="ag-mini">Las reglas del buen scraping</p>
+          <ul class="ag-reglas">
+            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span><b>Solo lo público.</b> Nada detrás de un usuario y clave.</span></li>
+            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M3 3l18 18"/></svg><span><b>Sin datos personales.</b> Convocatorias sí; correos y teléfonos de personas, no.</span></li>
+            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg><span><b>Cada dato con su fuente.</b> Si no tiene enlace, no cuenta.</span></li>
+            <li><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Despacio.</b> Pocas páginas, sin descargar sitios enteros.</span></li>
+          </ul>
+          <p class="ag-mini">¿Dónde lo haces? El mismo pedido sirve en los tres</p>
+          <div class="ag-donde">
+            <div class="ve"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><div><b>En tu editor (Claude Code)</b><span>Conecta el navegador: <span class="mono">@browser</span> en VS Code o <span class="mono">claude --chrome</span> en la terminal. <em>Ves el navegador</em> y el CSV queda en tu carpeta.</span></div></div>
+            <div class="ve"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><div><b>En Chrome, con la extensión</b><span>Abre el panel de <a href="https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn" target="_blank" rel="noopener">Claude in Chrome ↗</a> y pega el pedido. <em>Ves el navegador</em>; la tabla te queda en el chat para copiarla.</span></div></div>
+            <div><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-5.6A8 8 0 1 1 21 12Z"/><path d="M8.5 11h7M8.5 14h4"/></svg><div><b>En claude.ai (web o app)</b><span>Con la búsqueda web activada. Busca por su cuenta: no ves el navegador, pero el resultado sirve igual.</span></div></div>
+          </div>
+          <p class="ag-ia">Primera vez en Chrome: misma cuenta de Claude en la extensión y reinicia Chrome. Si se desconecta, <span class="mono">/chrome</span> → «Reconnect extension». Usa un perfil sin cuentas personales abiertas: la IA entra con tu sesión.</p>
+        </div>
+      </div>
+      <div class="facilita">Hazlo en vivo con tu Claude Code y el navegador conectado (<span class="mono">@browser</span>): pega el pedido, muestra el plan, cómo abre las pestañas en Chrome, cómo pide permiso por sitio y cómo arma el CSV. Al final abre una de las fuentes y verifica un dato frente a todos: la IA investiga, pero quien responde por el dato eres tú.</div>
+    </div>
+  </section>
+
+  <section class="autonomo" id="autonomo">
+    <div class="cab"><div class="num">⌂</div><div><h2>Trabajo autónomo <span class="hora">antes del jueves · 60 a 90 min</span></h2><p class="para">Fuera de la sesión, a tu ritmo. Es donde se ve de verdad qué hace la IA y qué sigues haciendo tú.</p></div></div>
+    <div class="cuerpo">
+      <h3>Lo que tiene que estar listo el jueves</h3>
+      <label class="check"><input type="checkbox"><span>Avancé lo «Imprescindible» de <span class="mono">PROYECTO.md</span>, paso a paso y guardando cada avance</span></label>
+      <label class="check"><input type="checkbox"><span>Dejé una prueba con tres ejemplos reales y su resultado esperado</span></label>
+      <label class="check"><input type="checkbox"><span>Tengo lista mi llave de API (paso de las llaves en <a href="https://fablabean.com/zonas/agentic/preparate" target="_blank" rel="noopener">Prepárate ↗</a>)</span></label>
+      <label class="check"><input type="checkbox"><span>Llené mi bitácora: qué hizo la IA y qué decidí yo</span><button type="button" class="boton chico check-ver" id="ver-bitacora"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M4 19a2 2 0 0 1 2-2h13"/></svg> Ver la plantilla</button></label>
+
+
+      <div class="asistente">
+        <div>
+          <div class="kicker">Tu apoyo para el trabajo autónomo</div>
+          <h3>El asistente del bootcamp, en fabOS</h3>
+          <p>Es un tutor del FabLab que corre en el servidor de IA del propio laboratorio. <strong>No te hace el trabajo</strong>: te pregunta hasta que el problema esté claro, te ayuda a pensar el siguiente paso, revisa lo que hiciste y te explica los errores. Úsalo cuando estés bloqueado, antes de pedirle a la IA del editor que escriba más código.</p>
+          <ol class="pasitos">
+            <li>Entra con tu ID del bootcamp (el de la barra de arriba). Tienes una hora al día.</li>
+            <li>Cuéntale tu proyecto y en qué paso vas.</li>
+            <li>Pégale el error completo o lo que no entiendes.</li>
+            <li>Si te da la respuesta muy rápido, pídele que te lleve con preguntas.</li>
+          </ol>
+        </div>
+        <a class="boton pri grande" href="https://fablabean.com/asistente/agentic" target="_blank" rel="noopener">Abrir el asistente ↗</a>
+      </div>
+
+      <h3>Por qué la IA no te reemplaza</h3>
+      <div class="tres dos">
+        <div><h4>Lo que sigues haciendo tú</h4>
+          <ul>
+            <li><strong>Conoces el problema y a las personas.</strong> La IA no estuvo en la reunión ni sabe por qué ese correo es urgente.</li>
+            <li><strong>Decides qué es correcto.</strong> Ella propone; tú sabes si el resultado sirve.</li>
+            <li><strong>Respondes por el resultado.</strong> Si sale mal, no se puede culpar a la IA.</li>
+            <li><strong>Le das el contexto.</strong> No sabe lo que no le cuentas.</li>
+            <li><strong>Detectas cuando se equivoca.</strong> Se equivoca con total seguridad.</li>
+          </ul>
+        </div>
+        <div><h4>Lo que la IA sí hace</h4>
+          <ul>
+            <li><strong>Velocidad:</strong> escribe en segundos lo que te tomaría una tarde.</li>
+            <li><strong>Borradores:</strong> te da un primer intento para corregir, no una hoja en blanco.</li>
+            <li><strong>Explica:</strong> qué hace un código, qué significa un error.</li>
+            <li><strong>Revisa:</strong> encuentra casos que no habías pensado, si se lo pides.</li>
+          </ul>
+        </div>
+      </div>
+      <p class="nota ok"><b>En una frase:</b> la IA asiste, tú diriges. Lo que vale de tu proyecto —entender el problema, decidir y responder por él— sigue siendo tuyo.</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">Bootcamp AGENTIC · eanX · Universidad Ean · FabLab EAN — sesión 02. Las horas y el avance se calculan en este navegador y se pierden al cerrar la pestaña.</footer>
+
+<script>
+(function () {
+  var $ = function (s, d) { return (d || document).querySelector(s); };
+  var $$ = function (s, d) { return Array.prototype.slice.call((d || document).querySelectorAll(s)); };
+  var guarda = function (k, v) { try { localStorage.setItem('agentic-d2-' + k, v); } catch (_) {} };
+  var lee = function (k) { try { return localStorage.getItem('agentic-d2-' + k); } catch (_) { return null; } };
+
+  // Nivel e IA (compartidos con «Prepárate» cuando el navegador lo permite).
+  function nivel(n) {
+    n = n === 'inter' ? 'inter' : 'basico';
+    document.body.classList.remove('nivel-basico', 'nivel-inter'); document.body.classList.add('nivel-' + n);
+    $$('[data-nivel-elige]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.nivelElige === n ? 'true' : 'false'); });
+    try { localStorage.setItem('agentic-nivel', n); } catch (_) {}
+  }
+  function ia(x) {
+    x = ['claude', 'gemini', 'gpt'].indexOf(x) >= 0 ? x : 'claude';
+    document.body.classList.remove('ia-claude', 'ia-gemini', 'ia-gpt'); document.body.classList.add('ia-' + x);
+    $$('[data-ia-elige]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.iaElige === x ? 'true' : 'false'); });
+    try { localStorage.setItem('agentic-ia', x); } catch (_) {}
+  }
+  var n0 = null, i0 = null;
+  try { n0 = localStorage.getItem('agentic-nivel'); i0 = localStorage.getItem('agentic-ia'); } catch (_) {}
+  nivel(n0); ia(i0);
+  document.body.classList.remove('nivel-basico', 'nivel-inter');
+  $$('[data-nivel-elige]').forEach(function (b) { b.addEventListener('click', function () { nivel(b.dataset.nivelElige); }); });
+  $$('[data-ia-elige]').forEach(function (b) { b.addEventListener('click', function () { ia(b.dataset.iaElige); }); });
+
+  // La barra mide su alto para que los saltos queden justo debajo.
+  var barra = $('.barra');
+  function medir() { document.documentElement.style.setProperty('--barra', barra.offsetHeight + 'px'); }
+  medir(); window.addEventListener('resize', medir);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(medir); }
+
+  // ---------------------------------------------------------------- el plan
+  var bloques = $$('section.bloque:not(.repaso):not(.extra)').map(function (s) {
+    return { el: s, id: s.id, titulo: s.dataset.titulo, min: +s.dataset.min, base: +s.dataset.min, listo: null };
+  });
+  var DISPONIBLE = 60;
+  var MIN = 60000;
+  // Arranca a las 6:00 p. m. de hoy; «Empezamos ahora» lo mueve.
+  var inicio = (function () { var d = new Date(); d.setHours(18, 0, 0, 0); return d.getTime(); })();
+  var guardado = +lee('inicio');
+  if (guardado && new Date(guardado).toDateString() === new Date().toDateString()) { inicio = guardado; }
+  bloques.forEach(function (b) {
+    var m = +lee('min-' + b.id); if (m > 0) { b.min = m; }
+    var l = +lee('listo-' + b.id); if (l && new Date(l).toDateString() === new Date().toDateString()) { b.listo = l; }
+  });
+
+  function hhmm(t) {
+    var d = new Date(t), h = d.getHours(), m = d.getMinutes();
+    var p = h >= 12 ? 'p. m.' : 'a. m.'; h = h % 12 || 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + p;
+  }
+  function dur(min) {
+    min = Math.round(Math.abs(min));
+    return min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60 ? (min % 60) + ' min' : '') : min + ' min';
+  }
+  function total() { return bloques.reduce(function (s, b) { return s + b.min; }, 0); }
+  function desde(i) { return bloques.slice(0, i).reduce(function (s, b) { return s + b.min; }, 0); }
+  function enCurso() { for (var i = 0; i < bloques.length; i++) { if (!bloques[i].listo) { return i; } } return -1; }
+
+  // La tabla de la agenda, con los minutos editables.
+  var filas = $('#filas');
+  bloques.forEach(function (b, i) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td class="h"></td><td><a href="#' + b.id + '"></a></td><td><input type="number" min="1" max="120" step="1" aria-label="Minutos"></td><td class="opc estado"></td>';
+    tr.querySelector('a').textContent = b.titulo;
+    var inp = tr.querySelector('input'); inp.value = b.min;
+    inp.addEventListener('change', function () {
+      var v = Math.max(1, Math.min(120, Math.round(+inp.value || b.base)));
+      inp.value = v; b.min = v; guarda('min-' + b.id, v); pintar();
+    });
+    b.fila = tr; filas.appendChild(tr);
+    // El botón para cerrar el bloque.
+    var pie = document.createElement('div'); pie.className = 'fin-bloque';
+    pie.innerHTML = '<button type="button" class="boton"></button><span class="real"></span>';
+    pie.querySelector('button').addEventListener('click', function () {
+      if (b.listo) { b.listo = null; guarda('listo-' + b.id, ''); }
+      else {
+        // Cerrar uno cierra también los anteriores que quedaron abiertos.
+        bloques.slice(0, i + 1).forEach(function (x) { if (!x.listo) { x.listo = Date.now(); guarda('listo-' + x.id, x.listo); } });
+        var sig = bloques[i + 1]; if (sig) { sig.el.scrollIntoView({ behavior: 'smooth' }); }
+      }
+      pintar();
+    });
+    b.pie = pie; b.el.appendChild(pie);
+  });
+
+  $('#empezar').addEventListener('click', function () {
+    inicio = Date.now(); guarda('inicio', inicio);
+    bloques.forEach(function (b) { b.listo = null; guarda('listo-' + b.id, ''); });
+    pintar();
+  });
+  $('#a-las-6').addEventListener('click', function () {
+    var d = new Date(); d.setHours(18, 0, 0, 0); inicio = d.getTime(); guarda('inicio', inicio); pintar();
+  });
+  $('#reiniciar').addEventListener('click', function () {
+    bloques.forEach(function (b) { b.listo = null; b.min = b.base; b.fila.querySelector('input').value = b.base; guarda('listo-' + b.id, ''); guarda('min-' + b.id, ''); });
+    pintar();
+  });
+
+  // Cortes de la barra: dónde empieza cada bloque.
+  var pista = $('#r-pista');
+  function cortes() {
+    $$('.corte', pista).forEach(function (c) { c.remove(); });
+    var t = total();
+    bloques.slice(1).forEach(function (b, i) {
+      var c = document.createElement('div'); c.className = 'corte'; c.style.left = (100 * desde(i + 1) / t) + '%'; pista.appendChild(c);
+    });
+  }
+
+  function pintar() {
+    var ahora = Date.now(), t = total();
+    var transcurrido = (ahora - inicio) / MIN;
+    var actual = enCurso();
+    // Las horas planeadas, desde el inicio.
+    bloques.forEach(function (b, i) {
+      var h = inicio + desde(i) * MIN;
+      b.fila.querySelector('.h').textContent = hhmm(h);
+      b.el.querySelector('.cab .hora').textContent = hhmm(h) + ' · ' + b.min + ' min';
+      b.el.classList.toggle('listo', !!b.listo);
+      b.el.classList.toggle('en-curso', i === actual && transcurrido >= 0);
+      b.fila.classList.toggle('listo', !!b.listo);
+      b.fila.classList.toggle('en-curso', i === actual && transcurrido >= 0);
+      var est = b.fila.querySelector('.estado');
+      var boton = b.pie.querySelector('button'), real = b.pie.querySelector('.real');
+      if (b.listo) {
+        var antes = i === 0 ? inicio : (bloques[i - 1].listo || inicio + desde(i) * MIN);
+        var tomo = Math.max(0, Math.round((b.listo - antes) / MIN));
+        est.textContent = '✓ ' + tomo + ' de ' + b.min + ' min';
+        boton.textContent = '✓ Bloque terminado · deshacer';
+        real.textContent = 'Tomó ' + tomo + ' min de ' + b.min + ' planeados.';
+      } else {
+        est.textContent = i === actual ? (transcurrido >= 0 ? '▶ en curso' : 'primero') : '';
+        boton.textContent = 'Terminamos este bloque ✓';
+        real.textContent = i === actual && transcurrido >= 0 ? 'Planeado hasta las ' + hhmm(inicio + desde(i + 1) * MIN) + '.' : '';
+      }
+    });
+    $('#total').textContent = t + ' min';
+    $('#auto-h').textContent = hhmm(inicio + t * MIN);
+    $('#auto-fin').textContent = hhmm(inicio + (t + 60) * MIN);
+    var aviso = $('#aviso-plan');
+    aviso.classList.toggle('mal', t > DISPONIBLE);
+    aviso.textContent = t === DISPONIBLE ? 'El plan cabe justo en los 60 minutos de hoy (6:00 a 7:00 p. m.).'
+      : t > DISPONIBLE ? 'El plan se pasa ' + (t - DISPONIBLE) + ' min de los 60 de hoy: recorta algún bloque.'
+      : 'Sobran ' + (DISPONIBLE - t) + ' min de los 60 de hoy.';
+
+    // El ritmo: dónde deberíamos ir y dónde vamos.
+    var hechos = actual < 0 ? t : desde(actual);
+    $('#r-lleno').style.width = (100 * hechos / t) + '%';
+    $('#r-ahora').style.left = Math.max(0, Math.min(100, 100 * transcurrido / t)) + '%';
+    $('#r-ahora').hidden = transcurrido < 0 || transcurrido > t + 60;
+    var ritmo = $('#r-ritmo'), txtBloque = $('#r-bloque');
+    ritmo.className = 'ritmo';
+    if (transcurrido < 0) {
+      $('#r-hora').textContent = hhmm(ahora);
+      txtBloque.textContent = 'Empieza a las ' + hhmm(inicio);
+      ritmo.textContent = 'en ' + dur(-transcurrido);
+      $('#m-llevamos').textContent = 'Aún no empieza';
+    } else {
+      $('#r-hora').innerHTML = '<b>' + hhmm(ahora) + '</b> · min ' + Math.floor(transcurrido) + ' de ' + t;
+      $('#m-llevamos').textContent = dur(transcurrido) + ' de ' + dur(t);
+      if (actual < 0) {
+        txtBloque.textContent = 'Sesión terminada';
+        ritmo.textContent = '✓'; ritmo.classList.add('bien');
+      } else {
+        txtBloque.textContent = 'Bloque ' + (actual + 1) + ' de ' + bloques.length;
+        // Retraso: lo que llevamos frente a dónde debería ir el bloque en curso.
+        var debioEmpezar = desde(actual), debioTerminar = desde(actual + 1);
+        var retraso = transcurrido > debioTerminar ? transcurrido - debioTerminar : (transcurrido < debioEmpezar ? transcurrido - debioEmpezar : 0);
+        if (Math.abs(retraso) < 1) { ritmo.textContent = 'a tiempo'; ritmo.classList.add('bien'); }
+        else if (retraso > 0) { ritmo.textContent = dur(retraso) + ' tarde'; ritmo.classList.add('tarde'); }
+        else { ritmo.textContent = dur(retraso) + ' adelantados'; ritmo.classList.add('antes'); }
+      }
+    }
+    $('#m-bloque').textContent = actual < 0 ? 'Ninguno: terminamos' : bloques[actual].titulo;
+    // Fin estimado: lo que falta del bloque en curso más lo que viene.
+    if (actual < 0) { $('#m-fin').textContent = hhmm(bloques[bloques.length - 1].listo); }
+    else {
+      var empezoActual = actual === 0 ? inicio : (bloques[actual - 1].listo || inicio + desde(actual) * MIN);
+      var base = Math.max(ahora, inicio);
+      var restaActual = Math.max(0, bloques[actual].min * MIN - Math.max(0, base - empezoActual));
+      var resto = bloques.slice(actual + 1).reduce(function (s, b) { return s + b.min; }, 0) * MIN;
+      var fin = base + restaActual + resto;
+      var planeado = inicio + t * MIN;
+      var dif = Math.round((fin - planeado) / MIN);
+      $('#m-fin').textContent = hhmm(fin) + (dif > 0 ? ' (+' + dif + ' min)' : '');
+    }
+    cortes();
+  }
+  pintar();
+  setInterval(pintar, 15000);
+
+  // Clic en la barra de avance: a la sección del tramo que se tocó.
+  function bloqueEn(e) {
+    var r = pista.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total();
+    for (var i = 0; i < bloques.length; i++) { if (x < desde(i + 1)) { return bloques[i]; } }
+    return bloques[bloques.length - 1];
+  }
+  pista.addEventListener('click', function (e) { bloqueEn(e).el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  pista.addEventListener('mousemove', function (e) { var b = bloqueEn(e); pista.title = b.titulo + ' · ' + b.min + ' min'; });
+
+  // ------------------------------------------------------------- en vivo
+  // Todos ven la misma agenda (la lleva el profesor) y siguen su pantalla.
+  // El profesor entra con el enlace que le da fabOS (#profe=…). Sin conexión
+  // con fabOS, la página funciona sola.
+  var SALA = 'agentic-dia-2';
+  var API = (/(^|\.)fablabean\.com$/.test(location.hostname) ? 'https://fablabean.com' : location.protocol + '//' + location.host) + '/api/envivo/' + SALA;
+  var yo = lee('yo');
+  if (!/^[a-z0-9]{8,40}$/.test(yo || '')) {
+    yo = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 32);
+    guarda('yo', yo);
+  }
+  var profe = (location.hash.match(/profe=([A-Za-z0-9]{32})/) || [])[1] || '';
+  var soyProfe = false, desfase = 0, agendaCargada = false;
+  function seis() { var d = new Date(); d.setHours(18, 0, 0, 0); return d.getTime(); }
+  function pedir(ruta, datos) {
+    var op = datos ? { method: 'POST', body: new URLSearchParams(datos) } : { cache: 'no-store' };
+    return fetch(API + ruta, op).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); });
+  }
+
+  // La agenda del profesor, en el reloj de cada quien.
+  function tomarAgenda(a) {
+    a = a || {};
+    inicio = a.inicio ? a.inicio - desfase : seis();
+    bloques.forEach(function (b) {
+      b.listo = a.listos && a.listos[b.id] ? a.listos[b.id] - desfase : null;
+      b.min = (a.min && a.min[b.id]) || b.base;
+      b.fila.querySelector('input').value = b.min;
+    });
+    pintar();
+  }
+  function subir() {
+    if (!soyProfe) { return; }
+    var a = { inicio: Math.round(inicio + desfase), listos: {}, min: {} };
+    bloques.forEach(function (b) {
+      if (b.listo) { a.listos[b.id] = Math.round(b.listo + desfase); }
+      if (b.min !== b.base) { a.min[b.id] = b.min; }
+    });
+    pedir('/control', { profe: profe, v: yo, accion: 'agenda', agenda: JSON.stringify(a) }).catch(function () {});
+  }
+  ['#empezar', '#a-las-6', '#reiniciar'].forEach(function (s) { $(s).addEventListener('click', function () { setTimeout(subir, 0); }); });
+  bloques.forEach(function (b) {
+    b.pie.querySelector('button').addEventListener('click', function () { setTimeout(subir, 0); });
+    b.fila.querySelector('input').addEventListener('change', function () { setTimeout(subir, 0); });
+  });
+
+  function aplicar(e) {
+    desfase = e.ahora - Date.now();
+    soyProfe = !!e.profe;
+    registro(e);
+    document.body.classList.add('en-vivo');
+    document.body.classList.toggle('es-profe', soyProfe);
+    document.body.classList.toggle('es-participante', !soyProfe);
+    $$('.tabla input').forEach(function (inp) { inp.disabled = !soyProfe; });
+    $('#modo').innerHTML = soyProfe
+      ? '<span class="facilita"><button type="button" class="ico-f" aria-label="Nota para quien presenta">?</button><span class="facilita-txt"><b>Eres quien presenta</b>Lo que marques aquí (inicio, bloques terminados, minutos) lo ven todos al instante. ' + e.vivos + (e.vivos === 1 ? ' persona conectada.' : ' personas conectadas.') + '</span></span>'
+      : 'Quien presenta lleva la agenda: las horas y el avance se actualizan solos.';
+    // El profesor recupera su agenda al volver a abrir; después manda él.
+    if (!soyProfe || !agendaCargada) { tomarAgenda(e.agenda); agendaCargada = true; }
+    seguirSeccion(e);
+    pintarTweets(e.tweets);
+  }
+  function sondear() {
+    if (document.hidden) { return; }
+    pedir('/estado?v=' + yo + (profe ? '&profe=' + profe : '') + (versionTw !== null ? '&t=' + versionTw : '')).then(aplicar).catch(function () {});
+  }
+
+  // ---- La IA adentro: los tweets de la sala, leídos por la IA del FabLab.
+  var TONOS = {"entusiasmo": "<path d=\"M13 2 4 14h7l-1 8 9-12h-7Z\"/>", "curiosidad": "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4\"/>", "duda": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.2-2.4 3.6\"/><path d=\"M12 17h.01\"/>", "preocupación": "<path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z\"/><path d=\"M12 9v4M12 17h.01\"/>", "humor": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8\"/><path d=\"M9 9.5h.01M15 9.5h.01\"/>", "otro": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M8 12h.01M12 12h.01M16 12h.01\"/>"};
+  var versionTw = null, twVistos = null;
+  function icTono(t) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + (TONOS[t] || TONOS.otro) + '</svg>'; }
+  // Lo que diría una regla, sin IA: mira los signos, no entiende el tono.
+  function regla(t) { return /\?/.test(t) ? 'pregunta' : /!/.test(t) ? 'exclamación' : 'afirmación'; }
+  var twForm = $('#tw-form'), twTexto = twForm.elements.texto, twAviso = $('#tw-aviso');
+  function avisoTw(t, c) { twAviso.textContent = t; twAviso.className = 'tw-aviso ' + (c || ''); }
+  twTexto.addEventListener('input', function () {
+    var n = twTexto.value.length, c = $('#tw-cuenta');
+    c.textContent = n + '/140'; c.classList.toggle('casi', n > 120);
+  });
+  twTexto.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); twForm.requestSubmit(); } });
+  twForm.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!document.body.classList.contains('en-vivo')) { avisoTw('Sin conexión con fabOS.', 'mal'); return; }
+    if (soyProfe) { avisoTw('Publica desde tu celular: escanea el QR.', 'mal'); return; }
+    if (!miId) { abrir('nombre'); avisoTw('Primero recibe tu ID.', 'mal'); return; }
+    var t = twTexto.value.trim();
+    if (t.length < 3) { avisoTw('Escribe algo (hasta 140 caracteres).', 'mal'); return; }
+    var b = $('#tw-publicar'); b.disabled = true;
+    fetch(API + '/tuit', { method: 'POST', body: new URLSearchParams({ v: yo, texto: t }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.error || 'No se pudo publicar.'); } return j; }); })
+      .then(function (e) { twTexto.value = ''; $('#tw-cuenta').textContent = '0/140'; avisoTw('Publicado ✓ La IA lo está leyendo.', 'ok'); pintarTweets(e.tweets); })
+      .catch(function (x) { avisoTw(x.message && x.message.length < 90 ? x.message : 'No se pudo publicar.', 'mal'); })
+      .then(function () { b.disabled = false; });
+  });
+  $('#tw-vaciar').addEventListener('click', function () {
+    if (soyProfe && window.confirm('¿Vaciar el muro de tweets?')) {
+      pedir('/control', { profe: profe, v: yo, accion: 'vaciar-tweets' }).then(function (e) { pintarTweets(e.tweets); }).catch(function () {});
+    }
+  });
+  function pintarTonos(lista) {
+    var cuenta = {}, max = 0, listos = lista.filter(function (t) { return t.estado === 'listo'; });
+    listos.forEach(function (t) { cuenta[t.tono] = (cuenta[t.tono] || 0) + 1; });
+    Object.keys(TONOS).forEach(function (k) { max = Math.max(max, cuenta[k] || 0); });
+    var cont = $('#tw-tonos'); cont.innerHTML = '';
+    Object.keys(TONOS).forEach(function (k) {
+      var n = cuenta[k] || 0, f = document.createElement('div'); f.className = 'tw-t';
+      f.innerHTML = icTono(k) + '<span></span><span class="barra-t"><i></i></span><b></b>';
+      f.children[1].textContent = k; f.querySelector('b').textContent = n;
+      f.querySelector('i').style.setProperty('--w', max ? (100 * n / max) + '%' : '0%');
+      cont.appendChild(f);
+    });
+  }
+  function pintarTweets(tw) {
+    if (!tw) { return; }
+    versionTw = tw.version;
+    var nuevos = twVistos !== null, ya = twVistos || {}; twVistos = {};
+    var cont = $('#tw-muro'); cont.innerHTML = '';
+    tw.lista.forEach(function (t) {
+      var c = document.createElement('article');
+      c.className = 'tw-c' + (t.mio ? ' mio' : '') + (nuevos && !ya[t.id + t.estado] ? ' nuevo' : '');
+      var q = document.createElement('div'); q.className = 'quien'; q.innerHTML = '<b></b>'; q.firstChild.textContent = t.nombre; c.appendChild(q);
+      var p = document.createElement('p'); p.className = 'texto'; p.textContent = t.texto; c.appendChild(p);
+      if (t.estado === 'pensando') {
+        var l = document.createElement('div'); l.className = 'leyendo'; l.textContent = 'La IA lo está leyendo…'; c.appendChild(l);
+      } else if (t.estado === 'listo') {
+        var ia = document.createElement('div'); ia.className = 'ia';
+        ia.innerHTML = '<span class="tono">' + icTono(t.tono) + '<span></span></span><span class="hash"></span>';
+        ia.querySelector('.tono span').textContent = t.tono; ia.querySelector('.hash').textContent = t.hashtag || '';
+        c.appendChild(ia);
+        if (t.respuesta) { var r = document.createElement('p'); r.className = 'resp'; r.textContent = '«' + t.respuesta + '»'; c.appendChild(r); }
+      } else {
+        var e = document.createElement('div'); e.className = 'leyendo'; e.textContent = 'La IA no respondió esta vez.'; c.appendChild(e);
+      }
+      var rg = document.createElement('div'); rg.className = 'regla'; rg.textContent = 'Regla sin IA: ' + regla(t.texto); c.appendChild(rg);
+      if (soyProfe) {
+        var x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.title = 'Quitar'; x.textContent = '×';
+        x.addEventListener('click', function () { pedir('/control', { profe: profe, v: yo, accion: 'quitar-tweet', id: t.id }).then(function (e) { pintarTweets(e.tweets); }).catch(function () {}); });
+        c.appendChild(x);
+      }
+      twVistos[t.id + t.estado] = true;
+      cont.appendChild(c);
+    });
+    if (!tw.lista.length) { cont.innerHTML = '<p class="tw-vacio">Aquí aparecen los tweets, y lo que la IA entendió de cada uno.</p>'; }
+    $('#tw-n').textContent = tw.lista.length ? '· ' + tw.lista.length + (tw.lista.length === 1 ? ' tweet' : ' tweets') : '';
+    $('#tw-quedan').textContent = soyProfe ? '' : (3 - tw.mios) + ' de 3 disponibles';
+    pintarTonos(tw.lista);
+  }
+  pintarTonos([]);
+
+  // ---- Tu ID del bootcamp: quien entra escribe su nombre y recibe un ID
+  // corto, para escribirle después a quien presenta (LinkedIn) y que lo
+  // reconozca. Queda en la dirección (#id=…) para que una recarga no lo pierda.
+  var bienv = $('#bienv'), miId = null, miNombre = '', linkedin = null, yaPregunte = false;
+  var guardadoId = ((location.hash.match(/(?:^#|&)id=([A-Za-z0-9]{4})\b/) || [])[1] || lee('id') || '').toUpperCase();
+  function paso(p) {
+    bienv.dataset.en = p;
+    $$('[data-error]', bienv).forEach(function (x) { x.textContent = ''; });
+    var inp = $('[data-paso=' + p + '] input', bienv); if (inp) { setTimeout(function () { inp.focus(); }, 50); }
+  }
+  function abrir(p) { bienv.hidden = false; paso(p || (miId ? 'listo' : 'nombre')); }
+  function cerrar() { bienv.hidden = true; }
+  function soy(r) {
+    miId = r.codigo; miNombre = r.nombre;
+    guarda('id', miId);
+    try { if (!profe) { location.hash = 'id=' + miId; } } catch (_) {}
+    $('#mi-id').innerHTML = 'Tu ID<b></b>'; $('#mi-id b').textContent = miId;
+    $('[data-codigo]', bienv).textContent = miId;
+    $('[data-nombre]', bienv).textContent = (miNombre.split(' ')[0] || miNombre);
+    $('#f-nombre').elements.nombre.value = miNombre;
+  }
+  function enviarRegistro(datos, form) {
+    var b = $('button', form), err = form.parentNode.querySelector('[data-error]');
+    b.disabled = true; err.textContent = '';
+    datos.v = yo;
+    fetch(API + '/registro', { method: 'POST', body: new URLSearchParams(datos) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.error || 'No se pudo.'); } return j; }); })
+      .then(function (j) { soy(j); paso('listo'); })
+      .catch(function (x) { err.textContent = x.message && x.message.length < 80 ? x.message : 'No se pudo. Intenta de nuevo.'; })
+      .then(function () { b.disabled = false; });
+  }
+  $('#f-nombre').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var n = this.elements.nombre.value.trim();
+    if (n.length < 2) { this.parentNode.querySelector('[data-error]').textContent = 'Escribe tu nombre.'; return; }
+    enviarRegistro({ nombre: n }, this);
+  });
+  $('#f-codigo').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var c = this.elements.codigo.value.trim().toUpperCase();
+    if (!/^[A-Z0-9]{4}$/.test(c)) { this.parentNode.querySelector('[data-error]').textContent = 'Son 4 letras o números.'; return; }
+    enviarRegistro({ codigo: c }, this);
+  });
+  $$('[data-ir]', bienv).forEach(function (b) { b.addEventListener('click', function () { paso(b.dataset.ir); }); });
+  $$('[data-cerrar]', bienv).forEach(function (b) { b.addEventListener('click', cerrar); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { cerrar(); } });
+  $('#mi-id').addEventListener('click', function () { abrir(); });
+  $('[data-linkedin]', bienv).addEventListener('click', function () {
+    var a = this, texto = 'Hola, soy ' + miNombre + '. Estuve en el Bootcamp AGENTIC del FABLAB (mi ID: ' + miId + ').';
+    try { if (navigator.clipboard) { navigator.clipboard.writeText(texto).catch(function () {}); } } catch (_) {}
+    a.textContent = 'Mensaje copiado: pégalo al conectar ↗';
+    setTimeout(function () { a.textContent = 'Agregarme en LinkedIn ↗'; }, 4000);
+  });
+  $('[data-copiar]', bienv).addEventListener('click', function () {
+    var b = this, texto = 'Hola, soy ' + miNombre + '. Estuve en el Bootcamp AGENTIC del FABLAB (mi ID: ' + miId + ').';
+    var listo = function () { b.textContent = 'Copiado ✓ Pégalo al conectar'; setTimeout(function () { b.textContent = 'Copiar mensaje para LinkedIn'; }, 2200); };
+    var aMano = function () {
+      var t = document.createElement('textarea'); t.value = texto; document.body.appendChild(t); t.select();
+      try { document.execCommand('copy'); } catch (_) {} t.remove(); listo();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).then(listo, aMano); } else { aMano(); }
+  });
+  function registro(e) {
+    document.body.classList.toggle('con-registro', !!e.registro);
+    linkedin = e.linkedin || null;
+    var a = $('[data-linkedin]', bienv);
+    if (linkedin) { a.href = linkedin; a.hidden = false; } else { a.hidden = true; }
+    if (!e.registro || e.profe || yaPregunte) { return; }
+    yaPregunte = true;
+    // Quien ya tiene su ID (recarga, otro día) lo recupera sin preguntar.
+    if (/^[A-Z0-9]{4}$/.test(guardadoId)) {
+      fetch(API + '/registro', { method: 'POST', body: new URLSearchParams({ v: yo, codigo: guardadoId }) })
+        .then(function (r) { if (!r.ok) { throw new Error(); } return r.json(); })
+        .then(soy).catch(function () { abrir('nombre'); });
+    } else { abrir('nombre'); }
+  }
+
+  // El QR en grande, para quien llega tarde. Se cierra con clic o Esc.
+  var qrGrande = $('#qr-grande');
+  $('#ver-qr').addEventListener('click', function () { qrGrande.hidden = false; });
+  // O pequeño y siempre visible en la esquina (se recuerda si el navegador deja).
+  var qrFijo = $('#qr-fijo');
+  function fijarQr(si) {
+    qrFijo.hidden = !si; guarda('qr-fijo', si ? '1' : '');
+    $('#ver-qr').setAttribute('aria-pressed', si ? 'true' : 'false');
+  }
+  fijarQr(lee('qr-fijo') === '1');
+  $('#fijar-qr').addEventListener('click', function () { fijarQr(true); });
+  $('#soltar-qr').addEventListener('click', function (e) { e.stopPropagation(); fijarQr(false); });
+  qrFijo.addEventListener('click', function () { qrGrande.hidden = false; });
+  qrGrande.addEventListener('click', function () { qrGrande.hidden = true; });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { qrGrande.hidden = true; } });
+
+  // Seguir a quien presenta: el profesor cuenta qué sección tiene en
+  // pantalla y los celulares pasan a ella cuando cambia.
+  var seguir = true, seccionVista = null, seccionEnviada = null, avisar = null;
+  function seccionActual() {
+    var h = barra.offsetHeight, mejor = null, area = 0;
+    $$('header.portada,section.agenda,section.bloque,section.autonomo').forEach(function (s) {
+      var r = s.getBoundingClientRect(), vis = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, h);
+      if (vis > area) { area = vis; mejor = s; }
+    });
+    return mejor && mejor.id;
+  }
+  window.addEventListener('scroll', function () {
+    if (!soyProfe) { return; }
+    clearTimeout(avisar);
+    avisar = setTimeout(function () {
+      var id = seccionActual();
+      if (id && id !== seccionEnviada) {
+        seccionEnviada = id;
+        pedir('/control', { profe: profe, v: yo, accion: 'seccion', seccion: id }).catch(function () { seccionEnviada = null; });
+      }
+    }, 600);
+  }, { passive: true });
+  function irA(id) {
+    var s = id && document.getElementById(id);
+    if (s && seccionActual() !== id) { s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  var botonSeguir = $('#seguir');
+  botonSeguir.addEventListener('click', function () {
+    seguir = !seguir;
+    botonSeguir.setAttribute('aria-pressed', seguir ? 'true' : 'false');
+    botonSeguir.textContent = seguir ? '● Siguiendo a quien presenta' : '○ Seguir a quien presenta';
+    if (seguir) { irA(seccionVista); }
+  });
+  function seguirSeccion(e) {
+    if (soyProfe || !e.seccion || e.seccion === seccionVista) { return; }
+    seccionVista = e.seccion;
+    if (seguir) { irA(e.seccion); }
+  }
+
+  sondear();
+  setInterval(sondear, 3000);
+  document.addEventListener('visibilitychange', sondear);
+
+  // El repaso se arma al llegar a su sección (y otra vez al volver).
+  var repaso = $('.repaso');
+  if (repaso && window.IntersectionObserver) {
+    repaso.classList.add('anima');
+    new IntersectionObserver(function (e) { repaso.classList.toggle('ver', e[0].isIntersecting); }, { threshold: 0.25 }).observe(repaso);
+  }
+
+  // Los ejemplos de cada vía: van dentro de la página y se descargan sin servidor.
+  // El JSON va al final de la página: se lee al hacer clic, no al cargar.
+  var ejemplos = null;
+  $$('.vp[data-archivo]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      // Quien presenta lo ve en una ventana (para no salirse); los demás lo descargan.
+      if (document.body.classList.contains('es-profe')) { verEjemplo(b.dataset.archivo); } else { bajarEjemplo(b.dataset.archivo); }
+      b.classList.add('bajado');
+    });
+  });
+  function ejemplo(nombre) {
+    ejemplos = ejemplos || JSON.parse(document.getElementById('ejemplos-vias').textContent);
+    var e = ejemplos[nombre], bin = atob(e.b), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) { bytes[i] = bin.charCodeAt(i); }
+    return { e: e, bytes: bytes };
+  }
+  function bajarEjemplo(nombre) {
+      var x = ejemplo(nombre), e = x.e, bytes = x.bytes;
+      var a = document.createElement('a');
+      a.download = nombre;
+      try { a.href = URL.createObjectURL(new Blob([bytes], { type: e.t })); } catch (_) { a.href = 'data:' + e.t + ';base64,' + e.b; }
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { if (a.href.indexOf('blob:') === 0) { URL.revokeObjectURL(a.href); } }, 4000);
+  }
+
+  // ---- La ventana para ver un ejemplo.
+  var vista = $('#vista'), vistaNombre = null;
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function leerCsv(t) {
+    var filas = [], fila = [], campo = '', entre = false;
+    for (var i = 0; i < t.length; i++) {
+      var c = t[i];
+      if (entre) { if (c === '"' && t[i + 1] === '"') { campo += '"'; i++; } else if (c === '"') { entre = false; } else { campo += c; } }
+      else if (c === '"') { entre = true; }
+      else if (c === ',') { fila.push(campo); campo = ''; }
+      else if (c === '\n') { fila.push(campo); filas.push(fila); fila = []; campo = ''; }
+      else if (c !== '\r') { campo += c; }
+    }
+    if (campo || fila.length) { fila.push(campo); filas.push(fila); }
+    return filas;
+  }
+  function tabla(filas, extra) {
+    var h = '<table><thead><tr>' + filas[0].map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    filas.slice(1).forEach(function (f, i) { h += '<tr' + (extra ? extra(f, i) : '') + '>' + f.map(function (c, j) { return '<td' + (f.formula && f.formula[j] ? ' class="fx"' : '') + '>' + esc(c) + '</td>'; }).join('') + '</tr>'; });
+    return h + '</tbody></table>';
+  }
+  function markdown(t) {
+    var h = '', filas = [];
+    function cierra() { if (filas.length) { h += tabla(filas); filas = []; } }
+    t.split('\n').forEach(function (l) {
+      if (/^\|/.test(l)) { if (!/^\|[\s|:-]+\|$/.test(l)) { filas.push(l.replace(/^\||\|$/g, '').split('|').map(function (c) { return c.trim(); })); } return; }
+      cierra();
+      var x = esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+      if (/^# /.test(l)) { h += '<h3>' + x.slice(2) + '</h3>'; } else if (/^## /.test(l)) { h += '<h4>' + x.slice(3) + '</h4>'; } else if (l.trim()) { h += '<p>' + x + '</p>'; }
+    });
+    cierra();
+    return h;
+  }
+  function codigo(t) {
+    // Los comentarios, en gris: lo que explica, aparte de lo que hace.
+    var enDoc = false;
+    return '<pre>' + t.split('\n').map(function (l) {
+      var s = l.trim(), cm = enDoc || /^(#|\/\/|\/\*|\*)/.test(s);
+      if (/^"{3}/.test(s)) { cm = true; if (!(s.length > 3 && /"{3}$/.test(s))) { enDoc = !enDoc; } }
+      return cm ? '<span class="cm">' + esc(l) + '</span>' : esc(l);
+    }).join('\n') + '</pre>';
+  }
+  function hoja(v) {
+    var hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    var filas = [v[0].concat(['Días que faltan', 'Urgente'])], urg = [], cuenta = {};
+    v.slice(1).forEach(function (f) {
+      f = f.slice(); f[5] = String(f[5] || '').slice(0, 10);
+      var dias = '', u = 'NO';
+      if (f[5]) { var d = new Date(f[5] + 'T00:00:00'); dias = Math.round((d - hoy) / 864e5); u = dias >= 0 && dias <= 3 ? 'SÍ' : 'NO'; }
+      var fila = [f[0].replace(/^(\d+)-(\d+)-(\d+)/, '$3/$2/$1'), f[1], f[2], f[3], f[4], f[5] ? f[5].replace(/^(\d+)-(\d+)-(\d+)$/, '$3/$2/$1') : '', f[6], dias, u];
+      fila.formula = { 7: 1, 8: 1 };
+      filas.push(fila); urg.push(u === 'SÍ'); cuenta[f[3]] = (cuenta[f[3]] || 0) + 1;
+    });
+    var resumen = [['Tipo', 'Cuántas']];
+    Object.keys(cuenta).forEach(function (k) { resumen.push([k, cuenta[k]]); });
+    resumen.push(['Urgentes (próximos 3 días)', urg.filter(Boolean).length]);
+    return '<div class="pest"><span>Respuestas</span><span>Resumen</span></div>'
+      + tabla(filas, function (f, i) { return urg[i] ? ' class="urgente"' : ''; })
+      + '<p>Las dos últimas columnas son fórmulas: se calculan contra la fecha de hoy. En rojo, lo que pide algo para los próximos 3 días.</p>'
+      + '<h4>Resumen</h4>' + tabla(resumen);
+  }
+  function verEjemplo(nombre) {
+    var x = ejemplo(nombre), t = /\.xlsx$/.test(nombre) ? '' : new TextDecoder('utf-8').decode(x.bytes).replace(/^\uFEFF/, '');
+    var ext = nombre.split('.').pop(), html, nota;
+    if (ext === 'xlsx') { html = hoja(x.e.v); nota = 'Hoja de cálculo · así se ve en Excel'; }
+    else if (ext === 'csv') { var f = leerCsv(t); html = tabla(f); nota = (f.length - 1) + ' filas · CSV'; }
+    else if (ext === 'md') { html = markdown(t); nota = 'Resultado del pedido'; }
+    else { html = codigo(t); nota = { py: 'Python', gs: 'Google Apps Script' }[ext] || 'Texto'; }
+    vistaNombre = nombre;
+    $('#vista-t').textContent = nombre; $('#vista-nota').textContent = nota;
+    $('#vista-cuerpo').innerHTML = html; $('#vista-cuerpo').scrollTop = 0;
+    vista.hidden = false;
+  }
+  $('#vista-bajar').addEventListener('click', function () { if (vistaNombre) { bajarEjemplo(vistaNombre); } });
+  vista.addEventListener('click', function (e) { if (e.target === vista || e.target.hasAttribute('data-cerrar-vista')) { vista.hidden = true; } });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { vista.hidden = true; } });
+
+  // El ciclo se dibuja etapa por etapa al llegar.
+  var ciclo = $('.ciclo');
+  if (ciclo && window.IntersectionObserver) {
+    ciclo.classList.add('anima');
+    new IntersectionObserver(function (e) { ciclo.classList.toggle('ver', e[0].isIntersecting); }, { threshold: 0.25 }).observe(ciclo);
+  }
+
+  // Las tres vías se arman al llegar a su sección.
+  var vias = $('.vias-zona');
+  if (vias && window.IntersectionObserver) {
+    vias.classList.add('anima');
+    new IntersectionObserver(function (e) { vias.classList.toggle('ver', e[0].isIntersecting); }, { threshold: 0.2 }).observe(vias);
+  }
+
+  // ---------------------------------------------------------- cronómetros
+  $$('.crono').forEach(function (c) {
+    var seg = +c.dataset.cuenta, cifra = $('.cifra', c), quedan = seg, reloj = null, cuantas = 0;
+    function mm(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+    function parar() { clearInterval(reloj); reloj = null; c.classList.remove('corre'); }
+    function ir() {
+      parar(); quedan = seg; cifra.textContent = mm(quedan); c.classList.remove('fin'); c.classList.add('corre');
+      var n = $('[data-crono=n]', c); if (n) { n.textContent = ++cuantas; }
+      var fin = Date.now() + seg * 1000;
+      reloj = setInterval(function () {
+        quedan = Math.max(0, Math.round((fin - Date.now()) / 1000));
+        cifra.textContent = mm(quedan);
+        if (!quedan) { parar(); c.classList.add('fin'); }
+      }, 250);
+    }
+    $('[data-crono=ir]', c).addEventListener('click', ir);
+    $('[data-crono=parar]', c).addEventListener('click', function () { parar(); c.classList.remove('fin'); quedan = seg; cifra.textContent = mm(seg); });
+  });
+
+  // ------------------------------------------------------------- casillas
+  $$('.check input').forEach(function (inp) {
+    inp.addEventListener('change', function () { inp.closest('.check').classList.toggle('ok', inp.checked); });
+  });
+
+  // ---- La plantilla de la bitácora, en una ventana.
+  var bitacoraV = $('#bitacora-v');
+  $('#ver-bitacora').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); bitacoraV.hidden = false; });
+  bitacoraV.addEventListener('click', function (e) { if (e.target === bitacoraV || e.target.hasAttribute('data-cerrar-bitacora')) { bitacoraV.hidden = true; } });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { bitacoraV.hidden = true; } });
+
+  // ---- Los retos: cada tarjeta abre su pedido, vacío o con datos de ejemplo.
+  var retoV = $('#reto-v'), retoN = null;
+  function pestaña(k) {
+    $$('[data-pest]', retoV).forEach(function (b) { b.setAttribute('aria-selected', b.dataset.pest === k ? 'true' : 'false'); });
+    var pre = $('#reto-pre');
+    pre.innerHTML = document.getElementById('reto-' + retoN + '-' + k).innerHTML;
+    $('#reto-lbl').textContent = k === 'vacio' ? 'Pedido para copiar' : 'Ejemplo: los correos del FabLab';
+    $('#reto-pie').textContent = k === 'vacio' ? 'Llena lo que está entre corchetes con lo de tu proyecto.' : 'Así queda con el ejemplo del bloque 1. En amarillo, lo que cambiaste.';
+    // El botón de copiar se arma una vez.
+    if (!$('.copiar', pre.parentNode)) { agregarCopiar(pre); }
+  }
+  $$('.reto[data-reto]').forEach(function (t) {
+    t.addEventListener('click', function () {
+      retoN = t.dataset.reto;
+      $('#reto-t').textContent = 'Reto ' + retoN + ' · ' + $('h4', t).textContent;
+      $('#reto-nivel').textContent = $('.n', t).textContent.split('·')[1] || '';
+      pestaña('vacio');
+      retoV.hidden = false;
+    });
+  });
+  $$('[data-pest]', retoV).forEach(function (b) { b.addEventListener('click', function () { pestaña(b.dataset.pest); }); });
+  retoV.addEventListener('click', function (e) { if (e.target === retoV || e.target.hasAttribute('data-cerrar-reto')) { retoV.hidden = true; } });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { retoV.hidden = true; } });
+
+  // ------------------------------------------------------- copiar pedidos
+  function agregarCopiar(pre) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'copiar'; b.textContent = 'Copiar';
+    b.addEventListener('click', function () {
+      var copia = pre.cloneNode(true);
+      $$('.c', copia).forEach(function (c) { c.remove(); });
+      // Lo de otra IA no se copia.
+      $$('[data-ia]', copia).forEach(function (s) { if (!s.matches('[data-ia~=' + document.body.className.match(/ia-(\w+)/)[1] + ']')) { s.remove(); } });
+      var texto = copia.textContent.replace(/[ \t]+$/gm, '').trim();
+      var listo = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar'; }, 1600); };
+      var aMano = function () {
+        var t = document.createElement('textarea'); t.value = texto; document.body.appendChild(t); t.select();
+        var ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+        b.textContent = ok ? 'Copiado ✓' : 'Selecciona y copia'; t.remove();
+        setTimeout(function () { b.textContent = 'Copiar'; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).then(listo, aMano); } else { aMano(); }
+    });
+    pre.parentNode.appendChild(b);
+  }
+  $$('.cmd pre').forEach(function (pre) { if (pre.id !== 'reto-pre') { agregarCopiar(pre); } });
+})();
+</script>
+<script>
+(function () {
+  // Mide la barra y marca las secciones más altas que la pantalla.
+  var barra = document.querySelector('.barra');
+  function medir() {
+    var h = barra.offsetHeight;
+    document.documentElement.style.setProperty('--barra', h + 'px');
+    document.querySelectorAll('header.portada,section.agenda,section.bloque,section.autonomo').forEach(function (s) {
+      s.classList.toggle('largo', s.scrollHeight > window.innerHeight - h + 40);
+    });
+  }
+  medir();
+  window.addEventListener('resize', medir);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(medir); }
+  if (window.ResizeObserver) { new ResizeObserver(function () { window.requestAnimationFrame(medir); }).observe(document.querySelector('main')); }
+
+  // Para presentar: → o AvPág, a la sección siguiente; ← o RePág, a la anterior.
+  function secciones() { return Array.prototype.slice.call(document.querySelectorAll('header.portada,section.agenda,section.bloque,section.autonomo')); }
+  window.addEventListener('keydown', function (e) {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) { return; }
+    if (document.querySelector('.vista:not([hidden]),.bienv:not([hidden])')) { return; }
+    var adelante = e.key === 'ArrowRight' || e.key === 'PageDown', atras = e.key === 'ArrowLeft' || e.key === 'PageUp';
+    if (!adelante && !atras) { return; }
+    e.preventDefault();
+    var h = barra.offsetHeight, ss = secciones(), i;
+    // La sección actual: la última cuyo inicio ya pasó bajo la barra.
+    for (i = ss.length - 1; i > 0 && ss[i].getBoundingClientRect().top > h + 4; i--) {}
+    var destino = adelante ? ss[Math.min(i + 1, ss.length - 1)] : (ss[i].getBoundingClientRect().top < h - 4 ? ss[i] : ss[Math.max(i - 1, 0)]);
+    destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+})();
+</script>
+<script>
+(function () {
+  // Cada nota «Para quien facilita» queda detrás de un ícono.
+  document.querySelectorAll('.facilita').forEach(function (f) {
+    var txt = document.createElement('div'); txt.className = 'facilita-txt';
+    while (f.firstChild) { txt.appendChild(f.firstChild); }
+    var ico = document.createElement('button'); ico.type = 'button'; ico.className = 'ico-f';
+    ico.textContent = '?'; ico.setAttribute('aria-label', 'Nota para quien facilita');
+    f.appendChild(ico); f.appendChild(txt);
+  });
+})();
+</script>
+<script type="application/json" id="ejemplos-vias">{"correos-ejemplo.txt": {"t": "text/plain;charset=utf-8", "b": "Q29ycmVvcyBxdWUgbGxlZ2Fyb24gYWwgRmFiTGFiIGVzdGEgc2VtYW5hIChlamVtcGxvIHBhcmEgbGEgdsOtYSBBKS4KQ8OzcGlhbG9zIHkgcMOpZ2Fsb3MgYWwgZmluYWwgZGVsIHBlZGlkby4KCi0tLQpEZTogTGF1cmEgR8OzbWV6CkFzdW50bzogQ29ydGUgbMOhc2VyIHBhcmEgbWFxdWV0YQpIb2xhLCDCv3B1ZWRvIHVzYXIgbGEgY29ydGFkb3JhIGzDoXNlciBtYcOxYW5hIGVuIGxhIHRhcmRlPyBFcyBwYXJhIGxhIG1hcXVldGEgZGUgQXJxdWl0ZWN0dXJhLiBUZW5nbyBlbCBhcmNoaXZvIGxpc3RvIGVuIERYRi4KCi0tLQpEZTogQW5kcsOpcyBQYXJkbwpBc3VudG86IFByZWNpbyBkZSBpbXByZXNpw7NuIDNECkJ1ZW5hcyB0YXJkZXMuIE5lY2VzaXRvIGltcHJpbWlyIDIwIHBpZXphcyBwZXF1ZcOxYXMgZW4gUExBICh1bm9zIDUgY20gY2FkYSB1bmEpLiDCv0N1w6FudG8gbWUgY29zdGFyw61hPwoKLS0tCkRlOiBDb2xlZ2lvIFNhbiBCYXJ0b2xvbcOpCkFzdW50bzogVmlzaXRhIGNvbiBlc3R1ZGlhbnRlcwpRdWVyZW1vcyBsbGV2YXIgdW4gZ3J1cG8gZGUgMjUgZXN0dWRpYW50ZXMgZGUgZ3JhZG8gMTAgYSBjb25vY2VyIGVsIGxhYm9yYXRvcmlvLiDCv1F1w6kgZMOtYXMgcmVjaWJlbiB2aXNpdGFzPwoKLS0tCkRlOiBDYW1pbGEgUm9qYXMKQXN1bnRvOiBSZXNlcnZhIGltcHJlc29yYSByZXNpbmEKUXVpc2llcmEgcmVzZXJ2YXIgbGEgaW1wcmVzb3JhIGRlIHJlc2luYSBwYXJhIGVsIHZpZXJuZXMgZGUgZXN0YSBzZW1hbmEsIGVzIHBhcmEgbGEgZW50cmVnYSBkZSBtaSBwcm95ZWN0byBkZSBncmFkby4gwqFFcyB1cmdlbnRlIQoKLS0tCkRlOiBGZWxpcGUgSGVycmVyYQpBc3VudG86IEN1cnNvcyBkZSBkaWNpZW1icmUKSG9sYSwgwr92YW4gYSB0ZW5lciBjdXJzb3MgZGUgZWxlY3Ryw7NuaWNhIG8gQXJkdWlubyBlbiBkaWNpZW1icmU/IMK/Q3XDoW50byBkdXJhbj8KCi0tLQpEZTogRXN0dWRpbyBOYXRpdm8KQXN1bnRvOiBDb3RpemFjacOzbiBjb3J0ZSBDTkMKU29tb3MgdW5hIGVtcHJlc2EgcGVxdWXDsWEgZGUgbXVlYmxlcy4gUXVlcmVtb3MgY290aXphciBlbCBjb3J0ZSBlbiBDTkMgZGUgMTAgbMOhbWluYXMgZGUgTURGIGRlIDE1IG1tIGNvbiB1biBkaXNlw7FvIHF1ZSBsZXMgZW52aWFtb3MuCg=="}, "pedido-clasificar.txt": {"t": "text/plain;charset=utf-8", "b": "VmFzIGEgY2xhc2lmaWNhciBjb3JyZW9zIHF1ZSBsbGVnYW4gYWwgRmFiTGFiIGRlIGxhIFVuaXZlcnNpZGFkLgoKUGFyYSBjYWRhIGNvcnJlbyBkaW1lOgotIEdydXBvOiBSRVNFUlZBIChxdWllcmUgdXNhciB1bmEgbcOhcXVpbmEpLCBDT1RJWkFDScOTTiAocGlkZSBlbCBwcmVjaW8KICBkZSB1biB0cmFiYWpvKSBvIElORk9STUFDScOTTiAoaG9yYXJpb3MsIGN1cnNvcywgdmlzaXRhcykuCi0gVXJnZW50ZTogU8ONIHNpIHBpZGUgYWxnbyBwYXJhIGhveSwgbWHDsWFuYSBvIGVzdGEgc2VtYW5hLCBvIHNpIGRpY2UKICBxdWUgZXMgdXJnZW50ZTsgc2kgbm8sIE5PLgotIFJlc3B1ZXN0YSBzdWdlcmlkYTogdW5hIGZyYXNlIGNvcnRhIHkgYW1hYmxlIHBhcmEgY29udGVzdGFybGUuCgpFbnRyw6lnYWxvIGNvbW8gdW5hIHRhYmxhIGNvbiBlc3RhcyBjb2x1bW5hczoKTi7CuiB8IFJlbWl0ZW50ZSB8IEdydXBvIHwgVXJnZW50ZSB8IFJlc3B1ZXN0YSBzdWdlcmlkYQoKUmVnbGFzOgotIFNpIHVuIGNvcnJlbyBubyBlbmNhamEgZW4gbmluZ8O6biBncnVwbywgZXNjcmliZSBSRVZJU0FSLiBObyBpbnZlbnRlcy4KLSBObyBhZ3JlZ3VlcyBleHBsaWNhY2lvbmVzIGFudGVzIG5pIGRlc3B1w6lzIGRlIGxhIHRhYmxhLgoKTG9zIGNvcnJlb3MgdmFuIGFiYWpvLCBzZXBhcmFkb3MgcG9yIC0tLS4KCltwZWdhIGFxdcOtIGxvcyBjb3JyZW9zXQo="}, "resultado.md": {"t": "text/markdown;charset=utf-8", "b": "IyBSZXN1bHRhZG8gZGVsIHBlZGlkbyAoZWplbXBsbykKCkFzw60gcmVzcG9uZGUgbGEgSUEgY3VhbmRvIGxlIHBlZ2FzIGVsIHBlZGlkbyBjb24gbG9zIHNlaXMgY29ycmVvcy4KQ29uIGVsIG1pc21vIHBlZGlkbywgbGEgcHLDs3hpbWEgc2VtYW5hIHNvbG8gY2FtYmlhcyBsb3MgY29ycmVvcy4KCnwgTi7CuiB8IFJlbWl0ZW50ZSB8IEdydXBvIHwgVXJnZW50ZSB8IFJlc3B1ZXN0YSBzdWdlcmlkYSB8CnwtLS18LS0tfC0tLXwtLS18LS0tfAp8IDEgfCBMYXVyYSBHw7NtZXogfCBSRVNFUlZBIHwgU8ONIHwgSG9sYSBMYXVyYSwgcmV2aXNhbW9zIGxhIGFnZW5kYSBkZSBsYSBjb3J0YWRvcmEgbMOhc2VyIHBhcmEgbWHDsWFuYSB5IHRlIGNvbmZpcm1hbW9zIGxhIGhvcmEuIHwKfCAyIHwgQW5kcsOpcyBQYXJkbyB8IENPVElaQUNJw5NOIHwgTk8gfCBIb2xhIEFuZHLDqXMsIGNvbiBndXN0byB0ZSBjb3RpemFtb3M6IMK/bm9zIGVudsOtYXMgZWwgYXJjaGl2byBTVEwgZGUgbGEgcGllemE/IHwKfCAzIHwgQ29sZWdpbyBTYW4gQmFydG9sb23DqSB8IElORk9STUFDScOTTiB8IE5PIHwgSG9sYSwgcmVjaWJpbW9zIHZpc2l0YXMgZ3VpYWRhcyBjb24gY2l0YSBwcmV2aWE7IHRlIGNvbXBhcnRpbW9zIGxhcyBmZWNoYXMgZGlzcG9uaWJsZXMuIHwKfCA0IHwgQ2FtaWxhIFJvamFzIHwgUkVTRVJWQSB8IFPDjSB8IEhvbGEgQ2FtaWxhLCByZXZpc2Ftb3MgeWEgbGEgZGlzcG9uaWJpbGlkYWQgZGUgbGEgaW1wcmVzb3JhIGRlIHJlc2luYSBwYXJhIGVsIHZpZXJuZXMuIHwKfCA1IHwgRmVsaXBlIEhlcnJlcmEgfCBJTkZPUk1BQ0nDk04gfCBOTyB8IEhvbGEgRmVsaXBlLCB0ZSBlbnZpYW1vcyBsYSBwcm9ncmFtYWNpw7NuIGRlIGN1cnNvcyBkZSBkaWNpZW1icmUgYXBlbmFzIHNlIHB1YmxpcXVlLiB8CnwgNiB8IEVzdHVkaW8gTmF0aXZvIHwgQ09USVpBQ0nDk04gfCBOTyB8IEhvbGEsIHBhcmEgY290aXphciBlbCBjb3J0ZSBlbiBDTkMgbmVjZXNpdGFtb3MgZWwgZGlzZcOxbyBlbiBEWEYgeSBlbCBuw7ptZXJvIGRlIHBpZXphcy4gfAoKKipSZXN1bWVuOioqIDIgcmVzZXJ2YXMgKGxhcyAyIHVyZ2VudGVzKSwgMiBjb3RpemFjaW9uZXMsIDIgZGUgaW5mb3JtYWNpw7NuLgo="}, "correos.csv": {"t": "text/csv;charset=utf-8", "b": "77u/ZmVjaGEscmVtaXRlbnRlLGFzdW50byxtZW5zYWplCjIwMjYtMTEtMjMsTGF1cmEgR8OzbWV6LENvcnRlIGzDoXNlciBwYXJhIG1hcXVldGEsIsK/UHVlZG8gdXNhciBsYSBjb3J0YWRvcmEgbMOhc2VyIG1hw7FhbmEgZW4gbGEgdGFyZGU/IEVzIHBhcmEgbGEgbWFxdWV0YSBkZSBBcnF1aXRlY3R1cmEuIgoyMDI2LTExLTIzLEFuZHLDqXMgUGFyZG8sUHJlY2lvIGRlIGltcHJlc2nDs24gM0QsIk5lY2VzaXRvIGltcHJpbWlyIDIwIHBpZXphcyBwZXF1ZcOxYXMgZW4gUExBLiDCv0N1w6FudG8gbWUgY29zdGFyw61hPyIKMjAyNi0xMS0yMyxDb2xlZ2lvIFNhbiBCYXJ0b2xvbcOpLFZpc2l0YSBjb24gZXN0dWRpYW50ZXMsIlF1ZXJlbW9zIGxsZXZhciAyNSBlc3R1ZGlhbnRlcyBhIGNvbm9jZXIgZWwgbGFib3JhdG9yaW8uIMK/UXXDqSBkw61hcyByZWNpYmVuIHZpc2l0YXM/IgoyMDI2LTExLTI0LENhbWlsYSBSb2phcyxSZXNlcnZhIGltcHJlc29yYSByZXNpbmEsIlF1aXNpZXJhIHJlc2VydmFyIGxhIGltcHJlc29yYSBkZSByZXNpbmEgcGFyYSBlbCB2aWVybmVzIGRlIGVzdGEgc2VtYW5hLiDCoUVzIHVyZ2VudGUhIgoyMDI2LTExLTI0LEZlbGlwZSBIZXJyZXJhLEN1cnNvcyBkZSBkaWNpZW1icmUsIsK/VmFuIGEgdGVuZXIgY3Vyc29zIGRlIGVsZWN0csOzbmljYSBvIEFyZHVpbm8gZW4gZGljaWVtYnJlPyIKMjAyNi0xMS0yNCxFc3R1ZGlvIE5hdGl2byxDb3RpemFjacOzbiBjb3J0ZSBDTkMsIlF1ZXJlbW9zIGNvdGl6YXIgZWwgY29ydGUgZW4gQ05DIGRlIDEwIGzDoW1pbmFzIGRlIE1ERiBkZSAxNSBtbS4iCjIwMjYtMTEtMjUsU29mw61hIE1lasOtYSxIb3JhcmlvIGRlIGRpY2llbWJyZSwiwr9IYXN0YSBxdcOpIGZlY2hhIGFicmUgZWwgbGFib3JhdG9yaW8gZW4gZGljaWVtYnJlPyIKMjAyNi0xMS0yNSxKdWFuIEVzdGViYW4gUnVpeixVc2FyIGxhIENOQyBob3ksIsK/SGF5IHR1cm5vIGxpYnJlIGVuIGxhIENOQyBob3kgYSBsYXMgND8gTmVjZXNpdG8gdGVybWluYXIgdW5hIHBpZXphLiIKMjAyNi0xMS0yNSxBbmEgTWFyw61hIFRvcnJlcyxWYWxvciBkZSBncmFiYWRvIGzDoXNlciwiwr9RdcOpIHByZWNpbyB0aWVuZSBncmFiYXIgNTAgbGxhdmVyb3MgZGUgbWFkZXJhIGNvbiBsw6FzZXI/IgoyMDI2LTExLTI1LFBlZHJvIENhc3RpbGxvLEZlbGljaXRhY2lvbmVzLCJTb2xvIHF1ZXLDrWEgYWdyYWRlY2VybGVzIHBvciBsYSBheXVkYSBkZSBsYSBzZW1hbmEgcGFzYWRhLiIK"}, "clasificar.py": {"t": "text/x-python;charset=utf-8", "b": "IiIiCkNsYXNpZmljYSBsb3MgY29ycmVvcyBkZWwgRmFiTGFiOiBSRVNFUlZBLCBDT1RJWkFDScOTTiBvIElORk9STUFDScOTTiwKeSBtYXJjYSBsb3MgdXJnZW50ZXMuCgpBc8OtIGxvIGVzY3JpYmnDsyBsYSBJQSBkZWwgZWRpdG9yIGNvbiBlc3RlIHBlZGlkbzoKICDCq0VzY3JpYmUgdW4gc2NyaXB0IGVuIFB5dGhvbiwgc2luIGluc3RhbGFyIG5hZGEsIHF1ZSBsZWEgY29ycmVvcy5jc3YsCiAgIHBvbmdhIGEgY2FkYSBjb3JyZW8gdW4gZ3J1cG8gKFJFU0VSVkEsIENPVElaQUNJw5NOIG8gSU5GT1JNQUNJw5NOKSB5CiAgIHVuYSBtYXJjYSBkZSB1cmdlbnRlLCB5IGd1YXJkZSBjb3JyZW9zLWNsYXNpZmljYWRvcy5jc3YuIFNpIG5vIGVuY2FqYQogICBlbiBuaW5nw7puIGdydXBvLCBxdWUgZGlnYSBSRVZJU0FSLiBNdcOpc3RyYW1lIGVsIHBsYW4gYW50ZXMgZGUgZXNjcmliaXJsby7CuwoKUGFyYSB1c2FybG86ICBweXRob24gY2xhc2lmaWNhci5weQpMZWUgY29ycmVvcy5jc3YgKGVuIGxhIG1pc21hIGNhcnBldGEpIHkgZXNjcmliZSBjb3JyZW9zLWNsYXNpZmljYWRvcy5jc3YuCgpMYXMgcmVnbGFzIHNvbiBwYWxhYnJhcyBjbGF2ZTogc2ltcGxlLCByw6FwaWRvIHkgc2luIGNvc3RvLiBFbCBqdWV2ZXMKY2FtYmlhbW9zIGVzdGFzIHJlZ2xhcyBwb3IgdW5hIGxsYW1hZGEgYSBsYSBJQSBwb3IgQVBJLgoiIiIKaW1wb3J0IGNzdgppbXBvcnQgc3lzCmZyb20gY29sbGVjdGlvbnMgaW1wb3J0IENvdW50ZXIKZnJvbSBwYXRobGliIGltcG9ydCBQYXRoCgpDQVJQRVRBID0gUGF0aChfX2ZpbGVfXykucGFyZW50CgojIFBhbGFicmFzIHF1ZSBkZWxhdGFuIGNhZGEgZ3J1cG8gKGVuIG1pbsO6c2N1bGFzLCBzaW4gdGlsZGVzIG5pIGXDsWVzKS4KR1JVUE9TID0gewogICAgIlJFU0VSVkEiOiBbInJlc2VydmFyIiwgInJlc2VydmEiLCAidXNhciBsYSIsICJ0dXJubyIsICJwdWVkbyB1c2FyIl0sCiAgICAiQ09USVpBQ0nDk04iOiBbImNvdGl6YXIiLCAiY290aXphY2lvbiIsICJwcmVjaW8iLCAiY3VhbnRvIG1lIGNvc3RhcmlhIiwgInZhbG9yIl0sCiAgICAiSU5GT1JNQUNJw5NOIjogWyJob3JhcmlvIiwgInZpc2l0YSIsICJjdXJzb3MiLCAicXVlIGRpYXMiLCAiaGFzdGEgcXVlIGZlY2hhIl0sCn0KVVJHRU5URSA9IFsidXJnZW50ZSIsICJob3kiLCAibWFuYW5hIiwgImVzdGEgc2VtYW5hIl0KCgpkZWYgc2luX3RpbGRlcyh0ZXh0byk6CiAgICByZXR1cm4gdGV4dG8ubG93ZXIoKS50cmFuc2xhdGUoc3RyLm1ha2V0cmFucygiw6HDqcOtw7PDusO8w7EiLCAiYWVpb3V1biIpKQoKCmRlZiBjbGFzaWZpY2FyKHRleHRvKToKICAgIHQgPSBzaW5fdGlsZGVzKHRleHRvKQogICAgZm9yIGdydXBvLCBwYWxhYnJhcyBpbiBHUlVQT1MuaXRlbXMoKToKICAgICAgICBpZiBhbnkocCBpbiB0IGZvciBwIGluIHBhbGFicmFzKToKICAgICAgICAgICAgcmV0dXJuIGdydXBvCiAgICByZXR1cm4gIlJFVklTQVIiCgoKZGVmIGVzX3VyZ2VudGUodGV4dG8pOgogICAgdCA9IHNpbl90aWxkZXModGV4dG8pCiAgICByZXR1cm4gIlPDjSIgaWYgYW55KHAgaW4gdCBmb3IgcCBpbiBVUkdFTlRFKSBlbHNlICJOTyIKCgpkZWYgbWFpbigpOgogICAgIyBMYSBjb25zb2xhIGRlIFdpbmRvd3Mgbm8gc2llbXByZSBtdWVzdHJhIHRpbGRlczogcXVlIG5vIHNlIGNhaWdhIHBvciBlc28uCiAgICBzeXMuc3Rkb3V0LnJlY29uZmlndXJlKGVycm9ycz0icmVwbGFjZSIpCgogICAgd2l0aCBvcGVuKENBUlBFVEEgLyAiY29ycmVvcy5jc3YiLCBlbmNvZGluZz0idXRmLTgtc2lnIikgYXMgZjoKICAgICAgICBjb3JyZW9zID0gbGlzdChjc3YuRGljdFJlYWRlcihmKSkKCiAgICBmb3IgYyBpbiBjb3JyZW9zOgogICAgICAgIHRleHRvID0gY1siYXN1bnRvIl0gKyAiICIgKyBjWyJtZW5zYWplIl0KICAgICAgICBjWyJncnVwbyJdID0gY2xhc2lmaWNhcih0ZXh0bykKICAgICAgICBjWyJ1cmdlbnRlIl0gPSBlc191cmdlbnRlKHRleHRvKQoKICAgIHdpdGggb3BlbihDQVJQRVRBIC8gImNvcnJlb3MtY2xhc2lmaWNhZG9zLmNzdiIsICJ3IiwgZW5jb2Rpbmc9InV0Zi04LXNpZyIsIG5ld2xpbmU9IiIpIGFzIGY6ICAjIHV0Zi04LXNpZzogRXhjZWwgbG8gYWJyZSBjb24gdGlsZGVzCiAgICAgICAgY2FtcG9zID0gWyJmZWNoYSIsICJyZW1pdGVudGUiLCAiYXN1bnRvIiwgImdydXBvIiwgInVyZ2VudGUiXQogICAgICAgIHcgPSBjc3YuRGljdFdyaXRlcihmLCBmaWVsZG5hbWVzPWNhbXBvcywgZXh0cmFzYWN0aW9uPSJpZ25vcmUiKQogICAgICAgIHcud3JpdGVoZWFkZXIoKQogICAgICAgIHcud3JpdGVyb3dzKGNvcnJlb3MpCgogICAgY3VlbnRhID0gQ291bnRlcihjWyJncnVwbyJdIGZvciBjIGluIGNvcnJlb3MpCiAgICB1cmdlbnRlcyA9IHN1bShjWyJ1cmdlbnRlIl0gPT0gIlPDjSIgZm9yIGMgaW4gY29ycmVvcykKICAgIHByaW50KGYie2xlbihjb3JyZW9zKX0gY29ycmVvcyBjbGFzaWZpY2Fkb3MgLT4gY29ycmVvcy1jbGFzaWZpY2Fkb3MuY3N2IikKICAgIGZvciBncnVwbywgbiBpbiBjdWVudGEubW9zdF9jb21tb24oKToKICAgICAgICBwcmludChmIiAge2dydXBvOjEyfSB7bn0iKQogICAgcHJpbnQoZiIgIFVyZ2VudGVzICAgICB7dXJnZW50ZXN9IikKCgppZiBfX25hbWVfXyA9PSAiX19tYWluX18iOgogICAgbWFpbigpCg=="}, "correos-clasificados.csv": {"t": "text/csv;charset=utf-8", "b": "77u/ZmVjaGEscmVtaXRlbnRlLGFzdW50byxncnVwbyx1cmdlbnRlDQoyMDI2LTExLTIzLExhdXJhIEfDs21leixDb3J0ZSBsw6FzZXIgcGFyYSBtYXF1ZXRhLFJFU0VSVkEsU8ONDQoyMDI2LTExLTIzLEFuZHLDqXMgUGFyZG8sUHJlY2lvIGRlIGltcHJlc2nDs24gM0QsQ09USVpBQ0nDk04sTk8NCjIwMjYtMTEtMjMsQ29sZWdpbyBTYW4gQmFydG9sb23DqSxWaXNpdGEgY29uIGVzdHVkaWFudGVzLElORk9STUFDScOTTixOTw0KMjAyNi0xMS0yNCxDYW1pbGEgUm9qYXMsUmVzZXJ2YSBpbXByZXNvcmEgcmVzaW5hLFJFU0VSVkEsU8ONDQoyMDI2LTExLTI0LEZlbGlwZSBIZXJyZXJhLEN1cnNvcyBkZSBkaWNpZW1icmUsSU5GT1JNQUNJw5NOLE5PDQoyMDI2LTExLTI0LEVzdHVkaW8gTmF0aXZvLENvdGl6YWNpw7NuIGNvcnRlIENOQyxDT1RJWkFDScOTTixOTw0KMjAyNi0xMS0yNSxTb2bDrWEgTWVqw61hLEhvcmFyaW8gZGUgZGljaWVtYnJlLElORk9STUFDScOTTixOTw0KMjAyNi0xMS0yNSxKdWFuIEVzdGViYW4gUnVpeixVc2FyIGxhIENOQyBob3ksUkVTRVJWQSxTw40NCjIwMjYtMTEtMjUsQW5hIE1hcsOtYSBUb3JyZXMsVmFsb3IgZGUgZ3JhYmFkbyBsw6FzZXIsQ09USVpBQ0nDk04sTk8NCjIwMjYtMTEtMjUsUGVkcm8gQ2FzdGlsbG8sRmVsaWNpdGFjaW9uZXMsUkVWSVNBUixOTw0K"}, "formulario.txt": {"t": "text/plain;charset=utf-8", "b": "Rk9STVVMQVJJTyBERSBTT0xJQ0lUVURFUyBERUwgRkFCTEFCIChlamVtcGxvIHBhcmEgbGEgdsOtYSBDKQoKQ3LDqWFsbyBlbiBHb29nbGUgRm9ybXMgbyBNaWNyb3NvZnQgRm9ybXMgY29uIGVzdG9zIGNhbXBvcy4KTGEgaWRlYTogcXVlIGxhIHBlcnNvbmEgY2xhc2lmaXF1ZSBzdSBzb2xpY2l0dWQgYWwgZXNjcmliaXJsYS4KQXPDrSBubyBoYXkgcXVlIGxlZXIgeSBvcmRlbmFyIGNvcnJlb3MgZGVzcHXDqXM6IHNpbiBJQSBlbiBlc3RlIHBhc28uCgoxLiBOb21icmUgICAgICAgICAgICAgICAgICAgICBSZXNwdWVzdGEgY29ydGEgwrcgb2JsaWdhdG9yaWEKMi4gQ29ycmVvICAgICAgICAgICAgICAgICAgICAgUmVzcHVlc3RhIGNvcnRhIMK3IG9ibGlnYXRvcmlhIMK3IHZhbGlkYXIgY29ycmVvCjMuIFRpcG8gZGUgc29saWNpdHVkICAgICAgICAgIExpc3RhIGRlc3BsZWdhYmxlIMK3IG9ibGlnYXRvcmlhCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLSBSZXNlcnZhIGRlIG3DoXF1aW5hCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLSBDb3RpemFjacOzbgogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC0gSW5mb3JtYWNpw7NuIChob3JhcmlvcywgY3Vyc29zLCB2aXNpdGFzKQo0LiBNw6FxdWluYSAgICAgICAgICAgICAgICAgICAgTGlzdGEgZGVzcGxlZ2FibGUgwrcgb3BjaW9uYWwKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAtIENvcnRhZG9yYSBsw6FzZXIKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAtIEltcHJlc29yYSAzRCAoZmlsYW1lbnRvKQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC0gSW1wcmVzb3JhIDNEIChyZXNpbmEpCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgLSBDTkMKICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAtIE90cmEgLyBubyBzw6kKNS4gRmVjaGEgZGVzZWFkYSAgICAgICAgICAgICAgRmVjaGEgwrcgb3BjaW9uYWwKNi4gQ3XDqW50YW5vcyBxdcOpIG5lY2VzaXRhcyAgICBQw6FycmFmbyDCtyBvYmxpZ2F0b3JpYQoKRGVzcHXDqXM6Ci0gQ29uZWN0YSBsYXMgcmVzcHVlc3RhcyBhIHVuYSBob2phIGRlIGPDoWxjdWxvIChHb29nbGUgRm9ybXM6IHBlc3Rhw7FhCiAgwqtSZXNwdWVzdGFzwrsg4oaSIMKrVmluY3VsYXIgY29uIEhvamFzIGRlIGPDoWxjdWxvwrspLgotIExhIGhvamEgY3VlbnRhLCBvcmRlbmEgeSBtYXJjYSBsbyB1cmdlbnRlIGNvbiBmw7NybXVsYXMgKHZlciBjb25zdWx0YXMueGxzeCkuCi0gRWwgYXZpc28gKGF2aXNvLmdzKSB0ZSBlc2NyaWJlIGN1YW5kbyBsbGVnYSBhbGdvIHVyZ2VudGUuCg=="}, "consultas.xlsx": {"t": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "b": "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", "v": [["Marca temporal", "Nombre", "Correo", "Tipo de solicitud", "M\u00e1quina", "Fecha deseada", "Cu\u00e9ntanos qu\u00e9 necesitas"], ["2026-11-23 09:12", "Laura G\u00f3mez", "laura@ejemplo.com", "Reserva de m\u00e1quina", "Cortadora l\u00e1ser", "2026-11-26 00:00", "Maqueta de Arquitectura, archivo en DXF"], ["2026-11-23 11:40", "Andr\u00e9s Pardo", "andres@ejemplo.com", "Cotizaci\u00f3n", "Impresora 3D (filamento)", "", "20 piezas peque\u00f1as en PLA"], ["2026-11-23 15:05", "Colegio San Bartolom\u00e9", "colegio@ejemplo.com", "Informaci\u00f3n (horarios, cursos, visitas)", "Otra / no s\u00e9", "2026-12-10 00:00", "Visita con 25 estudiantes de grado 10"], ["2026-11-24 08:30", "Camila Rojas", "camila@ejemplo.com", "Reserva de m\u00e1quina", "Impresora 3D (resina)", "2026-11-27 00:00", "Entrega del proyecto de grado"], ["2026-11-24 10:02", "Felipe Herrera", "felipe@ejemplo.com", "Informaci\u00f3n (horarios, cursos, visitas)", "Otra / no s\u00e9", "", "Cursos de electr\u00f3nica o Arduino en diciembre"], ["2026-11-24 16:48", "Estudio Nativo", "estudio@ejemplo.com", "Cotizaci\u00f3n", "CNC", "2026-12-05 00:00", "10 l\u00e1minas de MDF de 15 mm"], ["2026-11-25 09:15", "Juan Esteban Ruiz", "juan@ejemplo.com", "Reserva de m\u00e1quina", "CNC", "2026-11-25 00:00", "Terminar una pieza hoy a las 4"], ["2026-11-25 12:20", "Ana Mar\u00eda Torres", "ana@ejemplo.com", "Cotizaci\u00f3n", "Cortadora l\u00e1ser", "2026-12-02 00:00", "Grabar 50 llaveros de madera"]]}, "aviso.gs": {"t": "text/javascript;charset=utf-8", "b": "LyoqCiAqIEF2aXNvIGRlIHNvbGljaXR1ZGVzIHVyZ2VudGVzIChlamVtcGxvIHBhcmEgbGEgdsOtYSBDKS4KICoKICogR29vZ2xlIEFwcHMgU2NyaXB0OiB0ZSBlbnbDrWEgdW4gY29ycmVvIGN1YW5kbyBhbGd1aWVuIGxsZW5hIGVsCiAqIGZvcm11bGFyaW8gcGlkaWVuZG8gYWxnbyBwYXJhIGxvcyBwcsOzeGltb3MgMyBkw61hcy4KICoKICogQ8OzbW8gaW5zdGFsYXJsbzoKICogIDEuIEFicmUgbGEgaG9qYSBkZSByZXNwdWVzdGFzIGRlbCBmb3JtdWxhcmlvLgogKiAgMi4gRXh0ZW5zaW9uZXMg4oaSIEFwcHMgU2NyaXB0LiBQZWdhIGVzdGUgY8OzZGlnbyB5IGd1YXJkYS4KICogIDMuIENhbWJpYSBDT1JSRU9fREVMX0xBQiBwb3IgZWwgY29ycmVvIHF1ZSBkZWJlIHJlY2liaXIgZWwgYXZpc28uCiAqICA0LiBBY3RpdmFkb3JlcyAoZWwgcmVsb2opIOKGkiBBw7FhZGlyIGFjdGl2YWRvcjoKICogICAgICAgZnVuY2nDs246IGFsUmVzcG9uZGVyIMK3IGV2ZW50bzogwqtBbCBlbnZpYXIgZWwgZm9ybXVsYXJpb8K7LgogKiAgNS4gQWNlcHRhIGxvcyBwZXJtaXNvcyBsYSBwcmltZXJhIHZlei4KICovCmNvbnN0IENPUlJFT19ERUxfTEFCID0gJ3R1LWNvcnJlb0BlamVtcGxvLmNvbSc7CmNvbnN0IERJQVNfVVJHRU5URSA9IDM7CgpmdW5jdGlvbiBhbFJlc3BvbmRlcihlKSB7CiAgY29uc3QgciA9IGUubmFtZWRWYWx1ZXM7IC8vIGxhcyByZXNwdWVzdGFzLCBwb3IgZWwgdMOtdHVsbyBkZSBjYWRhIHByZWd1bnRhCiAgY29uc3QgdmFsb3IgPSAoY2FtcG8pID0+IChyW2NhbXBvXSAmJiByW2NhbXBvXVswXSkgfHwgJyc7CgogIGNvbnN0IHRpcG8gPSB2YWxvcignVGlwbyBkZSBzb2xpY2l0dWQnKTsKICBjb25zdCBmZWNoYSA9IHZhbG9yKCdGZWNoYSBkZXNlYWRhJyk7CiAgY29uc3QgZmFsdGFuID0gZmVjaGEgPyBNYXRoLmNlaWwoKG5ldyBEYXRlKGZlY2hhKSAtIG5ldyBEYXRlKCkpIC8gODY0MDAwMDApIDogbnVsbDsKICBjb25zdCB1cmdlbnRlID0gZmFsdGFuICE9PSBudWxsICYmIGZhbHRhbiA8PSBESUFTX1VSR0VOVEU7CgogIGlmICghdXJnZW50ZSkgewogICAgcmV0dXJuOyAvLyBsbyBkZW3DoXMgc2UgcmV2aXNhIGVuIGxhIGhvamEsIHNpbiBpbnRlcnJ1bXBpciBhIG5hZGllCiAgfQoKICBNYWlsQXBwLnNlbmRFbWFpbCh7CiAgICB0bzogQ09SUkVPX0RFTF9MQUIsCiAgICBzdWJqZWN0OiAnVXJnZW50ZSBlbiBlbCBGYWJMYWI6ICcgKyB0aXBvICsgJyBwYXJhICcgKyBmZWNoYSwKICAgIGJvZHk6IFsKICAgICAgJ0xsZWfDsyB1bmEgc29saWNpdHVkIHBhcmEgZGVudHJvIGRlICcgKyBmYWx0YW4gKyAnIGTDrWEocykuJywKICAgICAgJycsCiAgICAgICdOb21icmU6ICAnICsgdmFsb3IoJ05vbWJyZScpLAogICAgICAnQ29ycmVvOiAgJyArIHZhbG9yKCdDb3JyZW8nKSwKICAgICAgJ03DoXF1aW5hOiAnICsgdmFsb3IoJ03DoXF1aW5hJyksCiAgICAgICdEZXRhbGxlOiAnICsgdmFsb3IoJ0N1w6ludGFub3MgcXXDqSBuZWNlc2l0YXMnKSwKICAgIF0uam9pbignXG4nKSwKICB9KTsKfQo="}}</script>
+</body>
+</html>

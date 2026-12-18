@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Día 1 · Bootcamp AGENTIC</title>
+<meta name="description" content="Sesión 01 del Bootcamp AGENTIC: del chat a trabajar con la IA en el editor. Reconocer el problema y consolidar el objetivo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0E1513; --bg2:#141D1A; --card:#18231F; --rule:#2A3832; --ink:#ECF1EE; --soft:#B7C4BE; --muted:#83948C;
+    --accent:#5CE0B8; --accent2:#FF7A3D; --warn:#F4C14B; --ok:#5CE0B8; --bad:#FF6B6B; --code:#0A100E;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;scroll-padding-top:calc(var(--barra,3.3rem) + .5rem)}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif}
+  a{color:var(--accent)}
+  code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,Consolas,monospace}
+  .wrap{max-width:62rem;margin:0 auto;padding:0 1.2rem}
+
+  /* IA y nivel, como en «Prepárate» */
+  [data-ia]{display:none}
+  body.ia-claude [data-ia~=claude], body.ia-gemini [data-ia~=gemini], body.ia-gpt [data-ia~=gpt]{display:block}
+  body.ia-claude span[data-ia~=claude], body.ia-gemini span[data-ia~=gemini], body.ia-gpt span[data-ia~=gpt]{display:inline}
+
+  /* barra */
+  .barra{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+  .barra .wrap{display:flex;gap:.6rem 1rem;align-items:center;justify-content:space-between;padding-top:.55rem;padding-bottom:.55rem;flex-wrap:wrap}
+  .marca{font-weight:800;letter-spacing:.04em;font-size:.9rem;white-space:nowrap}
+  .marca b{color:var(--accent2)}
+  .so{display:inline-flex;border:1px solid var(--rule);border-radius:99px;overflow:hidden}
+  .so button{background:none;border:0;color:var(--soft);padding:.35rem .85rem;font:600 .82rem Inter,sans-serif;cursor:pointer}
+  .so button[aria-pressed=true]{background:var(--accent);color:#06231A}
+  .reloj{flex:1 1 16rem;max-width:26rem;min-width:13rem}
+  .reloj .txt{font-size:.75rem;color:var(--muted);display:flex;justify-content:space-between;gap:.6rem}
+  .reloj .txt b{color:var(--ink);font-weight:600}
+  .pista{position:relative;height:8px;background:var(--rule);border-radius:9px;margin-top:.25rem}
+  .pista .lleno{position:absolute;inset:0 auto 0 0;width:0;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--warn));transition:width .4s}
+  .pista .ahora{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 2px var(--bg);transition:left .4s}
+  .pista .corte{position:absolute;top:0;bottom:0;width:2px;background:var(--bg)}
+  .ritmo{font-weight:700}
+  .ritmo.bien{color:var(--accent)} .ritmo.tarde{color:var(--bad)} .ritmo.antes{color:var(--warn)}
+
+  /* portada */
+  header.portada{padding:4rem 0 2.6rem;border-bottom:1px solid var(--rule);
+    background:radial-gradient(60rem 30rem at 85% -10%,color-mix(in srgb,var(--accent) 18%,transparent),transparent),
+               radial-gradient(40rem 25rem at -10% 110%,color-mix(in srgb,var(--accent2) 14%,transparent),transparent)}
+  .kicker{font:600 .78rem "JetBrains Mono",monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--accent2)}
+  h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1.02;margin:.6rem 0 1rem;letter-spacing:-.03em;font-weight:800}
+  h1 span{color:var(--accent)}
+  .lead{font-size:1.15rem;color:var(--soft);max-width:46rem}
+  .datos{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.6rem}
+  .dato{border:1px solid var(--rule);background:var(--card);border-radius:10px;padding:.55rem .9rem;font-size:.9rem}
+  .dato b{display:block;font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+  .nivel-tit{margin:2rem 0 .7rem;font-weight:600}
+  .nivel{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem;max-width:46rem}
+  .nivel button{position:relative;text-align:left;background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:1rem 3rem 1rem 1.2rem;color:var(--ink);cursor:pointer;font:inherit}
+  .nivel button:hover{border-color:var(--accent)}
+  .nivel button::before{content:"";position:absolute;top:1.1rem;right:1.1rem;width:1.1rem;height:1.1rem;border-radius:50%;border:2px solid var(--muted)}
+  .nivel button[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+  .nivel button[aria-pressed=true]::before{border:4px solid var(--accent);background:#06231A}
+  .nivel .t{display:block;font-weight:800;font-size:1.15rem}
+  .nivel .s{display:block;color:var(--soft);font-size:.9rem;margin-top:.25rem;line-height:1.45}
+
+  /* los tres días */
+  .dias{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;margin:1.6rem 0 0}
+  .dia{border:1px solid var(--rule);border-radius:12px;padding:.9rem 1rem;background:var(--bg2);color:var(--soft);font-size:.9rem}
+  .dia .n{font:600 .72rem "JetBrains Mono",monospace;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .dia .t{display:block;color:var(--ink);font-weight:700;font-size:1.05rem;margin:.15rem 0 .2rem}
+  .dia.hoy{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg2))}
+  .dia.hoy .n{color:var(--accent)} .dia.hoy .n::after{content:" · hoy"}
+
+  /* agenda */
+  section.agenda{padding:3rem 0 2.5rem;border-bottom:1px solid var(--rule)}
+  .mando{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1.2rem 0}
+  .boton{display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;border:1px solid var(--rule);border-radius:99px;padding:.5rem 1.05rem;
+    background:var(--bg2);color:var(--ink);font:600 .88rem Inter,sans-serif;text-decoration:none}
+  .boton:hover{border-color:var(--accent)}
+  .boton.pri{background:var(--accent);border-color:var(--accent);color:#06231A}
+  .boton.chico{padding:.3rem .75rem;font-size:.8rem}
+  .tabla{width:100%;border-collapse:collapse;font-size:.92rem}
+  .tabla th{font:600 .68rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:.5rem .5rem;border-bottom:1px solid var(--rule)}
+  .tabla td{padding:.55rem .5rem;border-bottom:1px solid color-mix(in srgb,var(--rule) 60%,transparent);vertical-align:middle}
+  .tabla td.h{font-family:"JetBrains Mono",monospace;color:var(--soft);white-space:nowrap}
+  .tabla td a{color:var(--ink);text-decoration:none;font-weight:600} .tabla td a:hover{color:var(--accent)}
+  .tabla input{width:3.6rem;background:var(--code);border:1px solid var(--rule);border-radius:6px;color:var(--ink);padding:.2rem .35rem;font:600 .85rem "JetBrains Mono",monospace;text-align:right}
+  .tabla tr.en-curso td{background:color-mix(in srgb,var(--warn) 8%,transparent)}
+  .tabla tr.listo td{color:var(--muted)} .tabla tr.listo td a{color:var(--muted)}
+  .estado{font-size:.8rem;white-space:nowrap}
+  .tabla tfoot td{font-weight:700;border-bottom:0;padding-top:.8rem}
+  .aviso-plan{font-size:.85rem;margin-top:.6rem;color:var(--muted)}
+  .aviso-plan.mal{color:var(--bad)}
+  .resumen-ritmo{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.6rem;margin:1.3rem 0 0}
+  .resumen-ritmo div{border:1px solid var(--rule);border-radius:10px;padding:.6rem .85rem;background:var(--card);font-size:1.05rem;font-weight:700}
+  .resumen-ritmo b{display:block;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-weight:600}
+  @media (max-width:640px){.tabla .opc{display:none}}
+
+  /* bloques */
+  section.bloque{padding:3.2rem 0;border-bottom:1px solid var(--rule)}
+  .cab{display:flex;gap:1rem;align-items:flex-start}
+  .num{flex:0 0 auto;width:3rem;height:3rem;border-radius:12px;display:grid;place-items:center;background:var(--card);border:1px solid var(--rule);font:700 1.1rem "JetBrains Mono",monospace;color:var(--accent)}
+  section.bloque.listo .num{background:var(--accent);color:#06231A;border-color:var(--accent)}
+  section.bloque.en-curso .num{border-color:var(--warn);color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 25%,transparent)}
+  h2{font-size:1.65rem;margin:0;letter-spacing:-.02em}
+  .para{color:var(--muted);font-size:.92rem;margin:.15rem 0 0}
+  .hora{display:inline-block;font:600 .72rem "JetBrains Mono",monospace;border:1px solid var(--rule);border-radius:99px;padding:.08rem .6rem;color:var(--muted);margin-left:.35rem;vertical-align:middle;white-space:nowrap}
+  section.bloque.en-curso .hora{border-color:var(--warn);color:var(--warn)}
+  .cuerpo{margin-left:4rem}
+  .cuerpo > p, .cuerpo li{color:var(--soft)}
+  .cuerpo h3{margin:1.6rem 0 .4rem;font-size:1.12rem}
+  .simple{border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--rule));background:color-mix(in srgb,var(--accent) 5%,transparent);border-radius:10px;padding:.75rem 1rem;margin:1rem 0;color:var(--soft)}
+  .simple b{color:var(--accent)}
+  .nota{border-left:3px solid var(--warn);background:color-mix(in srgb,var(--warn) 8%,transparent);padding:.7rem 1rem;border-radius:0 8px 8px 0;margin:1rem 0;color:var(--soft);font-size:.93rem}
+  .nota b{color:var(--warn)}
+  .nota.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 8%,transparent)} .nota.ok b{color:var(--ok)}
+  .facilita{border:1px solid color-mix(in srgb,var(--accent2) 45%,var(--rule));border-radius:10px;padding:.6rem .9rem;margin:1rem 0;font-size:.88rem;color:var(--soft);background:color-mix(in srgb,var(--accent2) 6%,transparent)}
+  .facilita b{color:var(--accent2);font:600 .7rem "JetBrains Mono",monospace;letter-spacing:.1em;text-transform:uppercase;display:block}
+  .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:.8rem;margin:1rem 0}
+  .tarjeta{border:1px solid var(--rule);border-radius:12px;padding:.9rem 1rem;background:var(--bg2)}
+  .tarjeta h4{margin:0 0 .3rem;font-size:1rem}
+  .tarjeta p{margin:0;font-size:.88rem;color:var(--soft)}
+  .tarjeta .n{font:700 .72rem "JetBrains Mono",monospace;color:var(--accent);letter-spacing:.08em}
+  .tarjeta.mal{border-color:color-mix(in srgb,var(--bad) 50%,var(--rule))} .tarjeta.mal .n{color:var(--bad)}
+  .tarjeta.bien{border-color:color-mix(in srgb,var(--accent) 50%,var(--rule))}
+  .escalera{display:flex;flex-direction:column-reverse;gap:.5rem;margin:1.2rem 0}
+  .escalon{display:grid;grid-template-columns:2.6rem 1fr;gap:.9rem;align-items:start;border:1px solid var(--rule);border-radius:12px;padding:.8rem 1rem;background:var(--bg2)}
+  .escalon .e{display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:10px;font:800 1rem "JetBrains Mono",monospace;background:var(--card);color:var(--accent);border:1px solid var(--rule)}
+  .escalon h4{margin:0;font-size:1.02rem} .escalon p{margin:.15rem 0 0;font-size:.9rem;color:var(--soft)}
+  .escalon .quien{font-size:.8rem;color:var(--muted);margin-top:.3rem}
+  .escalon:nth-child(1){margin-right:24%} .escalon:nth-child(2){margin-left:8%;margin-right:16%} .escalon:nth-child(3){margin-left:16%;margin-right:8%} .escalon:nth-child(4){margin-left:24%}
+  .botones-api{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}
+  /* Un bloque en dos columnas (lo que se piensa / lo que se hace con la IA). */
+  .cuerpo.dos-col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:2.2rem;align-items:start}
+  .cuerpo.dos-col > .col > h3:first-child{margin-top:.4rem}
+  .cuerpo.dos-col > .col + .col{border-left:1px solid var(--rule);padding-left:2.2rem}
+  .cuerpo.dos-col .tarjetas{grid-template-columns:1fr 1fr}
+  /* Lo que empieza tapado hasta que quien presenta lo muestra. */
+  .revelable:not(.revelado) > :not(.tapa){display:none !important}
+  .revelable.revelado > .tapa{display:none}
+  .revelable.revelado > :not(.tapa){animation:aparece .6s ease-out}
+  @keyframes aparece{from{opacity:0;transform:translateY(10px)}}
+  .tapa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;min-height:18rem;margin-top:.4rem;
+    border:1px dashed var(--rule);border-radius:16px;text-align:center;color:var(--muted);padding:1.5rem}
+  .tapa .espera{display:none;font-size:.92rem}
+  body.es-participante .tapa .boton{display:none} body.es-participante .tapa .espera{display:block}
+  @media (prefers-reduced-motion:reduce){.revelable.revelado > :not(.tapa){animation:none}}
+  @media (max-width:980px){.cuerpo.dos-col{grid-template-columns:1fr;gap:.5rem} .cuerpo.dos-col > .col + .col{border-left:0;padding-left:0}}
+  /* Los escalones aparecen uno por uno al llegar a la sección: primero el 1, al final el 4. */
+  .escalera.anima .escalon{opacity:0;transform:translateY(18px)}
+  .escalera.anima.ver .escalon{animation:sube-escalon .55s ease-out forwards}
+  .escalera.anima.ver .escalon:nth-child(2){animation-delay:.7s}
+  .escalera.anima.ver .escalon:nth-child(3){animation-delay:1.4s}
+  .escalera.anima.ver .escalon:nth-child(4){animation-delay:2.1s}
+  @keyframes sube-escalon{to{opacity:1;transform:none}}
+  /* Ya armado, cada escalón tiembla a los lados cuando le pasa el mouse. */
+  .escalera .escalon.armado{opacity:1;transform:none;animation:none}
+  .escalera .escalon.armado:hover{animation:tiembla .5s ease-in-out;border-color:color-mix(in srgb,var(--accent) 45%,var(--rule))}
+  @keyframes tiembla{0%,100%{transform:none} 20%{transform:translateX(-5px) rotate(-.6deg)} 40%{transform:translateX(5px) rotate(.6deg)} 60%{transform:translateX(-3px) rotate(-.3deg)} 80%{transform:translateX(2px)}}
+  @media (prefers-reduced-motion:reduce){.escalera .escalon.armado:hover{animation:none}}
+  @media (prefers-reduced-motion:reduce){.escalera.anima .escalon{opacity:1;transform:none;animation:none !important}}
+  /* Ventanas de lectura (lo que es una API, para qué sirve): se abren cuando se quiere mostrar. */
+  .info{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:1rem;background:color-mix(in srgb,var(--bg) 86%,transparent)}
+  .info[hidden]{display:none}
+  .info .caja-info{position:relative;width:min(58rem,94vw);max-height:88vh;overflow:auto;border:1px solid var(--rule);border-radius:16px;
+    background:var(--card);padding:1.4rem 1.7rem 1.6rem;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  .info h3{margin:0 2.5rem .8rem 0;font-size:1.4rem}
+  .info .cerrar{position:absolute;top:.8rem;right:.8rem;width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid var(--rule);background:var(--bg2);color:var(--soft);font-size:1.2rem;cursor:pointer}
+  .info .cerrar:hover{border-color:var(--accent);color:var(--ink)}
+  .escalon.dia3 .e{color:var(--accent2)}
+  @media (max-width:640px){.escalon{margin:0 !important}}
+  .formula{font-size:1.15rem;line-height:1.55;border:1px solid var(--rule);border-radius:12px;padding:1rem 1.2rem;background:var(--card);margin:1rem 0}
+  .formula em{font-style:normal;color:var(--warn);border-bottom:1px dashed var(--warn)}
+  .tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem;margin:1rem 0}
+  .tres > div{border-radius:12px;padding:.8rem 1rem;border:1px solid var(--rule);background:var(--bg2);font-size:.9rem;color:var(--soft)}
+  .tres h4{margin:0 0 .3rem;font-size:.95rem;color:var(--ink)}
+  .tres > div:nth-child(1){border-color:var(--accent)} .tres > div:nth-child(2){border-color:var(--warn)}
+  @media (max-width:640px){.tres{grid-template-columns:1fr}}
+  ol.pasitos{padding-left:1.2rem;color:var(--soft)} ol.pasitos li{margin:.35rem 0}
+
+  /* código y pedidos para copiar */
+  .cmd{position:relative;margin:.8rem 0}
+  .cmd .lbl{font:600 .68rem "JetBrains Mono",monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:.25rem}
+  .cmd pre{margin:0;background:var(--code);border:1px solid var(--rule);border-radius:10px;padding:.85rem 1rem 2.6rem;overflow-x:auto;font-size:.86rem;line-height:1.55;color:#D8F5EA;white-space:pre-wrap}
+  .cmd pre .c{color:var(--muted)}
+  .cmd pre .hueco{color:var(--warn)}
+  .copiar{position:absolute;right:.5rem;bottom:.5rem;background:var(--card);border:1px solid var(--rule);color:var(--soft);border-radius:7px;font:600 .75rem Inter,sans-serif;padding:.3rem .6rem;cursor:pointer}
+  .copiar:hover{border-color:var(--accent);color:var(--ink)}
+
+  /* el cronómetro de un minuto */
+  .crono{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;border:1px solid var(--rule);border-radius:14px;padding:.8rem 1.1rem;background:var(--card);margin:1rem 0;width:max-content;max-width:100%}
+  .crono .cifra{font:800 2.4rem "JetBrains Mono",monospace;letter-spacing:-.02em;min-width:6.5rem}
+  .crono.corre .cifra{color:var(--warn)}
+  .crono.fin .cifra{color:var(--bad);animation:late 1s steps(2) infinite}
+  @keyframes late{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.crono.fin .cifra{animation:none}}
+  .crono .cuantos{font-size:.85rem;color:var(--muted)}
+
+  /* casillas del participante */
+  .check{display:flex;gap:.9rem;align-items:center;padding:.85rem 1.1rem;margin:1rem 0 .4rem;cursor:pointer;border:2px dashed color-mix(in srgb,var(--warn) 70%,transparent);border-radius:12px;background:color-mix(in srgb,var(--warn) 7%,var(--bg2))}
+  .check input{appearance:none;-webkit-appearance:none;margin:0;flex:0 0 auto;width:1.7rem;height:1.7rem;border-radius:7px;border:2.5px solid var(--warn);background:var(--code);display:grid;place-items:center;cursor:pointer}
+  .check input::after{content:"";width:.45rem;height:.85rem;border:solid #06231A;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-2px);opacity:0}
+  .check input:checked{background:var(--accent);border-color:var(--accent)} .check input:checked::after{opacity:1}
+  .check.ok{border-style:solid;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg2))}
+
+  /* cierre de bloque */
+  .fin-bloque{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:2rem 0 0 4rem}
+  .fin-bloque .real{font-size:.85rem;color:var(--muted)}
+  section.bloque.listo .fin-bloque .boton{border-color:var(--accent);color:var(--accent)}
+  @media (max-width:640px){.cuerpo,.fin-bloque{margin-left:0} .cab{margin-bottom:.6rem}}
+  footer{padding:3rem 0 4rem;color:var(--muted);font-size:.88rem}
+  @media print{.barra,.copiar,.mando,.fin-bloque,.crono{display:none} body{background:#fff;color:#000} [data-ia]{display:block !important}}
+  /* En vivo: votaciones y quién lleva la agenda. */
+  .encuesta{border:1px solid var(--rule);border-radius:14px;padding:1rem 1.1rem;background:var(--card);margin:1.1rem 0}
+  .enc-cab{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-bottom:.7rem}
+  .enc-cab b{font:700 .72rem "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  .enc-cab .vivos-txt{font-size:.82rem;color:var(--muted)}
+  .enc-cab .vivos-txt::before{content:"";display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--accent);margin-right:.4rem;vertical-align:middle;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+  body:not(.en-vivo) .enc-cab .vivos-txt::before{background:var(--muted);box-shadow:none}
+  .enc-cab .solo-profe{margin-left:auto}
+  .preguntas{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
+  .pregunta h4{margin:0 0 .45rem;font-size:.98rem}
+  .pregunta .op{position:relative;display:flex;justify-content:space-between;align-items:center;gap:.6rem;width:100%;margin:.3rem 0;padding:.5rem .75rem;
+    border:1px solid var(--rule);border-radius:9px;background:var(--bg2);color:var(--ink);font:500 .92rem Inter,sans-serif;cursor:pointer;overflow:hidden;text-align:left}
+  .pregunta .op::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--pct,0%);background:color-mix(in srgb,var(--accent) 20%,transparent);transition:width .6s}
+  .pregunta .op:hover{border-color:var(--accent)}
+  .pregunta .op > span{position:relative}
+  .pregunta .op .cuenta{color:var(--soft);font:600 .78rem "JetBrains Mono",monospace;white-space:nowrap}
+  .pregunta .op.mio{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .pregunta .op.mio .txt::after{content:" ✓";color:var(--accent);font-weight:700}
+  .pregunta .total{font-size:.78rem;color:var(--muted)}
+  body:not(.en-vivo) .encuesta .op{cursor:default;opacity:.55}
+  .enc-pie{font-size:.8rem;color:var(--muted);margin:.7rem 0 0}
+  .solo-profe{display:none !important} body.es-profe .solo-profe{display:inline-flex !important}
+  body.es-profe .marca::after{content:" · profesor";color:var(--accent2)}
+  body.es-participante .mando, body.es-participante .fin-bloque .boton{display:none}
+  .modo{font-size:.86rem;border:1px dashed var(--rule);border-radius:10px;padding:.5rem .8rem;color:var(--soft);margin:.9rem 0 0}
+  body.es-profe .modo{border:0;padding:0;margin:.3rem 0 0}
+  body.es-profe .modo b{color:var(--accent2)}
+  body:not(.en-vivo) .modo{display:none}
+
+  /* En pantallas anchas el contenido aprovecha el espacio; en las muy grandes, el texto crece un poco. */
+  @media (min-width:1300px){.wrap{max-width:min(90vw,86rem)}}
+  @media (min-width:1800px){body{font-size:17px}}
+
+  /* La barra de avance lleva a cada bloque: clic en su tramo. */
+  .pista{cursor:pointer}
+  .pista::after{content:"";position:absolute;left:0;right:0;top:-10px;bottom:-10px}
+  .pista:hover{background:color-mix(in srgb,var(--rule) 70%,var(--muted))}
+
+  /* El QR para seguir en el celular. */
+  header.portada > .wrap{position:relative}
+  .qr-portada{position:absolute;right:1.2rem;top:2.6rem;width:15rem;text-align:center;border:1px solid var(--rule);border-radius:16px;padding:1rem;background:var(--card)}
+  .qr-portada .qr{display:block;width:100%;height:auto;border-radius:8px}
+  .qr-portada b{display:block;margin:.7rem 0 .15rem;font-size:.95rem}
+  .qr-portada span{display:block;font:600 .72rem "JetBrains Mono",monospace;color:var(--accent);word-break:break-all}
+  .qr-portada small{display:block;color:var(--muted);font-size:.78rem;margin-top:.3rem;line-height:1.35}
+  @media (min-width:1101px){header.portada > .wrap{padding-right:calc(1.2rem + 17rem)}}
+  @media (max-width:1100px){.qr-portada{position:static;width:auto;max-width:22rem;display:grid;grid-template-columns:7rem 1fr;gap:.9rem;align-items:center;text-align:left;margin-top:1.4rem}
+    .qr-portada b{margin-top:0}
+    header.portada > .wrap{display:flex;flex-direction:column} .qr-portada{order:1} header.portada .dias,header.portada .nivel-tit,header.portada .nivel{order:2}}
+  @media (max-width:760px){.qr-portada{display:none}}
+  .qr-grande{position:fixed;inset:0;z-index:50;display:grid;place-items:center;align-content:center;gap:1rem;background:color-mix(in srgb,var(--bg) 94%,transparent);cursor:pointer;text-align:center;padding:1rem}
+  .qr-grande[hidden]{display:none}
+  .qr-grande .qr{width:min(70vh,80vw);height:auto;border-radius:14px}
+  .qr-grande b{font-size:clamp(1.2rem,2.6vw,2rem)}
+  .qr-grande span{font:600 clamp(1rem,2vw,1.5rem) "JetBrains Mono",monospace;color:var(--accent)}
+  .solo-part{display:none !important} body.es-participante .solo-part{display:inline-flex !important}
+  #seguir[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+
+  /* El muro de proyectos (bloque 2). */
+  .minuto{border:1px solid var(--rule);border-radius:14px;padding:1rem 1.2rem;background:var(--card);margin:1rem 0}
+  .minuto .frase{margin:.55rem 0;color:var(--soft);font-size:1.02rem;line-height:2.1}
+  .minuto input,.minuto textarea{font:inherit;font-size:.98rem;color:var(--ink);background:var(--code);border:1px solid var(--rule);border-radius:8px;padding:.25rem .55rem;min-width:12rem;vertical-align:middle;line-height:1.5}
+  .minuto input.corto{min-width:0;width:4.5rem}
+  .minuto textarea{display:block;width:100%;margin-top:.3rem;resize:vertical}
+  .minuto input:focus,.minuto textarea:focus{outline:2px solid color-mix(in srgb,var(--accent) 60%,transparent);border-color:transparent}
+  .minuto-pie{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin-top:.7rem}
+  .aviso-muro{font-size:.82rem;color:var(--muted)} .aviso-muro.ok{color:var(--accent)} .aviso-muro.mal{color:var(--bad)}
+  body:not(.en-vivo) .minuto{opacity:.6}
+  @media (max-width:640px){.minuto input{min-width:0;width:100%}}
+  .muro-cab{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:1.4rem 0 .6rem} .muro-cab h3{margin:0}
+  #muro-n{color:var(--muted);font-weight:500;font-size:.95rem}
+  .muro{display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:.8rem}
+  .muro-vacio{color:var(--muted);font-size:.9rem;grid-column:1/-1;margin:0}
+  .tarjeta-m{position:relative;border:1px solid var(--rule);border-radius:12px;padding:.85rem 1rem;background:var(--bg2);font-size:.9rem}
+  .tarjeta-m .quien{font-size:.82rem;color:var(--muted);margin-bottom:.35rem;padding-right:2.2rem} .tarjeta-m .quien b{color:var(--ink)}
+  .tarjeta-m .prob{margin:0;color:var(--ink);font-weight:500}
+  .tarjeta-m .meta{margin:.35rem 0 0;font-size:.8rem;color:var(--muted)}
+  .tarjeta-m .desea{margin:.45rem 0 0;color:var(--accent);font-size:.88rem}
+  .tarjeta-m.mia{border-color:color-mix(in srgb,var(--accent) 55%,var(--rule))}
+  .tarjeta-m.mia .quien::after{content:" · la tuya";color:var(--accent)}
+  .tarjeta-m.destacada{grid-column:1/-1;order:-1;border-color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,var(--bg2));font-size:1.2rem;padding:1.1rem 1.3rem}
+  .tarjeta-m.destacada::before{content:"Presentando ahora";display:block;font:700 .7rem "JetBrains Mono",monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--warn);margin-bottom:.45rem}
+  .tarjeta-m.destacada .quien{font-size:.95rem}
+  .tarjeta-m.nueva{animation:entra .7s ease-out}
+  @keyframes entra{from{opacity:0;transform:translateY(10px) scale(.97)}}
+  @media (prefers-reduced-motion:reduce){.tarjeta-m.nueva{animation:none}}
+  body.es-profe .tarjeta-m{cursor:pointer} body.es-profe .tarjeta-m:hover{border-color:var(--warn)}
+  .tarjeta-m .quitar{position:absolute;top:.45rem;right:.45rem;width:1.7rem;height:1.7rem;border-radius:50%;border:1px solid var(--rule);background:var(--card);color:var(--muted);cursor:pointer;font-size:.9rem;line-height:1;align-items:center;justify-content:center}
+  .tarjeta-m .quitar:hover{color:var(--bad);border-color:var(--bad)}
+  body.es-profe .facilita.solo-profe{display:inline-block !important}
+  /* El bloque 2 en dos columnas: escribir a la izquierda, el muro a la derecha. */
+  .muro-zona{display:grid;grid-template-columns:minmax(18rem,27rem) minmax(0,1fr);gap:1.6rem;align-items:start;margin-top:1rem}
+  .muro-izq .minuto{margin-top:0}
+  .campos{display:grid;grid-template-columns:1fr 1fr;gap:.7rem .7rem;margin-top:.4rem}
+  .campos label{display:flex;flex-direction:column;gap:.3rem;font-size:.86rem;color:var(--soft)}
+  .campos .ancho{grid-column:1/-1}
+  .campos input,.campos textarea{display:block;width:100%;min-width:0;margin:0}
+  .muro-izq .minuto .enc-cab{margin-bottom:.2rem}
+  .muro-der .muro-cab{margin-top:0}
+  .muro-der .muro{grid-template-columns:repeat(auto-fill,minmax(14rem,1fr))}
+  .muro-der .muro-vacio{border:1px dashed var(--rule);border-radius:12px;padding:2.5rem 1rem;text-align:center}
+  @media (max-width:900px){.muro-zona{grid-template-columns:1fr}}
+
+  /* Las notas para quien facilita: un ícono; el texto, al pasar el mouse.
+     La pantalla del profesor se proyecta y los participantes no las ven. */
+  .facilita{display:inline-block;position:relative;border:0;background:none;padding:0;margin:.5rem 0;vertical-align:middle}
+  .facilita > .ico-f{display:grid;place-items:center;width:1.7rem;height:1.7rem;border-radius:50%;border:1px solid var(--rule);background:transparent;
+    color:var(--muted);font:700 .8rem Inter,sans-serif;cursor:help;opacity:.55;padding:0}
+  .facilita:hover > .ico-f,.facilita:focus-within > .ico-f{opacity:1;color:var(--accent2);border-color:var(--accent2)}
+  .facilita > .facilita-txt{display:none;position:absolute;left:0;top:calc(100% + .4rem);z-index:30;width:min(34rem,82vw);
+    border:1px solid color-mix(in srgb,var(--accent2) 55%,var(--rule));border-radius:10px;padding:.7rem .95rem;font-size:.9rem;color:var(--soft);
+    background:color-mix(in srgb,var(--accent2) 7%,var(--card));box-shadow:0 14px 34px rgba(0,0,0,.5)}
+  .facilita:hover > .facilita-txt,.facilita:focus-within > .facilita-txt{display:block}
+  body.es-participante .facilita{display:none !important}
+
+  /* Íconos de línea: toman el color del texto. */
+  .ic{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em;flex:0 0 auto}
+  .num .ic{width:1.35rem;height:1.35rem}
+
+  /* Una sección por pantalla: la portada, la agenda y cada bloque. */
+  html{scroll-snap-type:y mandatory;scroll-padding-top:var(--barra,3.3rem)}
+  header.portada{padding:2.2rem 0 2rem !important}
+  section.agenda,section.bloque,section.autonomo{padding-top:2rem !important;padding-bottom:2rem !important}
+  .fin-bloque{margin-top:1.4rem !important}
+  header.portada,section.agenda,section.bloque,section.autonomo{min-height:calc(100vh - var(--barra,3.3rem));min-height:calc(100svh - var(--barra,3.3rem));
+    display:flex;flex-direction:column;justify-content:center;scroll-snap-align:start}
+  header.portada > .wrap{width:100%}
+  /* Lo que no cabe en la pantalla se lee entero y se ajusta también a su final. */
+  .largo{justify-content:flex-start !important}
+  .largo > :last-child{scroll-snap-align:end}
+  footer{scroll-snap-align:end}
+  @media print{html{scroll-snap-type:none} header.portada,section.agenda,section.bloque,section.autonomo{min-height:0}}
+</style>
+</head>
+<body class="nivel-basico ia-claude">
+
+<div class="barra">
+  <div class="wrap">
+    <div class="marca">BOOTCAMP <b>AGENTIC</b> · día 1 de 3</div>
+    <button type="button" class="boton chico solo-profe" id="ver-qr" title="Mostrar el QR en grande">▦ QR</button>
+    <button type="button" class="boton chico solo-part" id="seguir" aria-pressed="true" title="Tu pantalla pasa sola a la sección que muestra quien presenta">● Siguiendo a quien presenta</button>
+    <div class="reloj" aria-live="off">
+      <div class="txt"><span id="r-hora">—</span><span id="r-bloque">—</span><span class="ritmo" id="r-ritmo">—</span></div>
+      <div class="pista" id="r-pista"><div class="lleno" id="r-lleno"></div><div class="ahora" id="r-ahora"></div></div>
+    </div>
+  </div>
+</div>
+
+<header class="portada" id="portada">
+  <div class="wrap">
+    <div class="qr-portada"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="qr" role="img" aria-label="Código QR de la presentación"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#0e1513" d="M2 2.5h7m4 0h2m3 0h2m1 0h2m1 0h7m-29 1h1m5 0h1m4 0h1m2 0h5m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h1m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h5m2 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h1m3 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h3m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m5 0h1m5 0h1m-21 1h1m1 0h5m2 0h1m2 0h4m1 0h1m1 0h1m2 0h5m-26 1h2m1 0h1m2 0h1m3 0h2m3 0h9m3 0h1m-29 1h2m2 0h1m1 0h2m3 0h1m3 0h3m2 0h2m2 0h1m-25 1h2m1 0h1m5 0h3m2 0h2m2 0h3m2 0h1m1 0h1m1 0h1m-26 1h2m1 0h5m1 0h3m3 0h1m1 0h1m5 0h2m-24 1h1m3 0h7m2 0h1m1 0h7m3 0h1m-29 1h1m1 0h5m1 0h2m1 0h1m2 0h2m2 0h1m1 0h2m3 0h2m-26 1h4m3 0h1m1 0h1m3 0h3m2 0h1m1 0h2m1 0h1m2 0h1m-27 1h2m3 0h1m4 0h1m1 0h1m1 0h3m7 0h2m-27 1h2m2 0h2m1 0h2m1 0h3m1 0h1m1 0h1m2 0h6m1 0h1m1 0h1m-29 1h1m1 0h1m2 0h4m1 0h3m2 0h1m1 0h2m4 0h2m1 0h1m-27 1h1m1 0h4m1 0h3m1 0h1m2 0h1m1 0h1m2 0h2m3 0h1m2 0h1m-28 1h1m1 0h1m3 0h2m1 0h2m1 0h1m4 0h8m1 0h3m-21 1h2m1 0h2m3 0h3m1 0h1m3 0h5m-29 1h7m5 0h1m2 0h3m1 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m1 0h3m4 0h2m3 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h2m2 0h1m1 0h1m2 0h5m1 0h3m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h1m1 0h1m1 0h1m4 0h4m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h3m1 0h10m-28 1h1m5 0h1m3 0h3m1 0h1m1 0h1m3 0h2m3 0h1m1 0h1m-28 1h7m1 0h2m3 0h3m1 0h1m1 0h1m3 0h2m1 0h1"/></svg><div><b>Síguela en tu celular</b><span>fablabean.com/zonas/agentic/dia-1</span><small>Escanéalo: verás la presentación en vivo y podrás votar en cada sección.</small></div></div>
+    <div class="kicker">Sesión 01 · martes 24 de noviembre · 6:00 p. m.</div>
+    <h1>Del chat a <span>trabajar con la IA</span>.</h1>
+    <p class="lead">Hoy no vamos a programar mucho. Vamos a hacer lo que más ahorra tiempo después: entender bien el problema, ponerle un objetivo claro y llevarlo a tu editor, donde la IA ya no conversa contigo, sino que trabaja contigo sobre tus archivos.</p>
+    <div class="datos">
+      <div class="dato"><b>Duración</b>2 h 30 min, con pausa</div>
+      <div class="dato"><b>Antes</b><a href="https://fablabean.com/zonas/agentic/preparate" target="_blank" rel="noopener">Prepárate ↗</a> (tu computador listo)</div>
+      <div class="dato"><b>Trae</b>Un problema real de tu trabajo o tu vida</div>
+      <div class="dato"><b>Sales con</b>Tu archivo <span class="mono">PROYECTO.md</span></div>
+    </div>
+    <div class="dias">
+      <div class="dia hoy"><span class="n">Día 1 · mar 24</span><span class="t">Entender</span>El problema, el objetivo y la IA en el editor. Qué es una API y para qué sirve.</div>
+      <div class="dia"><span class="n">Día 2 · mié 25</span><span class="t">Construir</span>Retos en paralelo, y trabajo autónomo con el asistente de fabOS.</div>
+      <div class="dia"><span class="n">Día 3 · jue 26</span><span class="t">Conectar</span>Tu programa habla con la IA por API, y el concepto de agente.</div>
+    </div>
+  </div>
+</header>
+
+<div class="qr-grande" id="qr-grande" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 33 33" class="qr" role="img" aria-label="Código QR de la presentación"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#0e1513" d="M2 2.5h7m4 0h2m3 0h2m1 0h2m1 0h7m-29 1h1m5 0h1m4 0h1m2 0h5m1 0h1m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h1m3 0h1m1 0h3m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h5m2 0h1m1 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m2 0h1m3 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h1m1 0h1m2 0h3m2 0h1m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-21 1h1m5 0h1m5 0h1m-21 1h1m1 0h5m2 0h1m2 0h4m1 0h1m1 0h1m2 0h5m-26 1h2m1 0h1m2 0h1m3 0h2m3 0h9m3 0h1m-29 1h2m2 0h1m1 0h2m3 0h1m3 0h3m2 0h2m2 0h1m-25 1h2m1 0h1m5 0h3m2 0h2m2 0h3m2 0h1m1 0h1m1 0h1m-26 1h2m1 0h5m1 0h3m3 0h1m1 0h1m5 0h2m-24 1h1m3 0h7m2 0h1m1 0h7m3 0h1m-29 1h1m1 0h5m1 0h2m1 0h1m2 0h2m2 0h1m1 0h2m3 0h2m-26 1h4m3 0h1m1 0h1m3 0h3m2 0h1m1 0h2m1 0h1m2 0h1m-27 1h2m3 0h1m4 0h1m1 0h1m1 0h3m7 0h2m-27 1h2m2 0h2m1 0h2m1 0h3m1 0h1m1 0h1m2 0h6m1 0h1m1 0h1m-29 1h1m1 0h1m2 0h4m1 0h3m2 0h1m1 0h2m4 0h2m1 0h1m-27 1h1m1 0h4m1 0h3m1 0h1m2 0h1m1 0h1m2 0h2m3 0h1m2 0h1m-28 1h1m1 0h1m3 0h2m1 0h2m1 0h1m4 0h8m1 0h3m-21 1h2m1 0h2m3 0h3m1 0h1m3 0h5m-29 1h7m5 0h1m2 0h3m1 0h2m1 0h1m1 0h3m-27 1h1m5 0h1m1 0h3m4 0h2m3 0h1m3 0h1m-25 1h1m1 0h3m1 0h1m1 0h2m1 0h2m2 0h1m1 0h1m2 0h5m1 0h3m-29 1h1m1 0h3m1 0h1m1 0h1m3 0h2m2 0h1m1 0h1m1 0h1m4 0h4m-29 1h1m1 0h3m1 0h1m1 0h2m1 0h1m2 0h3m1 0h10m-28 1h1m5 0h1m3 0h3m1 0h1m1 0h1m3 0h2m3 0h1m1 0h1m-28 1h7m1 0h2m3 0h3m1 0h1m1 0h1m3 0h2m1 0h1"/></svg><b>Escanéalo para seguir en vivo y votar</b><span>fablabean.com/zonas/agentic/dia-1</span></div>
+
+<main class="wrap">
+
+  <!-- ===================================================== agenda -->
+  <section class="agenda" id="agenda">
+    <div class="kicker">La agenda de hoy</div>
+    <h2>Nueve bloques, ciento cincuenta minutos</h2>
+    <p class="para">Las horas se calculan solas desde el inicio. Si un bloque necesita más o menos tiempo, cambia sus minutos: lo demás se reacomoda. Al terminar cada bloque, márcalo y la barra de arriba dice si vamos a tiempo.</p>
+    <div class="mando">
+      <button type="button" class="boton pri" id="empezar">▶ Empezamos ahora</button>
+      <button type="button" class="boton" id="a-las-6">Empezó a las 6:00 p. m.</button>
+      <button type="button" class="boton" id="reiniciar">Borrar lo marcado</button>
+    </div>
+    <p class="modo" id="modo"></p>
+    <table class="tabla">
+      <thead><tr><th>Hora</th><th>Bloque</th><th>Min</th><th class="opc">Estado</th></tr></thead>
+      <tbody id="filas"></tbody>
+      <tfoot><tr><td></td><td>Total</td><td id="total" class="mono"></td><td class="opc"></td></tr></tfoot>
+    </table>
+    <p class="aviso-plan" id="aviso-plan"></p>
+    <div class="resumen-ritmo">
+      <div><b>Llevamos</b><span id="m-llevamos">—</span></div>
+      <div><b>Bloque en curso</b><span id="m-bloque">—</span></div>
+      <div><b>Al ritmo de ahora, terminamos</b><span id="m-fin">—</span></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 1 -->
+  <section class="bloque" id="b-bienvenida" data-min="10" data-titulo="Bienvenida y mapa">
+    <div class="cab"><div class="num">01</div><div><h2>Bienvenida: tres sesiones, un proyecto tuyo <span class="hora"></span></h2><p class="para">Qué vamos a hacer y cómo vamos a trabajar.</p></div></div>
+    <div class="cuerpo">
+      <p>El bootcamp no es un curso de herramientas. Es una forma de trabajar: <strong>tú pones el problema y el criterio, la IA pone velocidad</strong>. Al final de las tres sesiones cada persona tiene algo funcionando sobre un problema suyo.</p>
+      <div class="tarjetas">
+        <div class="tarjeta"><div class="n">REGLA 1</div><h4>Tú decides, la IA propone</h4><p>Nada se aplica sin que lo leas. Si no entiendes un cambio, se lo preguntas antes de aceptarlo.</p></div>
+        <div class="tarjeta"><div class="n">REGLA 2</div><h4>Primero el problema</h4><p>Una IA resuelve muy bien el problema equivocado. Hoy invertimos en entender el correcto.</p></div>
+        <div class="tarjeta"><div class="n">REGLA 3</div><h4>Pasos pequeños</h4><p>Pedir, revisar, probar. Un paso que funciona vale más que diez que «casi».</p></div>
+      </div>
+      <div class="encuesta">
+        <div class="enc-cab"><b>Votemos · desde tu celular o tu computador</b><span class="vivos-txt" data-vivos>Conectando…</span><button type="button" class="boton chico solo-profe" data-reiniciar-votos>Reiniciar votos</button></div>
+        <div class="preguntas">
+          <div class="pregunta" data-pregunta="chat" data-opciones="Sí, seguido|Alguna vez|Nunca"><h4>¿Has chateado con una IA?</h4></div>
+          <div class="pregunta" data-pregunta="editor" data-opciones="Sí|Lo intenté|No"><h4>¿La has usado dentro de un editor de código?</h4></div>
+          <div class="pregunta" data-pregunta="api" data-opciones="Sí|Sé qué es, no lo he hecho|No sé qué es"><h4>¿Has conectado un programa a una IA por API?</h4></div>
+        </div>
+        <p class="enc-pie">Tu voto es anónimo y puedes cambiarlo. Los resultados se ven en vivo.</p>
+      </div>
+      <div class="facilita"><b>Para quien facilita</b>Con los resultados se ve la mezcla del grupo: arma parejas con niveles distintos (quien ya usó el editor con quien nunca lo ha hecho).</div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 2 -->
+  <section class="bloque" id="b-proyectos" data-min="25" data-titulo="Proyectos personales">
+    <div class="cab"><div class="num">02</div><div><h2>Tu proyecto en un minuto <span class="hora"></span></h2><p class="para">Cada persona presenta el problema que quiere trabajar. No hace falta tener la solución.</p></div></div>
+    <div class="cuerpo">
+      <p>Cuéntalo así, en voz alta y en un minuto. Si no tienes un proyecto claro, cuenta algo que repites cada semana y te quita tiempo: eso ya es un proyecto.</p>
+      <div class="muro-zona">
+      <div class="muro-izq">
+      <form class="minuto" id="minuto" autocomplete="off">
+        <div class="enc-cab"><b>Tu minuto</b><span class="vivos-txt" data-vivos>Conectando…</span></div>
+        <div class="campos">
+          <label>Me llamo<input name="nombre" maxlength="60" placeholder="opcional"></label>
+          <label>Trabajo en<input name="trabajo" maxlength="80" placeholder="área o empresa"></label>
+          <label class="ancho">Algo que me quita tiempo (o que sale mal) es<textarea name="problema" maxlength="280" rows="3" required placeholder="lo que repites cada semana, o lo que siempre falla"></textarea></label>
+          <label>Le pasa a<input name="aquien" maxlength="80" placeholder="quién"></label>
+          <label>Veces por semana<input name="cuanto" maxlength="40" placeholder="¿cuántas?"></label>
+          <label class="ancho">Me gustaría que<textarea name="gustaria" maxlength="280" rows="2" placeholder="cómo sería mejor"></textarea></label>
+        </div>
+        <div class="minuto-pie"><button type="submit" class="boton pri" id="publicar">Publicar en el muro</button><span class="aviso-muro" id="aviso-muro">Lo verá toda la sala. Puedes corregirlo después.</span></div>
+      </form>
+      <p class="nota"><b>Mientras escuchas:</b> fíjate en las tarjetas que se parecen a la tuya. Mañana, en los retos, pueden trabajar en paralelo y compararse.</p>
+      <div class="facilita solo-profe"><b>Para quien facilita</b>Haz clic en una tarjeta para destacarla mientras esa persona presenta (otro clic la suelta). La × la quita del muro.</div>
+      </div>
+      <div class="muro-der">
+      <div class="muro-cab"><h3>El muro <span id="muro-n"></span></h3><button type="button" class="boton chico solo-profe" id="vaciar-muro">Vaciar el muro</button></div>
+      <div class="muro" id="muro"><p class="muro-vacio">Aquí van apareciendo los proyectos de la sala.</p></div>
+      </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 3 -->
+  <section class="bloque" id="b-escalera" data-min="20" data-titulo="Ya no es un chat">
+    <div class="cab"><div class="num">03</div><div><h2>Ya no es un simple chat <span class="hora"></span></h2><p class="para">Cuatro formas de usar la IA, de menos a más. En el bootcamp subimos la escalera.</p></div></div>
+    <div class="cuerpo">
+      <div class="escalera">
+        <div class="escalon"><div class="e">1</div><div><h4>El chat</h4><p>Le preguntas, te responde, y tú copias y pegas el resultado donde lo necesitas.</p><div class="quien">La IA habla · tú haces todo lo demás</div></div></div>
+        <div class="escalon"><div class="e">2</div><div><h4>La IA en el editor <span class="hora">hoy y mañana</span></h4><p>Lee tus archivos, propone cambios sobre ellos y ejecuta órdenes, siempre pidiendo permiso. Ya no copias y pegas: revisas y apruebas.</p><div class="quien">La IA propone y ejecuta · tú decides y revisas</div></div></div>
+        <div class="escalon dia3"><div class="e">3</div><div><h4>La API <span class="hora">jueves</span></h4><p>Tu propio programa le habla al modelo, sin ti en medio. La IA queda <em>dentro</em> de tu solución: clasifica, resume o responde cada vez que llega algo.</p><div class="quien">Tu programa le pide · la IA responde · tú diseñaste el flujo</div><div class="botones-api"><button type="button" class="boton chico" data-abre="info-api">¿Qué es una API?</button><button type="button" class="boton chico" data-abre="info-para">¿Para qué sirve?</button></div></div></div>
+        <div class="escalon dia3"><div class="e">4</div><div><h4>El agente <span class="hora">jueves</span></h4><p>Un modelo con herramientas y un objetivo: decide qué paso dar, lo da, mira el resultado y sigue hasta terminar.</p><div class="quien">El agente trabaja por pasos · tú pones el objetivo y los límites</div></div></div>
+      </div>
+
+      <p class="nota ok"><b>Para pensar en tu proyecto:</b> ¿en qué escalón está hoy tu problema? Casi siempre empieza en el 1 (alguien chatea y copia). El bootcamp lo lleva al 2 y, si tiene sentido, al 3 o al 4.</p>
+      <div class="encuesta">
+        <div class="enc-cab"><b>Votemos</b><span class="vivos-txt" data-vivos>Conectando…</span></div>
+        <div class="preguntas">
+          <div class="pregunta" data-pregunta="escalon" data-opciones="1 · El chat|2 · La IA en el editor|3 · La API|4 · Un agente"><h4>¿En qué escalón está hoy tu problema?</h4></div>
+        </div>
+      </div>
+      <div class="info" id="info-api" hidden><div class="caja-info"><button type="button" class="cerrar" aria-label="Cerrar">×</button>
+      <h3>¿Qué es una API?</h3>
+      <p class="simple" data-nivel="basico"><b>En palabras simples:</b> una API es un enchufe. En vez de que tú escribas en el chat, un programa se «conecta» a la IA, le manda un texto y recibe la respuesta, todo automático. Como en un enchufe, se paga por lo que se consume (se mide en <em>tokens</em>, pedacitos de texto). Para eso sirve la llave de API que preparaste: es la que dice quién paga.</p>
+      <div data-nivel="inter">
+        <p>Una petición HTTP con tu llave en la cabecera y un JSON con el modelo y los mensajes. La respuesta es otro JSON. Lo que lo hace potente no es la llamada, es lo que la rodea: de dónde sale el texto y qué haces con la respuesta.</p>
+        <div class="cmd"><div class="lbl">Lo que viaja, en esencia</div><pre>POST /v1/messages
+{ "model": "…", "system": "Clasifica correos en: urgente, informativo, spam",
+  "messages": [{ "role": "user", "content": "Asunto: factura vencida…" }] }
+
+→ { "content": [{ "text": "urgente" }], "usage": { "input_tokens": 41, "output_tokens": 2 } }</pre></div>
+      </div>
+      </div></div>
+      <div class="info" id="info-para" hidden><div class="caja-info"><button type="button" class="cerrar" aria-label="Cerrar">×</button>
+      <h3>¿Para qué sirve conectarse por API?</h3>
+      <div class="tarjetas">
+        <div class="tarjeta"><h4>Clasificar</h4><p>Correos, solicitudes o tickets que llegan, cada uno a su bandeja, sin que nadie los lea primero.</p></div>
+        <div class="tarjeta"><h4>Extraer</h4><p>Los datos de cien PDF o facturas a una hoja de cálculo, campo por campo.</p></div>
+        <div class="tarjeta"><h4>Resumir</h4><p>El acta de cada reunión, o lo que pasó esta semana en un canal, en cinco líneas.</p></div>
+        <div class="tarjeta"><h4>Responder</h4><p>Preguntas frecuentes con tus propios documentos, a cualquier hora.</p></div>
+      </div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 4 -->
+  <section class="bloque" id="b-preparate" data-min="15" data-titulo="Revisión de «Prepárate»">
+    <div class="cab"><div class="num">04</div><div><h2>¿Tu computador está listo? <span class="hora"></span></h2><p class="para">Revisamos la guía «Prepárate» entre todos. Quien ya terminó, ayuda a quien no.</p></div></div>
+    <div class="cuerpo">
+      <p>Abre <a href="https://fablabean.com/zonas/agentic/preparate" target="_blank" rel="noopener">Prepárate ↗</a> y revisa hasta dónde llegaste. Para hoy y mañana basta con los tres primeros puntos; la llave de API la necesitas el jueves.</p>
+      <label class="check"><input type="checkbox"><span>El editor abre y veo su terminal abajo</span></label>
+      <label class="check"><input type="checkbox"><span>La IA del editor me responde (<span data-ia="claude">Claude Code</span><span data-ia="gemini">Gemini</span><span data-ia="gpt">Codex</span>)</span></label>
+      <label class="check"><input type="checkbox"><span>Tengo mi carpeta del bootcamp abierta en el editor</span></label>
+      <label class="check"><input type="checkbox"><span>Tengo mi llave de API (para el jueves) <small class="para">· si no, se hace en casa con «Prepárate», paso de las llaves</small></span></label>
+      <div class="facilita"><b>Para quien facilita</b>Mano arriba quien tenga los tres primeros. Se arman parejas: quien tiene todo se sienta con quien le falta. Lo que no se resuelva en 15 minutos, se deja para el trabajo autónomo del miércoles: no detiene la sesión.</div>
+      <p class="para">Tu IA: <span class="so" role="group" aria-label="Tu IA"><button type="button" data-ia-elige="claude" aria-pressed="true">Claude</button><button type="button" data-ia-elige="gemini" aria-pressed="false">Gemini</button><button type="button" data-ia-elige="gpt" aria-pressed="false">GPT</button></span></p>
+    </div>
+  </section>
+
+  <!-- ===================================================== 5 -->
+  <section class="bloque" id="b-pausa" data-min="10" data-titulo="Pausa">
+    <div class="cab"><div class="num"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5Z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5c0 1 1 1 1 2M12 3.5c0 1 1 1 1 2"/></svg></div><div><h2>Pausa <span class="hora"></span></h2><p class="para">Diez minutos. Al volver, el corazón de la sesión: el problema.</p></div></div>
+    <div class="cuerpo">
+      <div class="crono" data-cuenta="600"><div class="cifra">10:00</div><button type="button" class="boton pri" data-crono="ir">▶ Empezar la pausa</button><button type="button" class="boton chico" data-crono="parar">Parar</button></div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 6 -->
+  <section class="bloque" id="b-problema" data-min="25" data-titulo="Reconocer el problema">
+    <div class="cab"><div class="num">05</div><div><h2>Reconocer muy bien el problema <span class="hora"></span></h2><p class="para">Es la parte que la IA no puede hacer por ti: el problema lo conoces tú.</p></div></div>
+    <div class="cuerpo dos-col">
+      <div class="col">
+      <h3>Una solución no es un problema</h3>
+      <div class="tarjetas">
+        <div class="tarjeta mal"><div class="n">ASÍ NO</div><h4>«Quiero un chatbot»</h4><p>Es una solución. ¿Para quién? ¿Qué pasa hoy que está mal? Puede que no haga falta un chatbot.</p></div>
+        <div class="tarjeta bien"><div class="n">ASÍ SÍ</div><h4>«Respondo 40 correos iguales por semana»</h4><p>Es un problema: tiene quién, cuánto y qué cuesta. Ahora sí se puede pensar la solución.</p></div>
+      </div>
+      <h3>Cinco preguntas para tu problema</h3>
+      <ol class="pasitos">
+        <li><strong>¿Quién lo sufre?</strong> Una persona concreta, no «la gente».</li>
+        <li><strong>¿Cuándo pasa?</strong> Qué lo dispara y cada cuánto.</li>
+        <li><strong>¿Cuánto cuesta hoy?</strong> En horas, en dinero o en errores.</li>
+        <li><strong>¿Cómo se resuelve hoy?</strong> Aunque sea a mano o mal.</li>
+        <li><strong>¿Por qué pasa?</strong> Pregunta «¿por qué?» tres veces seguidas: la tercera respuesta suele ser el problema de verdad.</li>
+      </ol>
+      </div>
+      <div class="col revelable" data-revela="entrevista" data-rotulo="La IA como entrevistadora">
+      <h3>La IA como entrevistadora, no como solucionadora</h3>
+      <p>Abre la IA (en el chat o en el editor, da igual hoy) y pégale esto. Fíjate en lo que pasa: la IA pregunta y tú respondes. <strong>El conocimiento del problema es tuyo</strong>; ella te ayuda a ordenarlo.</p>
+      <div class="cmd"><div class="lbl">Pedido para copiar</div><pre>Actúa como un entrevistador que quiere entender un problema de mi trabajo.
+No me propongas soluciones todavía.
+Hazme una pregunta a la vez, máximo ocho, para entender:
+quién tiene el problema, cuándo ocurre, cuánto cuesta hoy y cómo se resuelve ahora.
+Al final, resume el problema en tres frases y dime qué parte no te quedó clara.
+
+Mi problema, en pocas palabras, es: <span class="hueco">___</span></pre></div>
+      <p class="nota" data-nivel="basico"><b>Si la IA se adelanta</b> y te propone una app o un sistema, dile: «todavía no, sigue preguntando». Es parte del ejercicio: tú llevas el timón.</p>
+      <p class="nota" data-nivel="inter"><b>Un paso más:</b> pídele al final que liste los supuestos que hizo y cuáles podrías verificar con datos reales esta semana.</p>
+      <label class="check"><input type="checkbox"><span>Tengo el resumen de mi problema en tres frases</span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== 7 -->
+  <section class="bloque" id="b-objetivo" data-min="20" data-titulo="Consolidar el objetivo">
+    <div class="cab"><div class="num">06</div><div><h2>Un objetivo principal, y solo uno <span class="hora"></span></h2><p class="para">Con el objetivo claro, empezar es fácil: sabes qué pedir y cuándo parar.</p></div></div>
+    <div class="cuerpo">
+      <div class="formula">Quiero que <em>quién</em> pueda <em>hacer qué</em> en <em>cuánto tiempo o con qué resultado</em>, en lugar de <em>cómo es hoy</em>.</div>
+      <div class="tarjetas">
+        <div class="tarjeta mal"><div class="n">MUY GRANDE</div><p>«Automatizar todo el proceso de admisiones con IA.»</p></div>
+        <div class="tarjeta bien"><div class="n">BIEN</div><p>«Que la coordinadora reciba cada mañana los correos de admisión ya clasificados en tres grupos, en lugar de leerlos uno por uno (hoy le toma una hora).»</p></div>
+      </div>
+      <h3>Corta el alcance: ¿qué cabe hasta el jueves?</h3>
+      <div class="tres">
+        <div><h4>Imprescindible</h4>Lo mínimo que tiene que funcionar el jueves para decir «sirve».</div>
+        <div><h4>Deseable</h4>Lo que agregas si sobra tiempo. Se escribe, pero no se promete.</div>
+        <div><h4>Después</h4>Lo bueno que no cabe ahora. Anotarlo libera la cabeza.</div>
+      </div>
+      <p class="simple" data-nivel="basico"><b>Una pista:</b> si tu imprescindible tiene más de tres cosas, todavía es muy grande. La versión del jueves cabe en una frase.</p>
+      <p class="nota" data-nivel="inter"><b>Define cómo vas a probarlo:</b> tres ejemplos reales de entrada y lo que esperas de salida. Ese será tu «examen» el jueves, con la IA o sin ella.</p>
+      <label class="check"><input type="checkbox"><span>Escribí mi objetivo con la fórmula y separé lo imprescindible</span></label>
+    </div>
+  </section>
+
+  <!-- ===================================================== 8 -->
+  <section class="bloque" id="b-editor" data-min="20" data-titulo="Tu proyecto en el editor">
+    <div class="cab"><div class="num">07</div><div><h2>Del chat al editor: tu <span class="mono">PROYECTO.md</span> <span class="hora"></span></h2><p class="para">La primera tarea de verdad para la IA del editor: dejar tu proyecto escrito en un archivo.</p></div></div>
+    <div class="cuerpo">
+      <ol class="pasitos">
+        <li>Abre tu carpeta del bootcamp en el editor<span data-nivel="basico"> (la de la prueba final de «Prepárate»)</span>.</li>
+        <li>Abre el chat de tu IA al lado (<span data-ia="claude">Claude Code</span><span data-ia="gemini">Gemini</span><span data-ia="gpt">Codex</span>) y pégale el pedido de abajo, con tu resumen al final.</li>
+        <li>La IA te muestra el archivo que va a crear. <strong>Léelo antes de aceptar.</strong> Si inventó algo, díselo.</li>
+      </ol>
+      <div class="cmd"><div class="lbl">Pedido para copiar</div><pre>Crea un archivo PROYECTO.md en esta carpeta con estas secciones:
+Problema, Quién lo tiene, Cómo se resuelve hoy, Objetivo principal,
+Cómo sabré que funcionó, Imprescindible para el jueves, Deseable y Después.
+Llénalo solo con lo que te cuento abajo, sin inventar:
+si falta algo, escribe «POR DEFINIR».
+
+<span class="hueco">[pega aquí el resumen del problema y tu objetivo]</span></pre></div>
+      <p class="simple" data-nivel="basico"><b>La diferencia con el chat:</b> ahora quedó un archivo en tu carpeta. Mañana la IA parte de ahí, no de cero, y tú puedes corregirlo como cualquier documento.</p>
+      <div data-nivel="inter">
+        <h3>Un paso más: la memoria del proyecto</h3>
+        <p>Los asistentes leen un archivo de instrucciones cada vez que trabajan en la carpeta. Pídele a tu IA que cree el suyo a partir de <span class="mono">PROYECTO.md</span>: el objetivo, las reglas (pasos pequeños, preguntar antes de instalar, no tocar <span class="mono">.env</span>) y cómo probar.</p>
+        <div class="cmd"><div class="lbl">Pedido para copiar</div><pre>Lee PROYECTO.md y crea <span data-ia="claude">CLAUDE.md</span><span data-ia="gemini">GEMINI.md</span><span data-ia="gpt">AGENTS.md</span> con las instrucciones para trabajar en este proyecto:
+el objetivo en dos líneas, cómo probarlo, y estas reglas:
+trabaja en pasos pequeños, muéstrame el plan antes de cambiar archivos,
+pregunta antes de instalar paquetes y nunca leas ni muestres el archivo .env.</pre></div>
+      </div>
+      <label class="check"><input type="checkbox"><span>Tengo <span class="mono">PROYECTO.md</span> en mi carpeta, y lo leí</span></label>
+    </div>
+  </section>
+
+  <!-- ===================================================== 9 -->
+  <section class="bloque" id="b-cierre" data-min="5" data-titulo="Cierre">
+    <div class="cab"><div class="num">08</div><div><h2>Cierre y lo que viene <span class="hora"></span></h2><p class="para">Cinco minutos para mirar lo que hicimos.</p></div></div>
+    <div class="cuerpo">
+      <div class="tarjetas">
+        <div class="tarjeta"><div class="n">HOY</div><h4>Entendimos</h4><p>El problema en tres frases, un objetivo principal y tu proyecto escrito en el editor.</p></div>
+        <div class="tarjeta"><div class="n">MIÉRCOLES · 1 HORA</div><h4>Construimos</h4><p>Retos en paralelo y trabajo autónomo con el asistente de fabOS: verás qué hace la IA y qué sigues haciendo tú.</p></div>
+        <div class="tarjeta"><div class="n">JUEVES</div><h4>Conectamos</h4><p>Tu programa habla con la IA por API, y conocemos a los agentes. Trae tu llave de API lista.</p></div>
+      </div>
+      <p class="nota ok"><b>Para mañana:</b> llega con <span class="mono">PROYECTO.md</span> y, si te faltó algo de «Prepárate», termínalo en casa. Una pregunta para pensar: ¿qué parte de tu problema <em>no</em> debería hacerla una IA?</p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap">Bootcamp AGENTIC · eanX · Universidad Ean · FabLab EAN — sesión 01. Las horas y el avance se calculan en este navegador y se pierden al cerrar la pestaña.</footer>
+
+<script>
+(function () {
+  var $ = function (s, d) { return (d || document).querySelector(s); };
+  var $$ = function (s, d) { return Array.prototype.slice.call((d || document).querySelectorAll(s)); };
+  var guarda = function (k, v) { try { localStorage.setItem('agentic-d1-' + k, v); } catch (_) {} };
+  var lee = function (k) { try { return localStorage.getItem('agentic-d1-' + k); } catch (_) { return null; } };
+
+  // Nivel e IA (compartidos con «Prepárate» cuando el navegador lo permite).
+  function nivel(n) {
+    n = n === 'inter' ? 'inter' : 'basico';
+    document.body.classList.remove('nivel-basico', 'nivel-inter'); document.body.classList.add('nivel-' + n);
+    $$('[data-nivel-elige]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.nivelElige === n ? 'true' : 'false'); });
+    try { localStorage.setItem('agentic-nivel', n); } catch (_) {}
+  }
+  function ia(x) {
+    x = ['claude', 'gemini', 'gpt'].indexOf(x) >= 0 ? x : 'claude';
+    document.body.classList.remove('ia-claude', 'ia-gemini', 'ia-gpt'); document.body.classList.add('ia-' + x);
+    $$('[data-ia-elige]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.iaElige === x ? 'true' : 'false'); });
+    try { localStorage.setItem('agentic-ia', x); } catch (_) {}
+  }
+  var n0 = null, i0 = null;
+  try { n0 = localStorage.getItem('agentic-nivel'); i0 = localStorage.getItem('agentic-ia'); } catch (_) {}
+  nivel(n0); ia(i0);
+  $$('[data-nivel-elige]').forEach(function (b) { b.addEventListener('click', function () { nivel(b.dataset.nivelElige); }); });
+  $$('[data-ia-elige]').forEach(function (b) { b.addEventListener('click', function () { ia(b.dataset.iaElige); }); });
+
+  // La barra mide su alto para que los saltos queden justo debajo.
+  var barra = $('.barra');
+  function medir() { document.documentElement.style.setProperty('--barra', barra.offsetHeight + 'px'); }
+  medir(); window.addEventListener('resize', medir);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(medir); }
+
+  // ---------------------------------------------------------------- el plan
+  var bloques = $$('section.bloque').map(function (s) {
+    return { el: s, id: s.id, titulo: s.dataset.titulo, min: +s.dataset.min, base: +s.dataset.min, listo: null };
+  });
+  var DISPONIBLE = 150;
+  var MIN = 60000;
+  // Arranca a las 6:00 p. m. de hoy; «Empezamos ahora» lo mueve.
+  var inicio = (function () { var d = new Date(); d.setHours(18, 0, 0, 0); return d.getTime(); })();
+  var guardado = +lee('inicio');
+  if (guardado && new Date(guardado).toDateString() === new Date().toDateString()) { inicio = guardado; }
+  bloques.forEach(function (b) {
+    var m = +lee('min-' + b.id); if (m > 0) { b.min = m; }
+    var l = +lee('listo-' + b.id); if (l && new Date(l).toDateString() === new Date().toDateString()) { b.listo = l; }
+  });
+
+  function hhmm(t) {
+    var d = new Date(t), h = d.getHours(), m = d.getMinutes();
+    var p = h >= 12 ? 'p. m.' : 'a. m.'; h = h % 12 || 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + p;
+  }
+  function dur(min) {
+    min = Math.round(Math.abs(min));
+    return min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60 ? (min % 60) + ' min' : '') : min + ' min';
+  }
+  function total() { return bloques.reduce(function (s, b) { return s + b.min; }, 0); }
+  function desde(i) { return bloques.slice(0, i).reduce(function (s, b) { return s + b.min; }, 0); }
+  function enCurso() { for (var i = 0; i < bloques.length; i++) { if (!bloques[i].listo) { return i; } } return -1; }
+
+  // La tabla de la agenda, con los minutos editables.
+  var filas = $('#filas');
+  bloques.forEach(function (b, i) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td class="h"></td><td><a href="#' + b.id + '"></a></td><td><input type="number" min="1" max="120" step="1" aria-label="Minutos"></td><td class="opc estado"></td>';
+    tr.querySelector('a').textContent = b.titulo;
+    var inp = tr.querySelector('input'); inp.value = b.min;
+    inp.addEventListener('change', function () {
+      var v = Math.max(1, Math.min(120, Math.round(+inp.value || b.base)));
+      inp.value = v; b.min = v; guarda('min-' + b.id, v); pintar();
+    });
+    b.fila = tr; filas.appendChild(tr);
+    // El botón para cerrar el bloque.
+    var pie = document.createElement('div'); pie.className = 'fin-bloque';
+    pie.innerHTML = '<button type="button" class="boton"></button><span class="real"></span>';
+    pie.querySelector('button').addEventListener('click', function () {
+      if (b.listo) { b.listo = null; guarda('listo-' + b.id, ''); }
+      else {
+        // Cerrar uno cierra también los anteriores que quedaron abiertos.
+        bloques.slice(0, i + 1).forEach(function (x) { if (!x.listo) { x.listo = Date.now(); guarda('listo-' + x.id, x.listo); } });
+        var sig = bloques[i + 1]; if (sig) { sig.el.scrollIntoView({ behavior: 'smooth' }); }
+      }
+      pintar();
+    });
+    b.pie = pie; b.el.appendChild(pie);
+  });
+
+  $('#empezar').addEventListener('click', function () {
+    inicio = Date.now(); guarda('inicio', inicio);
+    bloques.forEach(function (b) { b.listo = null; guarda('listo-' + b.id, ''); });
+    pintar();
+  });
+  $('#a-las-6').addEventListener('click', function () {
+    var d = new Date(); d.setHours(18, 0, 0, 0); inicio = d.getTime(); guarda('inicio', inicio); pintar();
+  });
+  $('#reiniciar').addEventListener('click', function () {
+    bloques.forEach(function (b) { b.listo = null; b.min = b.base; b.fila.querySelector('input').value = b.base; guarda('listo-' + b.id, ''); guarda('min-' + b.id, ''); });
+    pintar();
+  });
+
+  // Cortes de la barra: dónde empieza cada bloque.
+  var pista = $('#r-pista');
+  function cortes() {
+    $$('.corte', pista).forEach(function (c) { c.remove(); });
+    var t = total();
+    bloques.slice(1).forEach(function (b, i) {
+      var c = document.createElement('div'); c.className = 'corte'; c.style.left = (100 * desde(i + 1) / t) + '%'; pista.appendChild(c);
+    });
+  }
+
+  function pintar() {
+    var ahora = Date.now(), t = total();
+    var transcurrido = (ahora - inicio) / MIN;
+    var actual = enCurso();
+    // Las horas planeadas, desde el inicio.
+    bloques.forEach(function (b, i) {
+      var h = inicio + desde(i) * MIN;
+      b.fila.querySelector('.h').textContent = hhmm(h);
+      b.el.querySelector('.cab .hora').textContent = hhmm(h) + ' · ' + b.min + ' min';
+      b.el.classList.toggle('listo', !!b.listo);
+      b.el.classList.toggle('en-curso', i === actual && transcurrido >= 0);
+      b.fila.classList.toggle('listo', !!b.listo);
+      b.fila.classList.toggle('en-curso', i === actual && transcurrido >= 0);
+      var est = b.fila.querySelector('.estado');
+      var boton = b.pie.querySelector('button'), real = b.pie.querySelector('.real');
+      if (b.listo) {
+        var antes = i === 0 ? inicio : (bloques[i - 1].listo || inicio + desde(i) * MIN);
+        var tomo = Math.max(0, Math.round((b.listo - antes) / MIN));
+        est.textContent = '✓ ' + tomo + ' de ' + b.min + ' min';
+        boton.textContent = '✓ Bloque terminado · deshacer';
+        real.textContent = 'Tomó ' + tomo + ' min de ' + b.min + ' planeados.';
+      } else {
+        est.textContent = i === actual ? (transcurrido >= 0 ? '▶ en curso' : 'primero') : '';
+        boton.textContent = 'Terminamos este bloque ✓';
+        real.textContent = i === actual && transcurrido >= 0 ? 'Planeado hasta las ' + hhmm(inicio + desde(i + 1) * MIN) + '.' : '';
+      }
+    });
+    $('#total').textContent = t + ' min';
+    var aviso = $('#aviso-plan');
+    aviso.classList.toggle('mal', t > DISPONIBLE);
+    aviso.textContent = t === DISPONIBLE ? 'El plan cabe justo en los 150 minutos de hoy (6:00 a 8:30 p. m.).'
+      : t > DISPONIBLE ? 'El plan se pasa ' + (t - DISPONIBLE) + ' min de los 150 de hoy: recorta algún bloque.'
+      : 'Sobran ' + (DISPONIBLE - t) + ' min de los 150 de hoy.';
+
+    // El ritmo: dónde deberíamos ir y dónde vamos.
+    var hechos = actual < 0 ? t : desde(actual);
+    $('#r-lleno').style.width = (100 * hechos / t) + '%';
+    $('#r-ahora').style.left = Math.max(0, Math.min(100, 100 * transcurrido / t)) + '%';
+    $('#r-ahora').hidden = transcurrido < 0 || transcurrido > t + 60;
+    var ritmo = $('#r-ritmo'), txtBloque = $('#r-bloque');
+    ritmo.className = 'ritmo';
+    if (transcurrido < 0) {
+      $('#r-hora').textContent = hhmm(ahora);
+      txtBloque.textContent = 'Empieza a las ' + hhmm(inicio);
+      ritmo.textContent = 'en ' + dur(-transcurrido);
+      $('#m-llevamos').textContent = 'Aún no empieza';
+    } else {
+      $('#r-hora').innerHTML = '<b>' + hhmm(ahora) + '</b> · min ' + Math.floor(transcurrido) + ' de ' + t;
+      $('#m-llevamos').textContent = dur(transcurrido) + ' de ' + dur(t);
+      if (actual < 0) {
+        txtBloque.textContent = 'Sesión terminada';
+        ritmo.textContent = '✓'; ritmo.classList.add('bien');
+      } else {
+        txtBloque.textContent = 'Bloque ' + (actual + 1) + ' de ' + bloques.length;
+        // Retraso: lo que llevamos frente a dónde debería ir el bloque en curso.
+        var debioEmpezar = desde(actual), debioTerminar = desde(actual + 1);
+        var retraso = transcurrido > debioTerminar ? transcurrido - debioTerminar : (transcurrido < debioEmpezar ? transcurrido - debioEmpezar : 0);
+        if (Math.abs(retraso) < 1) { ritmo.textContent = 'a tiempo'; ritmo.classList.add('bien'); }
+        else if (retraso > 0) { ritmo.textContent = dur(retraso) + ' tarde'; ritmo.classList.add('tarde'); }
+        else { ritmo.textContent = dur(retraso) + ' adelantados'; ritmo.classList.add('antes'); }
+      }
+    }
+    $('#m-bloque').textContent = actual < 0 ? 'Ninguno: terminamos' : bloques[actual].titulo;
+    // Fin estimado: lo que falta del bloque en curso más lo que viene.
+    if (actual < 0) { $('#m-fin').textContent = hhmm(bloques[bloques.length - 1].listo); }
+    else {
+      var empezoActual = actual === 0 ? inicio : (bloques[actual - 1].listo || inicio + desde(actual) * MIN);
+      var base = Math.max(ahora, inicio);
+      var restaActual = Math.max(0, bloques[actual].min * MIN - Math.max(0, base - empezoActual));
+      var resto = bloques.slice(actual + 1).reduce(function (s, b) { return s + b.min; }, 0) * MIN;
+      var fin = base + restaActual + resto;
+      var planeado = inicio + t * MIN;
+      var dif = Math.round((fin - planeado) / MIN);
+      $('#m-fin').textContent = hhmm(fin) + (dif > 0 ? ' (+' + dif + ' min)' : '');
+    }
+    cortes();
+  }
+  pintar();
+  setInterval(pintar, 15000);
+
+  // Clic en la barra de avance: a la sección del tramo que se tocó.
+  function bloqueEn(e) {
+    var r = pista.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total();
+    for (var i = 0; i < bloques.length; i++) { if (x < desde(i + 1)) { return bloques[i]; } }
+    return bloques[bloques.length - 1];
+  }
+  pista.addEventListener('click', function (e) { bloqueEn(e).el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+  pista.addEventListener('mousemove', function (e) { var b = bloqueEn(e); pista.title = b.titulo + ' · ' + b.min + ' min'; });
+
+  // ------------------------------------------------------------- en vivo
+  // Todos ven la misma agenda (la lleva el profesor) y votan. El profesor
+  // entra con el enlace que le da fabOS (#profe=…): el módulo corre aislado
+  // y no ve la sesión. Sin conexión con fabOS, la página funciona sola.
+  var SALA = 'agentic-dia-1';
+  var API = (/(^|\.)fablabean\.com$/.test(location.hostname) ? 'https://fablabean.com' : location.protocol + '//' + location.host) + '/api/envivo/' + SALA;
+  var yo = lee('yo');
+  if (!/^[a-z0-9]{8,40}$/.test(yo || '')) {
+    yo = (Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, '').slice(0, 32);
+    guarda('yo', yo);
+  }
+  var profe = (location.hash.match(/profe=([A-Za-z0-9]{32})/) || [])[1] || '';
+  var soyProfe = false, desfase = 0, agendaCargada = false;
+  function seis() { var d = new Date(); d.setHours(18, 0, 0, 0); return d.getTime(); }
+  function pedir(ruta, datos) {
+    var op = datos ? { method: 'POST', body: new URLSearchParams(datos) } : { cache: 'no-store' };
+    return fetch(API + ruta, op).then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.json(); });
+  }
+
+  // Las preguntas: cada opción es un botón que también es su barra.
+  $$('[data-pregunta]').forEach(function (q) {
+    q.dataset.opciones.split('|').forEach(function (t, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'op'; b.dataset.op = i;
+      b.innerHTML = '<span class="txt"></span><span class="cuenta"></span>'; b.querySelector('.txt').textContent = t;
+      b.addEventListener('click', function () { votar(q.dataset.pregunta, i, b); });
+      q.appendChild(b);
+    });
+    var t = document.createElement('div'); t.className = 'total'; q.appendChild(t);
+  });
+  function votar(p, i, b) {
+    if (!document.body.classList.contains('en-vivo')) { return; }
+    $$('.op', b.parentNode).forEach(function (x) { x.classList.toggle('mio', x === b); });
+    pedir('/votar', { v: yo, pregunta: p, opcion: i }).then(pintarVotos).catch(function () {});
+  }
+  function pintarVotos(e) {
+    $$('[data-pregunta]').forEach(function (q) {
+      var p = q.dataset.pregunta, cuentas = (e.votos && e.votos[p]) || [];
+      var total = cuentas.reduce(function (s, n) { return s + n; }, 0);
+      var mio = e.mios && p in e.mios ? e.mios[p] : -1;
+      $$('.op', q).forEach(function (b) {
+        var n = cuentas[+b.dataset.op] || 0, pct = total ? Math.round(100 * n / total) : 0;
+        b.style.setProperty('--pct', pct + '%');
+        b.querySelector('.cuenta').textContent = total ? pct + '% · ' + n : '';
+        b.classList.toggle('mio', mio === +b.dataset.op);
+      });
+      $('.total', q).textContent = total ? total + (total === 1 ? ' voto' : ' votos') : 'Sin votos todavía';
+    });
+    $$('[data-vivos]').forEach(function (x) { x.textContent = e.vivos + (e.vivos === 1 ? ' persona conectada' : ' personas conectadas'); });
+    pintarMuro(e.muro);
+  }
+
+  // ---- El muro: cada quien publica su minuto y aparece en todas las pantallas.
+  var versionMuro = null, vistas = null, formSucio = false, destacada = null;
+  var form = $('#minuto'), aviso = $('#aviso-muro'), botonPublicar = $('#publicar');
+  form.addEventListener('input', function () { formSucio = true; });
+  function avisoMuro(t, clase) { aviso.textContent = t; aviso.className = 'aviso-muro ' + (clase || ''); }
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (!document.body.classList.contains('en-vivo')) { avisoMuro('Sin conexión con fabOS: no se puede publicar ahora.', 'mal'); return; }
+    var datos = { v: yo };
+    ['nombre', 'trabajo', 'problema', 'aquien', 'cuanto', 'gustaria'].forEach(function (k) { datos[k] = form.elements[k].value; });
+    if (!datos.problema.trim()) { avisoMuro('Falta lo principal: qué te quita tiempo o qué sale mal.', 'mal'); form.elements.problema.focus(); return; }
+    botonPublicar.disabled = true;
+    pedir('/muro', datos).then(function (e) {
+      formSucio = false; avisoMuro('Publicado ✓ Ya está en el muro.', 'ok'); pintarVotos(e);
+    }).catch(function () { avisoMuro('No se pudo publicar. Intenta de nuevo.', 'mal'); })
+      .then(function () { botonPublicar.disabled = false; });
+  });
+  function pintarMuro(m) {
+    if (!m) { return; }
+    versionMuro = m.version; destacada = m.destacado || null;
+    var mia = m.mia && m.mia.id, cont = $('#muro'), nuevas = vistas !== null;
+    var ya = vistas || {}; vistas = {};
+    cont.innerHTML = '';
+    m.tarjetas.forEach(function (t) {
+      var a = document.createElement('article');
+      a.className = 'tarjeta-m' + (t.id === mia ? ' mia' : '') + (t.id === destacada ? ' destacada' : '') + (nuevas && !ya[t.id] ? ' nueva' : '');
+      a.dataset.id = t.id;
+      var q = document.createElement('div'); q.className = 'quien';
+      var b = document.createElement('b'); b.textContent = t.nombre || 'Sin nombre'; q.appendChild(b);
+      if (t.trabajo) { q.appendChild(document.createTextNode(' · ' + t.trabajo)); }
+      a.appendChild(q);
+      var pr = document.createElement('p'); pr.className = 'prob'; pr.textContent = t.problema; a.appendChild(pr);
+      if (t.aquien || t.cuanto) {
+        var me = document.createElement('p'); me.className = 'meta';
+        me.textContent = [t.aquien ? 'Le pasa a ' + t.aquien : '', t.cuanto ? t.cuanto + ' veces por semana' : ''].filter(Boolean).join(' · ');
+        a.appendChild(me);
+      }
+      if (t.gustaria) { var d = document.createElement('p'); d.className = 'desea'; d.textContent = '→ Me gustaría que ' + t.gustaria; a.appendChild(d); }
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'quitar solo-profe'; x.title = 'Quitar del muro'; x.textContent = '×';
+      x.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (window.confirm('¿Quitar esta tarjeta del muro?')) { pedir('/control', { profe: profe, v: yo, accion: 'quitar', id: t.id }).then(pintarVotos).catch(function () {}); }
+      });
+      a.appendChild(x);
+      a.addEventListener('click', function () {
+        if (!soyProfe) { return; }
+        pedir('/control', { profe: profe, v: yo, accion: 'destacar', id: destacada === t.id ? '' : t.id }).then(pintarVotos).catch(function () {});
+      });
+      vistas[t.id] = true;
+      cont.appendChild(a);
+    });
+    if (!m.tarjetas.length) { cont.innerHTML = '<p class="muro-vacio">Aquí van apareciendo los proyectos de la sala.</p>'; }
+    $('#muro-n').textContent = m.tarjetas.length ? '· ' + m.tarjetas.length + (m.tarjetas.length === 1 ? ' proyecto' : ' proyectos') : '';
+    // La tarjeta propia vuelve al formulario para corregirla (si no se está escribiendo).
+    if (m.mia && !formSucio) {
+      ['nombre', 'trabajo', 'problema', 'aquien', 'cuanto', 'gustaria'].forEach(function (k) { form.elements[k].value = m.mia[k] || ''; });
+    }
+    botonPublicar.textContent = m.mia ? 'Actualizar mi tarjeta' : 'Publicar en el muro';
+  }
+  $('#vaciar-muro').addEventListener('click', function () {
+    if (soyProfe && window.confirm('¿Vaciar el muro? Se borran todas las tarjetas.')) {
+      pedir('/control', { profe: profe, v: yo, accion: 'vaciar-muro' }).then(pintarVotos).catch(function () {});
+    }
+  });
+
+  // La agenda del profesor, en el reloj de cada quien.
+  function tomarAgenda(a) {
+    a = a || {};
+    inicio = a.inicio ? a.inicio - desfase : seis();
+    bloques.forEach(function (b) {
+      b.listo = a.listos && a.listos[b.id] ? a.listos[b.id] - desfase : null;
+      b.min = (a.min && a.min[b.id]) || b.base;
+      b.fila.querySelector('input').value = b.min;
+    });
+    pintar();
+  }
+  function subir() {
+    if (!soyProfe) { return; }
+    var a = { inicio: Math.round(inicio + desfase), listos: {}, min: {} };
+    bloques.forEach(function (b) {
+      if (b.listo) { a.listos[b.id] = Math.round(b.listo + desfase); }
+      if (b.min !== b.base) { a.min[b.id] = b.min; }
+    });
+    pedir('/control', { profe: profe, v: yo, accion: 'agenda', agenda: JSON.stringify(a) }).then(pintarVotos).catch(function () {});
+  }
+  ['#empezar', '#a-las-6', '#reiniciar'].forEach(function (s) { $(s).addEventListener('click', function () { setTimeout(subir, 0); }); });
+  bloques.forEach(function (b) {
+    b.pie.querySelector('button').addEventListener('click', function () { setTimeout(subir, 0); });
+    b.fila.querySelector('input').addEventListener('change', function () { setTimeout(subir, 0); });
+  });
+  $$('[data-reiniciar-votos]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (!soyProfe || !window.confirm('¿Poner todos los votos en cero?')) { return; }
+      pedir('/control', { profe: profe, v: yo, accion: 'reiniciar-votos' }).then(pintarVotos).catch(function () {});
+    });
+  });
+
+  function aplicar(e) {
+    desfase = e.ahora - Date.now();
+    soyProfe = !!e.profe;
+    document.body.classList.add('en-vivo');
+    document.body.classList.toggle('es-profe', soyProfe);
+    document.body.classList.toggle('es-participante', !soyProfe);
+    $$('.tabla input').forEach(function (inp) { inp.disabled = !soyProfe; });
+    $('#modo').innerHTML = soyProfe
+      ? '<span class="facilita"><button type="button" class="ico-f" aria-label="Nota para quien presenta">?</button><span class="facilita-txt"><b>Eres quien presenta</b>Lo que marques aquí (inicio, bloques terminados, minutos) lo ven todos al instante.</span></span>'
+      : 'Quien presenta lleva la agenda: las horas y el avance se actualizan solos.';
+    // El profesor recupera su agenda al volver a abrir; después manda él.
+    if (!soyProfe || !agendaCargada) { tomarAgenda(e.agenda); agendaCargada = true; }
+    pintarVotos(e);
+    seguirSeccion(e);
+    aplicarRevelados(e);
+  }
+  function sondear() {
+    if (document.hidden) { return; }
+    pedir('/estado?v=' + yo + (profe ? '&profe=' + profe : '') + (versionMuro !== null ? '&m=' + versionMuro : '')).then(aplicar).catch(function () {
+      $$('[data-vivos]').forEach(function (x) { x.textContent = document.body.classList.contains('en-vivo') ? 'Reconectando…' : 'Sin conexión con fabOS: la votación no está disponible'; });
+    });
+  }
+  // La escalera se arma al llegar a su sección (y se vuelve a armar al regresar).
+  var escalera = $('.escalera');
+  if (escalera && window.IntersectionObserver) {
+    escalera.classList.add('anima');
+    new IntersectionObserver(function (e) {
+      escalera.classList.toggle('ver', e[0].isIntersecting);
+      // Al salir se desarma, para volver a subir la próxima vez.
+      if (!e[0].isIntersecting) { $$('.escalon', escalera).forEach(function (x) { x.classList.toggle('armado', false); }); }
+    }, { threshold: 0.3 }).observe(escalera);
+    $$('.escalon', escalera).forEach(function (x) {
+      x.addEventListener('animationend', function (ev) { if (ev.animationName === 'sube-escalon') { x.classList.add('armado'); } });
+    });
+  }
+
+  // Lo revelable: empieza tapado. Quien presenta lo muestra y se muestra a todos;
+  // sin conexión con fabOS, cualquiera puede mostrarlo en su pantalla.
+  var revelados = {};
+  function mostrar(id) {
+    revelados[id] = true;
+    $$('[data-revela="' + id + '"]').forEach(function (el) { el.classList.add('revelado'); });
+  }
+  $$('.revelable').forEach(function (el) {
+    var tapa = document.createElement('div'); tapa.className = 'tapa';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'boton pri';
+    b.textContent = 'Mostrar: ' + (el.dataset.rotulo || 'lo que sigue') + ' ▸';
+    var espera = document.createElement('span'); espera.className = 'espera'; espera.textContent = 'Quien presenta lo mostrará en un momento.';
+    b.addEventListener('click', function () {
+      mostrar(el.dataset.revela);
+      if (soyProfe) { pedir('/control', { profe: profe, v: yo, accion: 'revelar', id: el.dataset.revela }).catch(function () {}); }
+    });
+    tapa.appendChild(b); tapa.appendChild(espera); el.insertBefore(tapa, el.firstChild);
+  });
+  function aplicarRevelados(e) {
+    var lista = e.revelados || [];
+    $$('.revelable').forEach(function (el) {
+      var id = el.dataset.revela, ya = lista.indexOf(id) >= 0;
+      // El profesor no vuelve a taparlo mientras su aviso llega al servidor.
+      if (ya || (soyProfe && revelados[id])) { mostrar(id); }
+      else if (!soyProfe) { el.classList.remove('revelado'); delete revelados[id]; }
+    });
+  }
+
+  // Las ventanas de lectura: botón para abrir; ×, Esc o clic fuera para cerrar.
+  $$('[data-abre]').forEach(function (b) { b.addEventListener('click', function () { document.getElementById(b.dataset.abre).hidden = false; }); });
+  $$('.info').forEach(function (v) {
+    v.addEventListener('click', function (e) { if (e.target === v || e.target.classList.contains('cerrar')) { v.hidden = true; } });
+  });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { $$('.info').forEach(function (v) { v.hidden = true; }); } });
+
+  // El QR en grande, para quien llega tarde. Se cierra con clic o Esc.
+  var qrGrande = $('#qr-grande');
+  $('#ver-qr').addEventListener('click', function () { qrGrande.hidden = false; });
+  qrGrande.addEventListener('click', function () { qrGrande.hidden = true; });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape') { qrGrande.hidden = true; } });
+
+  // Seguir a quien presenta: el profesor cuenta qué sección tiene en
+  // pantalla y los celulares pasan a ella cuando cambia.
+  var seguir = true, seccionVista = null, seccionEnviada = null, avisar = null;
+  function seccionActual() {
+    var h = barra.offsetHeight, mejor = null, area = 0;
+    $$('header.portada,section.agenda,section.bloque').forEach(function (s) {
+      var r = s.getBoundingClientRect(), vis = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, h);
+      if (vis > area) { area = vis; mejor = s; }
+    });
+    return mejor && mejor.id;
+  }
+  window.addEventListener('scroll', function () {
+    if (!soyProfe) { return; }
+    clearTimeout(avisar);
+    avisar = setTimeout(function () {
+      var id = seccionActual();
+      if (id && id !== seccionEnviada) {
+        seccionEnviada = id;
+        pedir('/control', { profe: profe, v: yo, accion: 'seccion', seccion: id }).catch(function () { seccionEnviada = null; });
+      }
+    }, 600);
+  }, { passive: true });
+  function irA(id) {
+    var s = id && document.getElementById(id);
+    if (s && seccionActual() !== id) { s.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }
+  var botonSeguir = $('#seguir');
+  botonSeguir.addEventListener('click', function () {
+    seguir = !seguir;
+    botonSeguir.setAttribute('aria-pressed', seguir ? 'true' : 'false');
+    botonSeguir.textContent = seguir ? '● Siguiendo a quien presenta' : '○ Seguir a quien presenta';
+    if (seguir) { irA(seccionVista); }
+  });
+  function seguirSeccion(e) {
+    if (soyProfe || !e.seccion || e.seccion === seccionVista) { return; }
+    seccionVista = e.seccion;
+    if (seguir) { irA(e.seccion); }
+  }
+
+  sondear();
+  setInterval(sondear, 3000);
+  document.addEventListener('visibilitychange', sondear);
+
+  // ---------------------------------------------------------- cronómetros
+  $$('.crono').forEach(function (c) {
+    var seg = +c.dataset.cuenta, cifra = $('.cifra', c), quedan = seg, reloj = null, cuantas = 0;
+    function mm(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+    function parar() { clearInterval(reloj); reloj = null; c.classList.remove('corre'); }
+    function ir() {
+      parar(); quedan = seg; cifra.textContent = mm(quedan); c.classList.remove('fin'); c.classList.add('corre');
+      var n = $('[data-crono=n]', c); if (n) { n.textContent = ++cuantas; }
+      var fin = Date.now() + seg * 1000;
+      reloj = setInterval(function () {
+        quedan = Math.max(0, Math.round((fin - Date.now()) / 1000));
+        cifra.textContent = mm(quedan);
+        if (!quedan) { parar(); c.classList.add('fin'); }
+      }, 250);
+    }
+    $('[data-crono=ir]', c).addEventListener('click', ir);
+    $('[data-crono=parar]', c).addEventListener('click', function () { parar(); c.classList.remove('fin'); quedan = seg; cifra.textContent = mm(seg); });
+  });
+
+  // ------------------------------------------------------------- casillas
+  $$('.check input').forEach(function (inp) {
+    inp.addEventListener('change', function () { inp.closest('.check').classList.toggle('ok', inp.checked); });
+  });
+
+  // ------------------------------------------------------- copiar pedidos
+  $$('.cmd pre').forEach(function (pre) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'copiar'; b.textContent = 'Copiar';
+    b.addEventListener('click', function () {
+      var copia = pre.cloneNode(true);
+      $$('.c', copia).forEach(function (c) { c.remove(); });
+      // Lo de otra IA no se copia.
+      $$('[data-ia]', copia).forEach(function (s) { if (!s.matches('[data-ia~=' + document.body.className.match(/ia-(\w+)/)[1] + ']')) { s.remove(); } });
+      var texto = copia.textContent.replace(/[ \t]+$/gm, '').trim();
+      var listo = function () { b.textContent = 'Copiado ✓'; setTimeout(function () { b.textContent = 'Copiar'; }, 1600); };
+      var aMano = function () {
+        var t = document.createElement('textarea'); t.value = texto; document.body.appendChild(t); t.select();
+        var ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+        b.textContent = ok ? 'Copiado ✓' : 'Selecciona y copia'; t.remove();
+        setTimeout(function () { b.textContent = 'Copiar'; }, 1600);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(texto).then(listo, aMano); } else { aMano(); }
+    });
+    pre.parentNode.appendChild(b);
+  });
+})();
+</script>
+<script>
+(function () {
+  // Mide la barra y marca las secciones más altas que la pantalla.
+  var barra = document.querySelector('.barra');
+  function medir() {
+    var h = barra.offsetHeight;
+    document.documentElement.style.setProperty('--barra', h + 'px');
+    document.querySelectorAll('header.portada,section.agenda,section.bloque,section.autonomo').forEach(function (s) {
+      s.classList.toggle('largo', s.scrollHeight > window.innerHeight - h + 40);
+    });
+  }
+  medir();
+  window.addEventListener('resize', medir);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(medir); }
+  if (window.ResizeObserver) { new ResizeObserver(function () { window.requestAnimationFrame(medir); }).observe(document.querySelector('main')); }
+
+  // Para presentar: → o AvPág, a la sección siguiente; ← o RePág, a la anterior.
+  function secciones() { return Array.prototype.slice.call(document.querySelectorAll('header.portada,section.agenda,section.bloque,section.autonomo')); }
+  window.addEventListener('keydown', function (e) {
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) { return; }
+    var adelante = e.key === 'ArrowRight' || e.key === 'PageDown', atras = e.key === 'ArrowLeft' || e.key === 'PageUp';
+    if (!adelante && !atras) { return; }
+    e.preventDefault();
+    var h = barra.offsetHeight, ss = secciones(), i;
+    // La sección actual: la última cuyo inicio ya pasó bajo la barra.
+    for (i = ss.length - 1; i > 0 && ss[i].getBoundingClientRect().top > h + 4; i--) {}
+    var destino = adelante ? ss[Math.min(i + 1, ss.length - 1)] : (ss[i].getBoundingClientRect().top < h - 4 ? ss[i] : ss[Math.max(i - 1, 0)]);
+    destino.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+})();
+</script>
+<script>
+(function () {
+  // Cada nota «Para quien facilita» queda detrás de un ícono.
+  document.querySelectorAll('.facilita').forEach(function (f) {
+    var txt = document.createElement('div'); txt.className = 'facilita-txt';
+    while (f.firstChild) { txt.appendChild(f.firstChild); }
+    var ico = document.createElement('button'); ico.type = 'button'; ico.className = 'ico-f';
+    ico.textContent = '?'; ico.setAttribute('aria-label', 'Nota para quien facilita');
+    f.appendChild(ico); f.appendChild(txt);
+  });
+})();
+</script>
+</body>
+</html>

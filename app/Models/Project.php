@@ -22,13 +22,14 @@ class Project extends Model
         'starts_on', 'due_on', 'closed_at', 'closing_notes', 'proposal_sent_at', 'opened_at', 'aproximado_de', 'review_week',
         'accepted_at', 'accepted_by', 'acceptance_note',
         'modality', 'alliance_open', 'alliance_public', 'alliance_pitch', 'market_value',
-        'paused_at', 'awaits_client', 'pause_reminded_at',
+        'paused_at', 'awaits_client', 'pause_reminded_at', 'avance_manual',
     ];
 
     protected function casts(): array
     {
         return [
             'is_internal' => 'boolean',
+            'avance_manual' => 'integer',
             'alliance_open' => 'boolean',
             'alliance_public' => 'boolean',
             'contract_sent_at' => UtcDateTime::class,
@@ -844,7 +845,26 @@ class Project extends Model
     }
 
     /** Avance del proyecto: promedio de sus tareas, no una barra a dedo. */
+    /**
+     * El avance del proyecto: el que se fijó a mano en la ficha o, si no se
+     * fijó, el que sale de las tareas.
+     *
+     * Las tareas no siempre cuentan la historia completa —un proyecto se
+     * lleva por fases y no todo se carga como tarea—, así que quien responde
+     * puede decirlo directamente. Vaciar el campo vuelve al cálculo.
+     */
     public function avance(): int
+    {
+        return $this->avance_manual ?? $this->avanceDeTareas();
+    }
+
+    public function avanceEsManual(): bool
+    {
+        return $this->avance_manual !== null;
+    }
+
+    /** El que sale de las tareas: el promedio de su avance (las hechas, al 100). */
+    public function avanceDeTareas(): int
     {
         $tareas = $this->tasks;
 
@@ -1053,6 +1073,9 @@ class Project extends Model
      */
     public bool $etapaYaAvisada = false;
 
+    /** Si al cambiar la etapa desde la ficha se quiso avisar por correo (la casilla del formulario). */
+    public bool $avisarCambioDeEtapa = true;
+
     protected static function booted(): void
     {
         static::creating(function (self $proyecto) {
@@ -1071,6 +1094,7 @@ class Project extends Model
                 $proyecto,
                 (string) $proyecto->getOriginal('stage'),
                 auth()->user(),
+                $proyecto->avisarCambioDeEtapa,
             );
         });
 

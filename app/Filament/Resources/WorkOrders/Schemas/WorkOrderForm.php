@@ -33,6 +33,45 @@ class WorkOrderForm
     {
         return $schema
             ->components([
+                /*
+                 * Una orden de algo que ya pasó: lo que se arregló antes de
+                 * FabOS, o lo que no se alcanzó a registrar a tiempo. Queda
+                 * con su fecha real, cerrada, y no toca el estado del equipo.
+                 */
+                Section::make('Orden de algo que ya pasó')
+                    ->columns(2)
+                    ->visibleOn('create')
+                    ->schema([
+                        Toggle::make('retroactiva')
+                            ->label('Registrar una orden pasada')
+                            ->helperText('Con su fecha real. Queda cerrada y no saca el equipo de servicio.')
+                            ->live()
+                            ->afterStateUpdated(function ($state, $set) {
+                                if ($state) {
+                                    $set('status', 'cerrada');
+                                    $set('stops_equipment', false);
+                                }
+                            })
+                            ->columnSpanFull(),
+
+                        DateTimePicker::make('abierta_el')
+                            ->label('Se abrió el')
+                            ->seconds(false)
+                            ->timezone(config('fabos.lab.timezone'))
+                            ->maxDate(now())
+                            ->visible(fn (Get $get) => (bool) $get('retroactiva'))
+                            ->required(fn (Get $get) => (bool) $get('retroactiva')),
+
+                        DateTimePicker::make('closed_at')
+                            ->label('Se cerró el')
+                            ->seconds(false)
+                            ->timezone(config('fabos.lab.timezone'))
+                            ->maxDate(now())
+                            ->afterOrEqual('abierta_el')
+                            ->visible(fn (Get $get) => (bool) $get('retroactiva'))
+                            ->required(fn (Get $get) => $get('retroactiva') && $get('status') === 'cerrada'),
+                    ]),
+
                 Section::make('Qué pasó')
                     ->columns(2)
                     ->schema([
@@ -135,6 +174,21 @@ class WorkOrderForm
                 Section::make('Qué se hizo')
                     ->columns(2)
                     ->schema([
+                        // La revisión rutinaria (INV-118 §6.2-6.3): con qué
+                        // esquema se revisó y qué se concluyó. Es lo que sale
+                        // en el informe que se descarga de la orden cerrada.
+                        Select::make('esquema_revision')
+                            ->label('Esquema de la revisión')
+                            ->options(\App\Models\Asset::nombresDeEsquema())
+                            ->placeholder('El del equipo')
+                            ->visible(fn (Get $get) => $get('kind') === 'preventivo'),
+
+                        Select::make('resultado_revision')
+                            ->label('Resultado de la revisión')
+                            ->options(WorkOrder::RESULTADOS)
+                            ->default('todo_ok')
+                            ->visible(fn (Get $get) => $get('kind') === 'preventivo'),
+
                         Textarea::make('diagnosis')
                             ->label('Diagnóstico')
                             ->rows(3)
@@ -146,6 +200,39 @@ class WorkOrderForm
                             ->rows(3)
                             ->columnSpanFull()
                             ->placeholder('Qué se cambió, ajustó o limpió, y con qué repuesto'),
+
+                        // Lo que pide el Informe de Mantenimiento (INV-118 §6.4)
+                        // y sale en el PDF de la correctiva cerrada.
+                        \Filament\Forms\Components\Repeater::make('piezas_reemplazadas')
+                            ->label('Piezas o componentes reemplazados')
+                            ->schema([
+                                TextInput::make('nombre')->label('Pieza o componente')->required(),
+                                TextInput::make('cantidad')->label('Cantidad')->numeric()->minValue(1)->default(1)->required(),
+                            ])
+                            ->columns(2)
+                            ->defaultItems(0)
+                            ->addActionLabel('Agregar pieza')
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get) => $get('kind') === 'correctivo'),
+
+                        Textarea::make('estado_post')
+                            ->label('Estado del equipo después del mantenimiento')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get) => $get('kind') === 'correctivo'),
+
+                        Textarea::make('pruebas_realizadas')
+                            ->label('Pruebas realizadas')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->placeholder('Cómo se comprobó que quedó bien')
+                            ->visible(fn (Get $get) => $get('kind') === 'correctivo'),
+
+                        Textarea::make('recomendaciones')
+                            ->label('Recomendaciones futuras')
+                            ->rows(2)
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get) => $get('kind') === 'correctivo'),
 
                         FileUpload::make('photos')
                             ->label('Evidencia fotográfica')
@@ -173,19 +260,25 @@ class WorkOrderForm
                     ->schema([
                         DateTimePicker::make('down_since')
                             ->label('Detenido desde')
-                            ->seconds(false),
+                            ->seconds(false)
+                            ->timezone(config('fabos.lab.timezone')),
 
                         DateTimePicker::make('up_since')
                             ->label('De vuelta en servicio')
-                            ->seconds(false),
+                            ->seconds(false)
+                            ->timezone(config('fabos.lab.timezone')),
 
                         DateTimePicker::make('due_at')
                             ->label('Debe atenderse antes de')
-                            ->seconds(false),
+                            ->seconds(false)
+                            ->timezone(config('fabos.lab.timezone')),
 
                         DateTimePicker::make('closed_at')
                             ->label('Cerrada el')
-                            ->seconds(false),
+                            ->seconds(false)
+                            ->timezone(config('fabos.lab.timezone'))
+                            // Al registrar una pasada se pide arriba.
+                            ->hidden(fn (Get $get, string $operation) => $operation === 'create' && $get('retroactiva')),
                     ]),
             ]);
     }

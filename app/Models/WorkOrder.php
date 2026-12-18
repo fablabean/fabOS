@@ -13,7 +13,8 @@ class WorkOrder extends Model
         'asset_id', 'maintenance_plan_id', 'kind', 'status', 'priority',
         'reported_issue', 'reported_by', 'assigned_to',
         'checklist_snapshot', 'checklist_answers',
-        'diagnosis', 'work_done', 'photos', 'reference_videos', 'cost',
+        'diagnosis', 'resultado_revision', 'esquema_revision', 'work_done',
+        'piezas_reemplazadas', 'estado_post', 'pruebas_realizadas', 'recomendaciones', 'photos', 'reference_videos', 'cost',
         'stops_equipment', 'down_since', 'up_since', 'due_at', 'closed_at',
     ];
 
@@ -23,6 +24,7 @@ class WorkOrder extends Model
             'checklist_snapshot' => 'array',
             'checklist_answers'  => 'array',
             'photos'             => 'array',
+            'piezas_reemplazadas' => 'array',
             'reference_videos'   => 'array',
             'stops_equipment'    => 'boolean',
             'cost'               => 'decimal:2',
@@ -45,6 +47,26 @@ class WorkOrder extends Model
     public const PRIORIDADES = [
         'baja' => 'Baja', 'normal' => 'Normal', 'alta' => 'Alta', 'critica' => 'Crítica',
     ];
+
+    /**
+     * El diagnóstico de la revisión rutinaria (INV-118 §6.3): lo que dice el
+     * «Informe de Diagnóstico de Revisión Rutinaria» de una orden preventiva.
+     */
+    public const RESULTADOS = [
+        'todo_ok'     => 'Todo OK',
+        'menores'     => 'Problemas menores',
+        'importantes' => 'Problemas importantes',
+    ];
+
+    /**
+     * Toda orden cerrada se descarga como informe: la preventiva como el de
+     * Diagnóstico de Revisión Rutinaria; la correctiva como el Informe de
+     * Mantenimiento (INV-118 §6.4).
+     */
+    public function tieneInforme(): bool
+    {
+        return $this->status === 'cerrada';
+    }
 
     /** Estados en los que la orden sigue viva. */
     public const ABIERTAS = ['abierta', 'en_proceso'];

@@ -78,6 +78,12 @@ class WorkOrdersTable
                 SelectFilter::make('status')->label('Estado')->options(WorkOrder::ESTADOS)->multiple(),
                 SelectFilter::make('kind')->label('Tipo')->options(WorkOrder::TIPOS),
 
+                // El historial de una máquina: es el enlace de su hoja de vida.
+                SelectFilter::make('asset_id')
+                    ->label('Equipo')
+                    ->relationship('asset', 'name')
+                    ->searchable(),
+
                 Filter::make('abiertas')
                     ->label('Solo abiertas')
                     ->query(fn (Builder $query) => $query->whereIn('status', WorkOrder::ABIERTAS))
@@ -120,6 +126,16 @@ class WorkOrdersTable
                             $puntos ? collect($puntos)->mapWithKeys(fn ($p) => [$p => in_array($p, $hechos, true)])->all() : null,
                         );
                     }),
+
+                Action::make('informe')
+                    ->label('Informe')
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('gray')
+                    ->tooltip(fn (WorkOrder $record) => $record->kind === 'preventivo'
+                        ? 'Informe de Diagnóstico de Revisión Rutinaria (PDF)'
+                        : 'Informe de Mantenimiento (PDF)')
+                    ->url(fn (WorkOrder $record) => route('ordenes.informe', $record))
+                    ->visible(fn (WorkOrder $record) => $record->tieneInforme()),
 
                 EditAction::make(),
             ])

@@ -21,7 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
     'identity_verified_via', 'category_confirmed', 'locale', 'email_verified_at',
     'carnet_subject', 'carnet_linked_at', 'recibe_proyectos',
     'tipo_contrato', 'contrato_flexible', 'area_de_nomina', 'jefe_inmediato',
-    'modalidad_trabajo', 'enlace_reunion',
+    'modalidad_trabajo', 'enlace_reunion', 'distincion',
 ])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements FilamentUser, \Filament\Models\Contracts\HasAvatar
@@ -114,6 +114,29 @@ class User extends Authenticatable implements FilamentUser, \Filament\Models\Con
     {
         return $this->status === 'activo'
             && $this->hasAnyRole(array_keys(\App\Support\Roles::todos()));
+    }
+
+    /**
+     * Quién puede mandar a imprimir y escanear en la multifuncional del lab.
+     *
+     * Estudiantes y colaboradores con la cuenta activa, y el equipo. Se
+     * pregunta en el servidor en cada petición, no solo para pintar el botón:
+     * una cuenta que se desactiva deja de poder usarla en ese mismo momento.
+     */
+    public function puedeUsarLaImpresora(): bool
+    {
+        if ($this->status !== 'activo') {
+            return false;
+        }
+
+        if ($this->hasAnyRole(\App\Support\Roles::delEquipo())) {
+            return true;
+        }
+
+        $categoria = $this->category;
+
+        return $categoria !== null
+            && ($categoria->esDeEstudiante() || $categoria->slug === 'colaborador');
     }
 
     /** Quien puede mirar el banco de contenido: lo dice la matriz, como todo. */
@@ -259,6 +282,12 @@ class User extends Authenticatable implements FilamentUser, \Filament\Models\Con
      */
     public function segundoFactorObligatorio(): bool
     {
+        // En el computador de quien desarrolla se puede apagar (ver
+        // config/fabos.php). Solo en «local»: en producción no hay manera.
+        if (app()->environment('local') && ! config('fabos.sesion.segundo_factor_en_local', true)) {
+            return false;
+        }
+
         return $this->hasAnyRole([self::ROL_ADMINISTRADOR, self::ROL_SUPERADMIN]);
     }
 
@@ -284,8 +313,9 @@ class User extends Authenticatable implements FilamentUser, \Filament\Models\Con
     public function etiquetaConCargo(): string
     {
         $cargo = $this->cargo();
+        $distincion = $this->distincion ? '★ ' . $this->distincion : null;
 
-        return $cargo ? $this->name . ' · ' . $cargo : $this->name;
+        return implode(' · ', array_filter([$this->name, $distincion, $cargo]));
     }
 
     public function certifabs(): \Illuminate\Database\Eloquent\Relations\HasMany

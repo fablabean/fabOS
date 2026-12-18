@@ -159,3 +159,28 @@ services:
             WWWUSER: '${WWWUSER}'
             LARAVEL_SAIL: 1
             XDEBUG_MODE: 'off'
+
+    # El trabajador de Impresión y escaneo: le habla a la multifuncional del
+    # laboratorio por el Wi-Fi (IMPRESORA_IP). UNO solo, a propósito: la
+    # impresora hace una cosa a la vez y responde «ocupado» si se le piden dos.
+    # Los reintentos los decide el trabajo (hasta 30 min por «ocupado»), por eso
+    # no lleva --tries. `--timeout` por debajo del retry_after (900).
+    worker-impresora:
+        restart: unless-stopped
+        build:
+            context: './docker/aplicacion'
+            dockerfile: Dockerfile
+            args:
+                WWWGROUP: '${WWWGROUP}'
+        command: ['php', 'artisan', 'queue:work', 'redis-impresora', '--queue=impresora', '--timeout=860', '--max-time=3600', '--sleep=2']
+        volumes:
+            - '.:/var/www/html'
+        networks:
+            - sail
+        depends_on:
+            - pgsql
+            - redis
+        environment:
+            WWWUSER: '${WWWUSER}'
+            LARAVEL_SAIL: 1
+            XDEBUG_MODE: 'off'

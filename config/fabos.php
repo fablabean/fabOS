@@ -187,6 +187,12 @@ return [
     */
     'sesion' => [
         'dias_segundo_factor' => (int) env('SEGUNDO_FACTOR_DIAS', 7),
+
+        // Solo para probar en el propio computador (APP_ENV=local): con
+        // SEGUNDO_FACTOR_EN_LOCAL=false el panel no pide la app de
+        // autenticación. En cualquier otro entorno se ignora: un servidor
+        // no se puede quedar sin segundo factor por un .env mal copiado.
+        'segundo_factor_en_local' => (bool) env('SEGUNDO_FACTOR_EN_LOCAL', true),
     ],
 
     /*
@@ -276,6 +282,66 @@ return [
         'correo_novedades' => env('PANTALLAS_CORREO_NOVEDADES'),
     ],
 
+    /*
+     * Impresión y escaneo: la multifuncional del laboratorio (HP Deskjet 4640),
+     * por Wi-Fi en la misma red que el servidor. fabOS le habla directo:
+     * imprime por IPP, escanea por eSCL y lee su estado por LEDM. Sin drivers.
+     *
+     * La IP va en el .env y no aquí: es de la red del laboratorio. Conviene
+     * fijarla en el router (reserva DHCP) para que no cambie.
+     */
+    'impresora' => [
+        'activa' => (bool) env('IMPRESORA_ACTIVA', false),
+        'ip' => env('IMPRESORA_IP'),
+        'nombre' => env('IMPRESORA_NOMBRE', 'HP Deskjet 4640'),
+        // Tamaño máximo de lo que se sube para imprimir, en MB.
+        'max_mb' => (int) env('IMPRESORA_MAX_MB', 25),
+        // Segundos sin avance antes de dar un trabajo por perdido.
+        'tiempo_limite' => (int) env('IMPRESORA_TIEMPO_LIMITE', 300),
+        // Horas que se guardan los escaneos para que su dueño los descargue.
+        // Después se borran: el laboratorio no se queda con los documentos
+        // de nadie. En el registro del equipo queda solo quién, cuándo y cuántas hojas.
+        'horas_archivos' => max(1, (int) env('IMPRESORA_HORAS_ARCHIVOS', 24)),
+    ],
+
+    /*
+     * Presentaciones en vivo: módulos que siguen al profesor (la agenda) y
+     * dejan votar a quien los tiene abiertos. Cada sala dice qué preguntas
+     * tiene y cuántas opciones lleva cada una; los textos van en el HTML.
+     */
+    'envivo' => [
+        'almacen' => env('ENVIVO_CACHE', 'redis'),
+        'salas' => [
+            'agentic-dia-1' => [
+                'titulo' => 'Bootcamp AGENTIC · Día 1',
+                'zona' => 'agentic',
+                'modulo' => 'dia-1',
+                'preguntas' => ['chat' => 3, 'editor' => 3, 'api' => 3, 'escalon' => 4],
+                // El bloque 2: cada quien publica su proyecto en un minuto.
+                'muro' => true,
+            ],
+            // Sin votos ni muro: la agenda y seguir a quien presenta.
+            'agentic-dia-2' => [
+                'titulo' => 'Bootcamp AGENTIC · Día 2',
+                'zona' => 'agentic',
+                'modulo' => 'dia-2',
+                'preguntas' => [],
+                // Quien entra escribe su nombre y recibe un ID que sirve en todo el curso.
+                'registro' => 'agentic',
+                // El bloque 4: mensajes cortos que lee la IA del FabLab (la IA adentro del programa).
+                'tweets' => true,
+            ],
+            // Sin votos ni muro: la agenda, seguir a quien presenta y el mismo ID.
+            'agentic-dia-3' => [
+                'titulo' => 'Bootcamp AGENTIC · Día 3',
+                'zona' => 'agentic',
+                'modulo' => 'dia-3',
+                'preguntas' => [],
+                'registro' => 'agentic',
+            ],
+        ],
+    ],
+
     'servidor_fablab' => [
         'activo' => (bool) env('FABLAB_IA_ACTIVO', true),
         'url' => rtrim((string) env('FABLAB_IA_URL', 'http://spark-885a.local:11434'), '/'),
@@ -286,6 +352,8 @@ return [
         // qwen3.5 y no qwen3-vl: el segundo piensa aunque se le pida que no, y con
         // una foto llena de cosas se gastaba la respuesta pensando.
         'modelo_vision' => env('FABLAB_IA_MODELO_VISION', 'qwen3.5:9b'),
+        // El asistente del Bootcamp AGENTIC: rápido (unos 40 tokens/s) y buen español.
+        'modelo_asistente' => env('FABLAB_IA_MODELO_ASISTENTE', 'qwen3.5:9b'),
         'separar_objetos' => (bool) env('FABLAB_IA_SEPARAR_OBJETOS', true),
         // Primero se revisa qué es de verdad un objeto; después, el inventario.
         'filtro_de_objetos' => (bool) env('FABLAB_IA_FILTRO_DE_OBJETOS', true),

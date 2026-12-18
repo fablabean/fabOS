@@ -12,6 +12,18 @@ class EditProject extends EditRecord
 {
     protected static string $resource = ProjectResource::class;
 
+    /**
+     * La casilla «Avisarle por correo» no se guarda en el proyecto: dice si el
+     * cambio de etapa de este guardado sale por correo (ver Project::booted).
+     */
+    protected function handleRecordUpdate(\Illuminate\Database\Eloquent\Model $record, array $data): \Illuminate\Database\Eloquent\Model
+    {
+        // Solo se calla si alguien la apagó: sin valor, se avisa como siempre.
+        $record->avisarCambioDeEtapa = ($this->data['avisar_cambio_de_etapa'] ?? null) !== false;
+
+        return parent::handleRecordUpdate($record, $data);
+    }
+
     /** Abrirla es haberlo visto: deja de salir «Sin abrir» en la lista. */
     public function mount(int | string $record): void
     {

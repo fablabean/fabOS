@@ -133,6 +133,27 @@ class ProjectForm
                             ->rows(2)
                             ->columnSpanFull(),
 
+                        /*
+                         * El avance, a mano o por las tareas. Vacío manda el
+                         * cálculo, y se muestra al lado para comparar.
+                         */
+                        TextInput::make('avance_manual')
+                            ->label('Avance del proyecto')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->maxValue(100)
+                            ->suffix('%')
+                            ->placeholder(fn (?Project $record) => 'Automático: ' . ($record?->avanceDeTareas() ?? 0) . '%')
+                            ->helperText(function (?Project $record) {
+                                $n = $record?->tasks()->count() ?? 0;
+                                $calculo = $n
+                                    ? 'Por las tareas va en ' . $record->avanceDeTareas() . '% (' . $n . ' tarea' . ($n === 1 ? '' : 's') . ').'
+                                    : 'Todavía no hay tareas para calcularlo.';
+
+                                return $calculo . ' Escribe un número para fijarlo a mano; déjalo vacío para que se calcule solo.';
+                            }),
+
                         \App\Filament\Componentes\ArchivoPrivado::previsualizar(FileUpload::make('reference_image_path'))
                             ->label('Imagen de referencia')
                             ->image()
@@ -205,10 +226,29 @@ class ProjectForm
                             ->maxLength(120)
                             ->visible(fn ($get) => $get('client_person_kind') === 'juridica'),
 
+                        /*
+                         * Si no tiene cuenta, se crea aquí mismo, como en
+                         * reservas: el modal llega con el nombre, el correo y
+                         * el teléfono que ya se escribieron arriba. Con un
+                         * correo que ya existe se reutiliza esa cuenta.
+                         */
                         Select::make('requested_by')
                             ->label('Si ya tiene cuenta')
                             ->options(fn () => \App\Filament\Componentes\SelectorDePersona::personas())
-                            ->searchable(),
+                            ->searchable()
+                            ->helperText('Si no está, se crea con el botón de al lado: toma los datos de contacto de arriba.')
+                            ->live()
+                            // Quien tiene una distinción se reconoce de un vistazo.
+                            ->hint(fn ($state) => ($d = \App\Models\User::find($state)?->distincion) ? '★ ' . $d : null)
+                            ->hintColor('warning')
+                            ->createOptionForm(\App\Filament\Componentes\NuevaPersona::formulario())
+                            ->createOptionModalHeading('Nueva persona')
+                            ->createOptionAction(fn (\Filament\Actions\Action $action) => $action->fillForm(fn ($get): array => array_filter([
+                                'name'  => $get('contact_name'),
+                                'email' => $get('contact_email'),
+                                'phone' => $get('contact_phone'),
+                            ])))
+                            ->createOptionUsing(fn (array $data): int => \App\Filament\Componentes\NuevaPersona::crear($data)->id),
                     ]),
 
                 Section::make('Quién responde')
@@ -227,7 +267,25 @@ class ProjectForm
                             ->options(Project::ETAPAS)
                             ->default('idea')
                             ->required()
-                            ->helperText('Se mueve desde el listado, que comprueba las compuertas. Cambiarla aquí también le avisa por correo a quien pidió y queda en la conversación.'),
+                            ->live()
+                            // La casilla de abajo nace oculta y sin valor: al cambiar la etapa arranca prendida.
+                            ->afterStateUpdated(fn ($set) => $set('avisar_cambio_de_etapa', true))
+                            ->helperText('Se mueve desde el listado, que comprueba las compuertas. El cambio queda en la conversación.'),
+
+                        /*
+                         * Cambiar la etapa aquí avisa por correo, salvo que se
+                         * apague: a veces es mejor escribirle uno mismo, en la
+                         * conversación, algo más personal que el correo de
+                         * siempre. La constancia queda igual.
+                         */
+                        Toggle::make('avisar_cambio_de_etapa')
+                            ->label('Avisarle por correo a quien pidió')
+                            ->default(true)
+                            ->dehydrated(false)
+                            ->visible(fn ($get, ?Project $record) => $record !== null && $get('stage') !== $record->stage)
+                            ->helperText(fn ($get) => ($d = \App\Models\User::find($get('requested_by'))?->distincion)
+                                ? '★ ' . $d . ': quizá prefieras escribirle tú en la conversación. Apagado, no sale el correo automático.'
+                                : 'Apagado, no sale el correo automático: le escribes tú en la conversación si quieres.'),
 
                         Select::make('status')
                             ->label('Estado')

@@ -180,6 +180,71 @@ class BackofficePracticasTest extends TestCase
         $this->assertTrue($persona->hasRole(User::ROL_PRACTICANTE));
     }
 
+    // ------------------------------------------------------------ el aviso
+
+    public function test_avisar_a_los_aceptados_con_el_texto_editado_y_sin_repetir(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->admin();
+        $convocatoria = $this->convocatoria(['name' => 'Prácticas 2027-1', 'period' => '2027-1']);
+        $ana = $this->postulacion($convocatoria, ['name' => 'Ana Pérez']);
+        $luis = $this->postulacion($convocatoria, ['name' => 'Luis Gómez']);
+        $otro = $this->postulacion($convocatoria, ['name' => 'Otro Descartado']);
+        app(ConvocatoriaDePractica::class)->evaluar($ana, 'aceptado');
+        app(ConvocatoriaDePractica::class)->evaluar($luis, 'aceptado');
+        app(ConvocatoriaDePractica::class)->evaluar($otro, 'descartado');
+
+        $plantilla = \App\Models\NotificationTemplate::where('key', 'practicas.resultado_aceptado')->first();
+        $this->assertNotNull($plantilla, 'La migración siembra la plantilla');
+
+        $relacion = fn () => Livewire::test(ApplicationsRelationManager::class, [
+            'ownerRecord' => $convocatoria,
+            'pageClass'   => \App\Filament\Resources\InternshipCalls\Pages\EditInternshipCall::class,
+        ]);
+
+        $relacion()
+            ->mountTableAction('avisar')
+            ->assertTableActionDataSet(['grupo' => 'aceptado', 'asunto' => $plantilla->subject])
+            ->setTableActionData(['asunto' => 'Bienvenida a {periodo}', 'cuerpo' => "Hola {nombre_pila}, quedaste en {convocatoria}.\n\n— {quien}, {laboratorio}"])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        \Illuminate\Support\Facades\Mail::assertSentCount(2);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PlantillaMail::class, fn ($m) => $m->hasTo($ana->email)
+            && $m->asunto === 'Bienvenida a 2027-1'
+            && str_contains($m->cuerpo, 'Hola Ana, quedaste en Prácticas 2027-1.'));
+        \Illuminate\Support\Facades\Mail::assertNotSent(\App\Mail\PlantillaMail::class, fn ($m) => $m->hasTo($otro->email));
+
+        // La plantilla no cambió: no se pidió guardarla.
+        $this->assertSame($plantilla->subject, $plantilla->fresh()->subject);
+
+        // Pulsar otra vez no repite el correo a quienes ya lo tienen.
+        $relacion()->callTableAction('avisar', data: ['grupo' => 'aceptado', 'asunto' => 'X', 'cuerpo' => 'Y', 'guardar' => true]);
+        \Illuminate\Support\Facades\Mail::assertSentCount(2);
+        $this->assertSame('X', $plantilla->fresh()->subject);
+    }
+
+    public function test_la_prueba_solo_le_llega_a_quien_redacta(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $yo = $this->admin();
+        $convocatoria = $this->convocatoria();
+        $ana = $this->postulacion($convocatoria);
+        app(ConvocatoriaDePractica::class)->evaluar($ana, 'descartado');
+
+        Livewire::test(ApplicationsRelationManager::class, [
+            'ownerRecord' => $convocatoria,
+            'pageClass'   => \App\Filament\Resources\InternshipCalls\Pages\EditInternshipCall::class,
+        ])
+            ->mountTableAction('avisar')
+            ->assertTableActionDataSet(['grupo' => 'descartado'])
+            ->callMountedTableAction(arguments: ['prueba' => true]);
+
+        \Illuminate\Support\Facades\Mail::assertSentCount(1);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PlantillaMail::class, fn ($m) => $m->hasTo($yo->email) && str_starts_with($m->asunto, '[Prueba]'));
+        $this->assertSame([], app(\App\Services\Personas\AvisoDeConvocatoria::class)->yaAvisados($convocatoria, 'descartado'));
+    }
+
     // ------------------------------------------------------------ accesos
 
     public function test_un_consultor_no_puede_abrir_convocatorias(): void

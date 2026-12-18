@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  */
 class Supply extends Model
 {
+    use Concerns\ConFotoDelPanel;
+
     protected $fillable = [
         'area_id', 'category_id', 'location_id', 'name', 'kind', 'sku', 'unit',
         'largo_cm', 'ancho_cm', 'description',

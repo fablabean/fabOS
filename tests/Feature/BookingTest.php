@@ -230,6 +230,28 @@ class BookingTest extends TestCase
         $this->servicio()->reservar($this->usuario(), $this->activo(), $d, $h);
     }
 
+    public function test_sin_certifab_el_robot_se_pide_y_pasa_por_aprobacion(): void
+    {
+        $robot = $this->activo(
+            ['kind' => 'herramienta', 'exige_certifab' => true, 'sin_certifab_con_aprobacion' => true, 'autonomous_minutes' => 0],
+            ['requires_companion' => true],
+        );
+        $this->colaboradorEnJornada($robot);
+        [$d, $h] = $this->franja();
+
+        $r = $this->servicio()->reservar($this->usuario(), $robot, $d, $h, 'Demo con el robot');
+
+        // No bloquea el robot todavía: la bandeja decide y elige quién acompaña.
+        $this->assertSame('solicitada', $r->status);
+        $this->assertSame('con_aprobacion', $r->mode);
+        $this->assertNull($r->supervisor_id);
+        $this->assertStringContainsString('Sin certifab', $r->status_reason);
+
+        // Los límites del equipo siguen valiendo.
+        $this->expectException(BookingException::class);
+        $this->servicio()->reservar($this->usuario(), $robot, $d->copy()->addDay(), $d->copy()->addDay()->addHours(13));
+    }
+
     public function test_exige_que_el_fin_sea_posterior_al_inicio(): void
     {
         $u = $this->usuario();

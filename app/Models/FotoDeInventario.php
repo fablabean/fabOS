@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Una foto confirmada de un activo o insumo, con su huella.
@@ -21,6 +23,19 @@ class FotoDeInventario extends Model
     protected function casts(): array
     {
         return ['huella' => 'array'];
+    }
+
+    /** El enlace firmado y relativo a la miniatura; null si ya no está el archivo. */
+    public function enlace(): ?string
+    {
+        $mini = preg_replace('/\.jpg$/', '.mini.jpg', $this->ruta);
+        $ruta = Storage::disk('local')->exists($mini) ? $mini : $this->ruta;
+
+        if (! Storage::disk('local')->exists($ruta)) {
+            return null;
+        }
+
+        return URL::temporarySignedRoute('activo-ia.foto', now()->addDay(), ['ruta' => $ruta], absolute: false);
     }
 
     public function registro(): MorphTo
