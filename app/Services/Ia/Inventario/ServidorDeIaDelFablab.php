@@ -154,7 +154,10 @@ class ServidorDeIaDelFablab
         está junto a ellos o en el piso. Una tapa o cubierta suelta (la cubierta acrílica de una
         impresora de resina puesta al lado) es parte de su máquina, aunque esté separada de ella:
         no la cuentes como otra máquina. El equipo que tiene cables encima SÍ va, como
-        cualquier otro: lo que se deja fuera son solo los cables.
+        cualquier otro: lo que se deja fuera son solo los cables. Un EXTRACTOR DE HUMO de
+        soldadura (una caja con ventilador y un filtro de esponja negra al frente, a veces con
+        brazos flexibles y caimanes de «tercera mano») es un equipo y SÍ va, uno por cada caja:
+        su esponja y sus caimanes son parte de él, no razón para dejarlo fuera.
 
         Pon TODOS los artículos que se vean, aunque estén cortados en el borde de la foto o
         tapados en parte por otro: cada bote, caja o equipo es uno. Que esté tapado no es razón
@@ -306,6 +309,41 @@ class ServidorDeIaDelFablab
                 && ! in_array(mb_strtolower(trim($datos[$c])), ['', 'null', 'none', 'n/a', 'desconocido'], true)
                 ? trim($datos[$c]) : null])
             ->all();
+    }
+
+    /**
+     * Las dos fotos son el mismo equipo desde dos ángulos y cada una le dio un
+     * nombre: cuál le corresponde, viéndolas juntas.
+     *
+     * @return string «A», «B» o «ninguna»
+     */
+    public function cualNombre(string $rutaA, string $nombreA, string $rutaB, string $nombreB): string
+    {
+        $r = $this->cliente((int) config('fabos.servidor_fablab.timeout_vision', 240))->post('/api/chat', [
+            'model' => config('fabos.servidor_fablab.modelo_vision', 'qwen3.5:9b'),
+            'stream' => false,
+            'keep_alive' => config('fabos.servidor_fablab.mantener_cargado', '30m'),
+            'think' => false,
+            'format' => [
+                'type' => 'object',
+                // Primero describe lo que ve y después elige: así se fija en las dos.
+                'properties' => ['que_se_ve' => ['type' => 'string'], 'opcion' => ['type' => 'string', 'enum' => ['A', 'B', 'ninguna']]],
+                'required' => ['que_se_ve', 'opcion'],
+            ],
+            'options' => ['temperature' => 0, 'num_predict' => 300],
+            'messages' => [[
+                'role' => 'user',
+                'content' => 'Las dos imágenes son el MISMO equipo de un laboratorio de fabricación, el del centro de cada una, visto desde dos ángulos. '
+                    . "Por separado se le dieron dos nombres: A) «{$nombreA}» y B) «{$nombreB}». Mira las dos imágenes juntas: en que_se_ve "
+                    . 'describe en una frase las partes que se ven en cualquiera de las dos (rejillas, filtros, pantallas, perillas, bornes, asas) '
+                    . 'y en opcion di cuál de los dos nombres corresponde a lo que es. Si ninguno, ninguna.',
+                'images' => [base64_encode(file_get_contents($rutaA)), base64_encode(file_get_contents($rutaB))],
+            ]],
+        ]);
+
+        $opcion = $r->successful() ? (json_decode((string) $r->json('message.content'), true)['opcion'] ?? null) : null;
+
+        return in_array($opcion, ['A', 'B'], true) ? $opcion : 'ninguna';
     }
 
     /**
