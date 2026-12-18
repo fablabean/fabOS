@@ -4,10 +4,13 @@
     $piso      el Piso, con plano
     $puntos    [['x','y','etiqueta','estado','detalle','url'], ...] en porcentaje
     $editable  null, o ['x' => ruta del estado, 'y' => ruta, 'etiqueta' => texto]: un clic pone ese punto
+    $leyenda   opcional: [clave => [texto, color]] en vez de la del estado de las pantallas;
+               entonces cada punto trae su 'color' y, si debe latir, 'alerta' => true
 --}}
 @php
     $editable = $editable ?? null;
     $puntos = $puntos ?? [];
+    $leyenda = $leyenda ?? null;
 @endphp
 
 @once
@@ -99,8 +102,8 @@
                 <a @if (! empty($p['url'])) href="{{ $p['url'] }}" @else tabindex="0" @endif
                    class="plano-punto {{ $editable ? 'otro' : '' }}"
                    data-estado="{{ $p['estado'] ?? 'bien' }}"
-                   style="left:{{ $p['x'] }}%; top:{{ $p['y'] }}%">
-                    @if (in_array($p['estado'] ?? '', ['bateria', 'sin_senal'], true) && ! $editable)
+                   style="left:{{ $p['x'] }}%; top:{{ $p['y'] }}%; @if (! empty($p['color'])) --color:{{ $p['color'] }}; @endif">
+                    @if (($p['alerta'] ?? in_array($p['estado'] ?? '', ['bateria', 'sin_senal'], true)) && ! $editable)
                         <span class="onda"></span>
                     @endif
                     <span class="marca"></span>
@@ -123,12 +126,18 @@
         </div>
     </div>
 
-    @unless ($editable)
+    @if ($leyenda)
+        <div class="plano-leyenda">
+            @foreach ($leyenda as $clave => [$texto, $color])
+                <span data-estado="{{ $clave }}" style="--color:{{ $color }}">{{ $texto }}</span>
+            @endforeach
+        </div>
+    @elseif (! $editable)
         <div class="plano-leyenda">
             <span data-estado="bien">Al día</span>
             <span data-estado="bateria">Cargar batería</span>
             <span data-estado="sin_senal">Sin señal</span>
             <span data-estado="nunca">Nunca se conectó</span>
         </div>
-    @endunless
+    @endif
 </div>

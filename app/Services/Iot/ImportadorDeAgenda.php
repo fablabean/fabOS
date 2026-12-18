@@ -4,6 +4,7 @@ namespace App\Services\Iot;
 
 use App\Models\Iot\ActividadDePantalla;
 use App\Models\Iot\Pantalla;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,6 +34,7 @@ class ImportadorDeAgenda
         'minutos' => ['duracion_min', 'duracion_minutos', 'duracion', 'minutos'],
         'titulo' => ['actividad', 'titulo', 'nombre', 'clase', 'curso'],
         'responsable' => ['responsable', 'dirige', 'persona', 'docente', 'profesor', 'profesora', 'quien_dirige'],
+        'correo' => ['correo_responsable', 'correo_del_responsable', 'correo_docente', 'correo', 'email'],
         'nota' => ['nota', 'notas', 'observaciones'],
     ];
 
@@ -92,10 +94,24 @@ class ImportadorDeAgenda
                     throw new RuntimeException('falta el nombre de la actividad');
                 }
 
+                // Con el correo de alguien con cuenta, su llegada queda bajo control.
+                $persona = null;
+
+                if ($valor('correo') !== '') {
+                    $persona = User::whereRaw('lower(email) = ?', [Str::lower($valor('correo'))])->first();
+
+                    if (! $persona) {
+                        throw new RuntimeException('no hay una cuenta con el correo «' . $valor('correo') . '»');
+                    }
+                }
+
+                $responsable = $valor('responsable') !== '' ? $valor('responsable') : $persona?->name;
+
                 $listas[] = [
                     'pantalla_id' => $pantalla->id,
                     'titulo' => Str::limit($valor('titulo'), 250, ''),
-                    'responsable' => $valor('responsable') !== '' ? Str::limit($valor('responsable'), 250, '') : null,
+                    'responsable' => $responsable !== null ? Str::limit($responsable, 250, '') : null,
+                    'responsable_id' => $persona?->id,
                     'nota' => $valor('nota') !== '' ? Str::limit($valor('nota'), 250, '') : null,
                     'inicia_at' => $inicio->copy()->utc(),
                     'minutos' => $minutos,
@@ -138,9 +154,9 @@ class ImportadorDeAgenda
         $salon ??= '305';
         $manana = now(config('fabos.lab.timezone'))->addDay()->format('Y-m-d');
 
-        return "\u{FEFF}salon;fecha;hora_inicio;duracion_min;actividad;responsable\n"
-            . "{$salon};{$manana};08:00;120;Fabricación digital;Ana Pérez\n"
-            . "{$salon};{$manana};14:00;90;Robótica educativa;Luis Gómez\n";
+        return "\u{FEFF}salon;fecha;hora_inicio;duracion_min;actividad;responsable;correo_responsable\n"
+            . "{$salon};{$manana};08:00;120;Fabricación digital;Ana Pérez;\n"
+            . "{$salon};{$manana};14:00;90;Robótica educativa;Luis Gómez;\n";
     }
 
     /** @param  list<string>  $encabezados  @return array<string,int> campo => columna */

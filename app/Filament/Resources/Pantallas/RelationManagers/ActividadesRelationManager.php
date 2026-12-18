@@ -4,6 +4,8 @@ namespace App\Filament\Resources\Pantallas\RelationManagers;
 
 use App\Models\Iot\ActividadDePantalla;
 use App\Models\Iot\LlegadaDePantalla;
+use App\Models\User;
+use App\Services\Iot\ControlDeLlegada;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -11,8 +13,11 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
@@ -35,7 +40,21 @@ class ActividadesRelationManager extends RelationManager
 
         return $schema->components([
             TextInput::make('titulo')->label('Actividad')->required()->maxLength(250)->columnSpanFull(),
-            TextInput::make('responsable')->label('Quién la dirige')->maxLength(250),
+            Select::make('responsable_id')
+                ->label('Persona a cargo (control de llegada)')
+                ->relationship('persona', 'name')
+                ->searchable(['name', 'email'])
+                ->getOptionLabelFromRecordUsing(fn (User $u) => $u->name . ' · ' . $u->email)
+                ->helperText('Si eliges a alguien, su llegada se controla: la marca con el QR del salón, desde la red de la universidad, '
+                    . 'y en el mapa se ve si llegó a tiempo. Sin nadie asignado no hay control.')
+                ->live()
+                ->afterStateUpdated(function (?string $state, Get $get, Set $set) {
+                    if ($state && blank($get('responsable'))) {
+                        $set('responsable', User::find($state)?->name);
+                    }
+                })
+                ->columnSpanFull(),
+            TextInput::make('responsable')->label('Quién la dirige (lo que dice la pantalla)')->maxLength(250),
             DateTimePicker::make('inicia_at')->label('Empieza')->seconds(false)->timezone($tz)->required(),
             TextInput::make('minutos')->label('Duración (minutos)')->numeric()->minValue(5)->maxValue(1440)->default(120)->required(),
             TextInput::make('nota')->maxLength(250),
@@ -55,13 +74,26 @@ class ActividadesRelationManager extends RelationManager
         $tz = config('fabos.lab.timezone');
 
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('llegadas'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->withCount('llegadas')->with(['persona', 'llegadas']))
             ->defaultSort('inicia_at')
             ->columns([
                 TextColumn::make('inicia_at')->label('Cuándo')->dateTime('D d/m · H:i', $tz)->sortable()
                     ->description(fn (ActividadDePantalla $a) => $a->duracion()),
                 TextColumn::make('titulo')->label('Actividad')->weight('bold')->searchable()->wrap(),
-                TextColumn::make('responsable')->label('Dirige')->placeholder('—'),
+                TextColumn::make('responsable')->label('Dirige')->placeholder('—')
+                    ->description(fn (ActividadDePantalla $a) => $a->persona ? 'A cargo: ' . $a->persona->name : null),
+                TextColumn::make('control')
+                    ->label('Llegada de quien está a cargo')
+                    ->state(fn (ActividadDePantalla $a) => ControlDeLlegada::estado($a)['texto'] ?? 'Sin control')
+                    ->description(fn (ActividadDePantalla $a) => ($e = ControlDeLlegada::estado($a)) && $e['llegada_at']
+                        ? 'Marcó a las ' . $e['llegada_at']->timezone(config('fabos.lab.timezone'))->format('H:i') : null)
+                    ->badge()
+                    ->color(fn (ActividadDePantalla $a) => match (ControlDeLlegada::estado($a)['clave'] ?? null) {
+                        'a_tiempo' => 'success',
+                        'medio' => 'warning',
+                        'tarde', 'fuera', 'no_llego' => 'danger',
+                        default => 'gray',
+                    }),
                 TextColumn::make('llegadas_count')->label('Llegadas')->badge()->color(fn ($state) => $state ? 'success' : 'gray'),
             ])
             ->filters([
@@ -101,7 +133,8 @@ class ActividadesRelationManager extends RelationManager
                     ->modalContent(fn (ActividadDePantalla $record) => new HtmlString(
                         '<ul style="line-height:1.9">' . $record->llegadas()->with('user')->orderBy('created_at')->get()
                             ->map(fn (LlegadaDePantalla $l) => '<li><strong>' . e($l->created_at->timezone($tz)->format('H:i')) . '</strong> · '
-                                . e($l->user?->name ?? '—') . ' <span style="opacity:.6">(' . e(LlegadaDePantalla::ROLES[$l->rol] ?? $l->rol) . ')</span></li>')
+                                . e($l->user?->name ?? '—') . ' <span style="opacity:.6">(' . e(LlegadaDePantalla::ROLES[$l->rol] ?? $l->rol)
+                                . ($l->user_id === $record->responsable_id ? ', a cargo' : '') . ($l->ip ? ' · ' . e($l->ip) : '') . ')</span></li>')
                             ->join('') . '</ul>'
                     )),
                 EditAction::make(),

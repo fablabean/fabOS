@@ -6,6 +6,7 @@ use App\Models\Iot\ActividadDePantalla;
 use App\Models\Iot\LlegadaDePantalla;
 use App\Models\Iot\NovedadDePantalla;
 use App\Models\Iot\Pantalla;
+use App\Services\Iot\ControlDeLlegada;
 use App\Services\Notifications\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -16,6 +17,9 @@ use Illuminate\Support\Carbon;
  * Muestra lo que hay ahora en el salón. Quien dirige la actividad y quien
  * asiste marcan su llegada con su cuenta —así nadie marca por otro—, y
  * cualquiera, con o sin cuenta, reporta una novedad del espacio.
+ *
+ * Si la actividad tiene una persona a cargo, su llegada solo vale desde la
+ * red de la universidad (ver ControlDeLlegada).
  */
 class SalonController extends Controller
 {
@@ -48,7 +52,11 @@ class SalonController extends Controller
             return redirect()->route('salon.show', $codigo)->withErrors(['llegada' => 'Ahora no hay una actividad en este salón para marcar llegada.']);
         }
 
-        return view('salones.llegada', ['pantalla' => $pantalla, 'actividad' => $actividad]);
+        return view('salones.llegada', [
+            'pantalla' => $pantalla,
+            'actividad' => $actividad,
+            'aCargo' => $actividad->responsable_id === auth()->id(),
+        ]);
     }
 
     public function marcarLlegada(Request $request, string $codigo)
@@ -61,14 +69,27 @@ class SalonController extends Controller
             return redirect()->route('salon.show', $codigo)->withErrors(['llegada' => 'La actividad ya terminó o todavía no empieza.']);
         }
 
+        $ip = ControlDeLlegada::ipDe($request);
+        $aCargo = $actividad->responsable_id === $request->user()->id;
+
+        // Quien está a cargo tiene que estar aquí: una foto del QR no basta.
+        if ($aCargo && ! ControlDeLlegada::desdeElCampus($ip)) {
+            return redirect()->route('salon.show', $codigo)->withErrors(['llegada' => 'Para marcar tu llegada como persona a cargo tienes que estar '
+                . 'conectado a la red Wi-Fi de la universidad, no a los datos del celular. Tu conexión de ahora sale por ' . $ip . '.']);
+        }
+
         $llegada = LlegadaDePantalla::firstOrCreate(
             ['actividad_id' => $actividad->id, 'user_id' => $request->user()->id],
-            ['rol' => $datos['rol']],
+            ['rol' => $aCargo ? LlegadaDePantalla::DIRIGE : $datos['rol'], 'ip' => $ip],
         );
 
+        $tz = config('fabos.lab.timezone');
+        $estado = $aCargo ? ControlDeLlegada::estado($actividad) : null;
+        $como = $estado ? ' (' . mb_strtolower($estado['texto']) . ')' : '';
+
         return redirect()->route('salon.show', $codigo)->with('status', $llegada->wasRecentlyCreated
-            ? 'Listo: quedó registrada tu llegada a «' . $actividad->titulo . '» a las ' . now()->timezone(config('fabos.lab.timezone'))->format('H:i') . '.'
-            : 'Ya tenías tu llegada registrada a las ' . $llegada->created_at->timezone(config('fabos.lab.timezone'))->format('H:i') . '.');
+            ? 'Listo: quedó registrada tu llegada a «' . $actividad->titulo . '» a las ' . now()->timezone($tz)->format('H:i') . $como . '.'
+            : 'Ya tenías tu llegada registrada a las ' . $llegada->created_at->timezone($tz)->format('H:i') . $como . '.');
     }
 
     public function novedad(Request $request, string $codigo)

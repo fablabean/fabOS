@@ -16,7 +16,7 @@ class LlegadaDePantalla extends Model
 
     public const ROLES = [self::DIRIGE => 'Dirige', self::ASISTE => 'Asiste'];
 
-    protected $fillable = ['actividad_id', 'user_id', 'rol'];
+    protected $fillable = ['actividad_id', 'user_id', 'rol', 'ip'];
 
     public function actividad(): BelongsTo
     {
