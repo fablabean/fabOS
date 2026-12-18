@@ -82,8 +82,8 @@
                             <div class="msg error" role="alert" style="margin:0">{{ $m->motivo }}</div>
                         @endif
                         @if ($m->listo() && $m->listaDeAvisos() !== [])
-                            <details class="mod-avisos" open>
-                                <summary>Revisa esto ({{ count($m->listaDeAvisos()) }})</summary>
+                            <details class="mod-avisos">
+                                <summary>⚠ {{ count($m->listaDeAvisos()) === 1 ? '1 advertencia' : count($m->listaDeAvisos()) . ' advertencias' }}</summary>
                                 <ul>
                                     @foreach ($m->listaDeAvisos() as $aviso)
                                         <li>{{ $aviso }}</li>

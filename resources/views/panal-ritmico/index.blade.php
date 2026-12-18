@@ -64,8 +64,9 @@
         .mod-giro{width:1rem;height:1rem;border:3px solid var(--rule);border-top-color:var(--accent);border-radius:50%;animation:mod-giro 1s linear infinite;display:inline-block}
         @keyframes mod-giro{to{transform:rotate(360deg)}}
         .mod-sin-previa{width:220px;height:220px;flex:none;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:8px;background:var(--rule);color:var(--muted);padding:0 .8rem;box-sizing:border-box}
-        .mod-avisos{font-size:.85rem}
-        .mod-avisos ul{margin:.3rem 0 0;padding-left:1.1rem}
+        .mod-avisos{font-size:.85rem;color:var(--warn);border:1px solid var(--warn);border-radius:8px;padding:.25rem .6rem;background:color-mix(in srgb,var(--warn) 10%,transparent)}
+        .mod-avisos summary{cursor:pointer;font-weight:600}
+        .mod-avisos ul{margin:.3rem 0 .2rem;padding-left:1.1rem}
         .mod-elegido{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:.8rem}
         .mod-elegido model-viewer{width:220px;height:220px;flex:none}
         .mod-elegido .campos{flex:1;min-width:14rem;display:flex;flex-direction:column;gap:.45rem}

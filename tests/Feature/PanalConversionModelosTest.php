@@ -423,6 +423,8 @@ class PanalConversionModelosTest extends TestCase
             ->assertSee('No se pudo convertir')
             ->assertSee('El archivo no tiene ninguna malla.')
             ->assertSee('Reintentar')
+            ->assertSee('2 advertencias')
+            ->assertDontSee('Revisa esto')
             ->assertSee('convertido de .fbx')
             ->assertSee('Faltan 1 textura(s) (piel.png)', false);
     }
