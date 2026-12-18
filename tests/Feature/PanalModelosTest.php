@@ -310,32 +310,6 @@ class PanalModelosTest extends TestCase
         $this->assertSame(1, PanalTema::count());
     }
 
-    public function test_cuenta_las_descargas_de_las_gafas_sin_cambiar_la_version_ni_la_fecha(): void
-    {
-        $ana = $this->admin();
-        $balon = $this->modelo($ana, 'Balón');
-        $this->actingAs($ana)->post('/panal-ritmico/temas', ['nombre' => 'Fútbol']);
-        $tema = PanalTema::firstOrFail();
-        $this->actingAs($ana)->put('/panal-ritmico/temas/' . $tema->id, ['nombre' => 'Fútbol', 'objetos' => ['bomba' => ['modelo' => $balon->id]]]);
-
-        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Ninguna gafa lo ha descargado todavía');
-
-        $antes = $tema->fresh();
-        $this->getJson('/api/panal/temas', self::GAFAS)->assertOk(); // ver el catálogo no cuenta
-        $this->assertSame(0, $tema->fresh()->descargas);
-
-        $this->getJson('/api/panal/temas/' . $tema->id, self::GAFAS)->assertOk();
-        $this->getJson('/api/panal/temas/' . $tema->id, self::GAFAS)->assertOk();
-
-        $despues = $tema->fresh();
-        $this->assertSame(2, $despues->descargas);
-        $this->assertNotNull($despues->ultima_descarga);
-        $this->assertSame($antes->updated_at->timestamp, $despues->updated_at->timestamp);
-        $this->assertSame($antes->version(), $despues->version());
-
-        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Descargado por las gafas 2 veces');
-    }
-
     public function test_la_lista_de_escenarios_y_la_de_modelos_traen_buscador_y_orden(): void
     {
         $ana = $this->admin();

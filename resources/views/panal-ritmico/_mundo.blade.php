@@ -241,8 +241,6 @@
                 <select id="tem-orden" aria-label="Ordenar escenarios">
                     <option value="nombre">Nombre (A–Z)</option>
                     <option value="creado">Más recientes primero</option>
-                    <option value="modificado">Modificados hace poco</option>
-                    <option value="descargas">Más descargados primero</option>
                 </select>
             </div>
             {{-- Acciones en grupo: se marcan filas y se aplican a todas (las casillas pertenecen a este formulario). --}}
@@ -264,21 +262,13 @@
                 $estado = $tema->oculto ? ['Oculto en el juego', 'panal-oculta'] : ($cambia->isEmpty() ? ['Aún no cambia nada', 'panal-oculta'] : ['Disponible en el juego', 'panal-listo']);
             @endphp
             <div class="tema-item" data-nombre="{{ mb_strtolower($tema->nombre) }}" data-situacion="{{ $situacion }}"
-                 data-creado="{{ $tema->created_at->timestamp }}" data-modificado="{{ $tema->updated_at->timestamp }}" data-descargas="{{ (int) $tema->descargas }}">
+                 data-creado="{{ $tema->created_at->timestamp }}">
                 @if ($temas->count() >= 2)
                     <input type="checkbox" class="tem-marca" value="{{ $tema->id }}" data-nombre-real="{{ $tema->nombre }}" aria-label="Marcar «{{ $tema->nombre }}»">
                 @endif
                 <div class="tema-item-datos">
                     <strong>{{ $tema->nombre }}</strong>
                     <span class="help" style="margin:0">{{ $cambia->isEmpty() ? 'Todavía no cambia ningún objeto' : 'Cambia: ' . $cambia->join(', ', ' y ') }}</span>
-                    <span class="help" style="margin:0">
-                        Modificado {{ $tema->updated_at->diffForHumans() }} ·
-                        @if ($tema->descargas > 0)
-                            Descargado por las gafas {{ $tema->descargas }} {{ $tema->descargas === 1 ? 'vez' : 'veces' }}, la última {{ $tema->ultima_descarga?->diffForHumans() }}
-                        @else
-                            Ninguna gafa lo ha descargado todavía
-                        @endif
-                    </span>
                 </div>
                 <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
                 <div class="panal-acciones" style="margin:0">

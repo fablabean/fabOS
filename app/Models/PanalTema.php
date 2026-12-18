@@ -6,7 +6,6 @@ use App\Casts\UtcDateTime;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Un tema de pista: qué modelo reemplaza a cada objeto (abejas, espinas, bombas).
@@ -32,8 +31,6 @@ class PanalTema extends Model
     {
         return [
             'oculto'     => 'boolean',
-            'descargas'  => 'integer',
-            'ultima_descarga' => UtcDateTime::class,
             'created_at' => UtcDateTime::class,
             'updated_at' => UtcDateTime::class,
         ];
@@ -47,18 +44,6 @@ class PanalTema extends Model
     public function objetos(): HasMany
     {
         return $this->hasMany(PanalTemaModelo::class, 'panal_tema_id');
-    }
-
-    /**
-     * Anota que las gafas descargaron el escenario. Va directo a la base para no tocar
-     * `updated_at` (es la fecha de la última modificación que ve la persona).
-     */
-    public function registrarDescarga(): void
-    {
-        static::query()->whereKey($this->getKey())->toBase()->update([
-            'descargas'       => DB::raw('descargas + 1'),
-            'ultima_descarga' => now()->utc()->format('Y-m-d H:i:s'),
-        ]);
     }
 
     /** El juego solo lo ofrece si no está oculto y reemplaza al menos un objeto. */
