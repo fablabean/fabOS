@@ -84,6 +84,11 @@
         .tema-item-datos{flex:1;min-width:14rem;display:flex;flex-direction:column}
         a.boton{display:inline-block;padding:.55rem 1.1rem;border-radius:4px;background:var(--accent);color:var(--surface);text-decoration:none;font-weight:600;font-size:.95rem;white-space:nowrap}
         a.boton:hover{filter:brightness(1.08)}
+        /* Lista de escenarios: ocultar, borrar y abrir en una misma fila, todos de la misma altura. */
+        .tema-item .panal-acciones{align-items:center;flex-wrap:nowrap}
+        .tema-item .panal-acciones form{margin:0}
+        .tema-item .panal-acciones button,.tema-item .panal-acciones a.boton{margin:0;padding:.55rem 1rem;font-size:.9rem;line-height:1.25;border:1px solid transparent;display:inline-flex;align-items:center;gap:.35rem;box-sizing:border-box}
+        .tema-item .panal-acciones button.secundario{border-color:var(--rule)}
         .tema-pasos{margin:.2rem 0 .4rem;padding-left:1.3rem;line-height:1.6}
         .tema-cabeza{display:flex;gap:.8rem;align-items:flex-end;flex-wrap:wrap;margin-bottom:.9rem}
         .tema-nombre{display:flex;flex-direction:column;flex:1;min-width:14rem}
