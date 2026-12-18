@@ -7,25 +7,64 @@ Arma modelos de prueba con Blender (OBJ, FBX, STL, PLY, DAE, .blend, un .zip con
 y un modelo demasiado pesado), los convierte con el servidor de verdad y revisa el .glb
 que sale. Termina con código 0 si todo salió bien.
 """
-import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.parse
+import urllib.request
+import uuid
 import zipfile
 
-os.environ.setdefault("PANAL_TOKEN", "prueba")
-os.environ.setdefault("PANAL_TIEMPO", "120")
+import bpy
 
-import bpy  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-
-import servidor  # noqa: E402
-
-TOKEN = os.environ["PANAL_TOKEN"]
+TOKEN = "prueba"
+PUERTO = 8799
+BASE = f"http://127.0.0.1:{PUERTO}"
 fallos = []
+
+
+def arrancar_servidor():
+    """El servidor de verdad (uvicorn), en este mismo contenedor y solo para la prueba."""
+    env = dict(os.environ, PANAL_TOKEN=TOKEN, PANAL_TIEMPO="120")
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "servidor:app", "--host", "127.0.0.1", "--port", str(PUERTO)],
+        cwd=os.path.dirname(os.path.abspath(__file__)), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    for _ in range(60):
+        try:
+            urllib.request.urlopen(BASE + "/salud", timeout=2)
+            return proc
+        except Exception:
+            time.sleep(0.5)
+    proc.kill()
+    raise SystemExit("El servidor de prueba no arrancó.")
+
+
+def enviar(ruta, token=TOKEN, **campos):
+    """POST /convertir con multipart armado a mano. Devuelve (estado, cuerpo, cabeceras)."""
+    limite = uuid.uuid4().hex
+    partes = []
+    for k, v in campos.items():
+        partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    nombre = os.path.basename(ruta)
+    with open(ruta, "rb") as f:
+        contenido = f.read()
+    partes.append(f'--{limite}\r\nContent-Disposition: form-data; name="archivo"; filename="{nombre}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode() + contenido + b"\r\n")
+    partes.append(f"--{limite}--\r\n".encode())
+    req = urllib.request.Request(BASE + "/convertir", data=b"".join(partes), method="POST", headers={
+        "Content-Type": f"multipart/form-data; boundary={limite}",
+        **({"Authorization": f"Bearer {token}"} if token else {}),
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=180) as r:
+            return r.status, r.read(), r.headers
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(), e.headers
 
 
 def esfera(subdivisiones, textura=None):
@@ -50,21 +89,21 @@ def glb_info(bytes_):
 
 
 def caso(nombre, ruta, esperado, **datos):
-    with open(ruta, "rb") as f:
-        r = cliente.post("/convertir", headers={"Authorization": f"Bearer {TOKEN}"},
-                         files={"archivo": (os.path.basename(ruta), f)}, data=datos)
-    resumen = json.loads(urllib.parse.unquote(r.headers["X-Panal-Resumen"])) if "X-Panal-Resumen" in r.headers else {}
-    bien = r.status_code == esperado
+    estado, cuerpo, cabeceras = enviar(ruta, **datos)
+    resumen = json.loads(urllib.parse.unquote(cabeceras["X-Panal-Resumen"])) if cabeceras.get("X-Panal-Resumen") else {}
+    bien = estado == esperado
     if bien and esperado == 200:
-        j = glb_info(r.content)
+        j = glb_info(cuerpo)
         bien = j is not None and len(j.get("meshes", [])) >= 1 and not j.get("extensionsRequired")
         bien = bien and resumen.get("triangulos", 0) <= int(datos.get("max_triangulos", 20000))
-    print(("  ok   " if bien else "  FALLA"), nombre, "->", r.status_code, resumen.get("triangulos", ""), resumen.get("avisos", ""))
+    detalle = resumen.get("triangulos", "") if estado == 200 else cuerpo[:90].decode("utf-8", "replace")
+    print(("  ok   " if bien else "  FALLA"), nombre, "->", estado, detalle, resumen.get("avisos", ""))
     if not bien:
         fallos.append(nombre)
 
 
-cliente = TestClient(servidor.app)
+servidor = arrancar_servidor()
+
 tmp = tempfile.mkdtemp(prefix="panal-prueba-")
 try:
     # una textura de 2048 px para el .zip
@@ -113,11 +152,12 @@ try:
     caso("roto.fbx", os.path.join(tmp, "roto.fbx"), 422)
     caso("sinmalla.blend (solo una luz)", os.path.join(tmp, "sinmalla.blend"), 422)
 
-    r = cliente.post("/convertir", files={"archivo": ("a.obj", b"v 0 0 0")})
-    print(("  ok   " if r.status_code == 401 else "  FALLA"), "sin token ->", r.status_code)
-    if r.status_code != 401:
+    estado, _, _ = enviar(os.path.join(tmp, "bola.obj"), token=None)
+    print(("  ok   " if estado == 401 else "  FALLA"), "sin token ->", estado)
+    if estado != 401:
         fallos.append("sin token")
 finally:
+    servidor.terminate()
     shutil.rmtree(tmp, ignore_errors=True)
 
 print()
