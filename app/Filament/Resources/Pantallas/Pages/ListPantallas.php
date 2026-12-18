@@ -166,6 +166,11 @@ class ListPantallas extends ListRecords
                     app(PublicadorDeFirmware::class)->borrar($data['version']);
                     Notification::make()->success()->title('Versión borrada')->send();
                 }),
+            Action::make('mapa')
+                ->label('Mapa')
+                ->icon('heroicon-o-map-pin')
+                ->color('gray')
+                ->url(fn () => PantallaResource::getUrl('mapa')),
             CreateAction::make(),
         ];
     }

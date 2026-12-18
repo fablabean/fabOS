@@ -43,13 +43,13 @@ class Pantalla extends Model
 
     protected $attributes = ['activa' => true, 'firmware_intentos' => 0];
 
-    protected $fillable = ['nombre', 'salon', 'ubicacion', 'correos_novedades', 'activa'];
+    protected $fillable = ['nombre', 'salon', 'ubicacion', 'correos_novedades', 'activa', 'piso_id', 'punto_x', 'punto_y'];
 
     protected $hidden = ['clave_hash'];
 
     protected function casts(): array
     {
-        return ['activa' => 'boolean', 'cargando' => 'boolean', 'visto_at' => 'datetime', 'plan_versiones' => 'array'];
+        return ['activa' => 'boolean', 'cargando' => 'boolean', 'visto_at' => 'datetime', 'plan_versiones' => 'array', 'punto_x' => 'float', 'punto_y' => 'float'];
     }
 
     protected static function booted(): void
@@ -62,6 +62,31 @@ class Pantalla extends Model
                     ->implode('');
             } while (static::where('codigo', $p->codigo)->exists());
         });
+    }
+
+    public function piso(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\Piso::class);
+    }
+
+    /** ¿Tiene su punto puesto sobre el plano de un piso? */
+    public function estaUbicada(): bool
+    {
+        return $this->piso_id !== null && $this->punto_x !== null && $this->punto_y !== null;
+    }
+
+    /**
+     * Cómo está, en una palabra, para el color de su punto en el mapa:
+     * bien, bateria (por cargar), sin_senal o nunca (nunca se conectó).
+     */
+    public function estadoEnElMapa(): string
+    {
+        return match (true) {
+            ! $this->visto_at => 'nunca',
+            $this->sinSenal() => 'sin_senal',
+            $this->bateriaBaja() => 'bateria',
+            default => 'bien',
+        };
     }
 
     public function actividades(): HasMany

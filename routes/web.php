@@ -699,6 +699,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/enlaces/{shortLink}/codigo', [EnlaceCortoController::class, 'descargar'])
         ->name('enlaces.codigo');
 
+    // El plano de un piso, en boceto o tal cual, para ubicar las pantallas.
+    Route::get('/pisos/{piso}/plano-{version}.webp', \App\Http\Controllers\PlanoController::class)
+        ->whereNumber('piso')->whereIn('version', ['boceto', 'foto'])->name('pisos.plano');
+
     // La foto del panel de LEDs para su vista en vivo (sin caché).
     Route::get('/paneles-led/{panel}/vista.png', [\App\Http\Controllers\Api\PanelLedController::class, 'foto'])
         ->whereNumber('panel')->name('paneles-led.foto');
