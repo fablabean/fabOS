@@ -17,7 +17,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Panal Rítmico, sección «Modelos del mundo»: los modelos 3D (.glb, o FBX/OBJ/.blend… que se
+ * Panal Rítmico, sección «Escenarios personalizados» (en el código, «temas»): los modelos 3D (.glb, o FBX/OBJ/.blend… que se
  * convierten a .glb) que reemplazan a los objetos de
  * la pista y los temas que los agrupan. Va en la misma página que las canciones
  * (PanalRitmicoController@index) y con el mismo acceso (solo administradores).
@@ -182,7 +182,7 @@ class PanalModelosController extends Controller
         $temas = PanalTema::whereHas('objetos', fn ($q) => $q->where('panal_modelo_id', $modelo->id))->pluck('nombre');
         if ($temas->isNotEmpty()) {
             return redirect()->to(route('panal.index') . '#modelos')->withErrors([
-                'modelo' => '«' . $modelo->nombre . '» se usa en ' . $temas->map(fn ($n) => '«' . $n . '»')->join(', ', ' y ') . '. Quítalo de ' . ($temas->count() > 1 ? 'esos temas' : 'ese tema') . ' antes de borrarlo.',
+                'modelo' => '«' . $modelo->nombre . '» se usa en ' . $temas->map(fn ($n) => '«' . $n . '»')->join(', ', ' y ') . '. Quítalo de ' . ($temas->count() > 1 ? 'esos escenarios' : 'ese escenario') . ' antes de borrarlo.',
             ]);
         }
 
@@ -200,11 +200,11 @@ class PanalModelosController extends Controller
 
     public function crearTema(Request $request)
     {
-        $datos = $request->validate(['nombre' => ['required', 'string', 'max:80']], ['nombre.required' => 'Ponle un nombre al tema.']);
+        $datos = $request->validate(['nombre' => ['required', 'string', 'max:80']], ['nombre.required' => 'Ponle un nombre al escenario.']);
         $tema = PanalTema::create(['user_id' => $request->user()->id, 'nombre' => trim($datos['nombre'])]);
 
         return redirect()->to(route('panal.index') . '#tema-' . $tema->id)
-            ->with('status', 'Tema «' . $tema->nombre . '» creado. Elige qué modelo reemplaza a cada objeto y guarda.');
+            ->with('status', 'Escenario «' . $tema->nombre . '» creado. Elige qué modelo reemplaza a cada objeto y guarda.');
     }
 
     /**
@@ -256,7 +256,7 @@ class PanalModelosController extends Controller
             $tema->touch();
         });
 
-        return redirect()->to(route('panal.index') . '#tema-' . $tema->id)->with('status', 'Tema «' . $tema->nombre . '» guardado.');
+        return redirect()->to(route('panal.index') . '#tema-' . $tema->id)->with('status', 'Escenario «' . $tema->nombre . '» guardado.');
     }
 
     public function visibilidadTema(Request $request, PanalTema $tema)
@@ -272,6 +272,6 @@ class PanalModelosController extends Controller
         $nombre = $tema->nombre;
         $tema->delete(); // sus objetos se van con él; los modelos se quedan
 
-        return redirect()->to(route('panal.index') . '#temas')->with('status', 'Tema «' . $nombre . '» borrado.');
+        return redirect()->to(route('panal.index') . '#temas')->with('status', 'Escenario «' . $nombre . '» borrado.');
     }
 }

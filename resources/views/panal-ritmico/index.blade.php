@@ -132,9 +132,9 @@
             <small>{{ $canciones->count() }} {{ $canciones->count() === 1 ? 'canción' : 'canciones' }}</small>
         </button>
         <button type="button" class="panal-seccion" data-seccion="mundo" data-ir="modelos">
-            Modelos del mundo
-            <span>Cambia las abejas, espinas y bombas de la pista por modelos 3D propios.</span>
-            <small>{{ $modelos->count() }} {{ $modelos->count() === 1 ? 'modelo' : 'modelos' }} · {{ $temas->count() }} {{ $temas->count() === 1 ? 'tema' : 'temas' }}</small>
+            Escenarios personalizados
+            <span>Dale otra cara a la pista: cambia las abejas, espinas y bombas por tus propios modelos 3D.</span>
+            <small>{{ $modelos->count() }} {{ $modelos->count() === 1 ? 'modelo' : 'modelos' }} · {{ $temas->count() }} {{ $temas->count() === 1 ? 'escenario' : 'escenarios' }}</small>
         </button>
     </nav>
 
@@ -157,16 +157,17 @@
 
     <div data-de-seccion="mundo" hidden>
     <p class="help">
-        Primero sube los modelos y luego arma con ellos un <strong>tema</strong>; en el juego, cada jugador elige el tema en el menú.
-        Lo que un tema no cambie se ve como siempre.
+        Primero sube tus modelos 3D (en .glb o en otros formatos, que el servidor convierte solos). Luego arma un <strong>escenario</strong>
+        eligiendo qué modelo reemplaza a cada objeto de la pista. En las gafas, cada jugador elige el escenario en el menú.
+        Lo que no cambies se ve como siempre.
     </p>
 
-    <div class="panal-tabs" role="tablist" aria-label="Modelos del mundo">
+    <div class="panal-tabs" role="tablist" aria-label="Escenarios personalizados">
         <button type="button" class="panal-tab" role="tab" id="pestana-modelos" aria-controls="tab-modelos" aria-selected="false" data-tab="modelos" data-seccion="mundo">
             Modelos <small>{{ $modelos->count() }}</small>
         </button>
         <button type="button" class="panal-tab" role="tab" id="pestana-temas" aria-controls="tab-temas" aria-selected="false" data-tab="temas" data-seccion="mundo">
-            Temas <small>{{ $temas->count() }}</small>
+            Escenarios <small>{{ $temas->count() }}</small>
         </button>
     </div>
     </div>
@@ -289,7 +290,7 @@
             audio.play().catch(function () { reposo(); });
         });
 
-        // ---------- secciones («Canciones» y «Modelos del mundo») y sus pestañas ----------
+        // ---------- secciones («Canciones» y «Escenarios personalizados») y sus pestañas ----------
         var pestanas = Array.prototype.slice.call(document.querySelectorAll('.panal-tab'));
         var secciones = Array.prototype.slice.call(document.querySelectorAll('.panal-seccion'));
         function ir(nombre, guardar) {
@@ -327,7 +328,7 @@
             if (l) { e.preventDefault(); ir(l.dataset.ir, true); window.scrollTo(0, 0); }
         });
 
-        // ---------- Modelos del mundo ----------
+        // ---------- Escenarios personalizados (modelos y escenarios) ----------
         // <model-viewer> (vista previa 3D) solo se descarga al abrir esta sección.
         var mundoAbierto = false;
         function abrirMundo() {
@@ -344,45 +345,168 @@
         var MOD_ORIGEN_MAX = {{ (int) $modelosOrigenMaxMb }} * 1024 * 1024; // otros formatos (se convierten)
         var MOD_FORMATOS = @json(array_merge(['glb'], $modelosFormatos));
         var URL_MODELOS = @json(route('panal.modelos.store'));
-        var modArchivo = null, modUrl = null;
+        var modArchivo = null, modUrl = null, modOcupado = false;
+        // El modelo, de mejor a peor formato, cuando se eligen varios archivos a la vez.
+        var MOD_PRIORIDAD = ['blend', 'fbx', 'gltf', 'glb', 'dae', 'usdz', 'usd', 'obj', 'ply', 'stl'].filter(function (e) { return MOD_FORMATOS.indexOf(e) >= 0; });
+        var MOD_IMAGENES = ['jpg', 'jpeg', 'png', 'tga', 'bmp', 'tif', 'tiff', 'webp', 'dds', 'exr', 'hdr'];
+        var MOD_MAX_ARCHIVOS = 500;
+        // Formatos que casi siempre dependen de archivos aparte (texturas, .mtl, .bin).
+        var MOD_AVISO_SUELTO = {
+            fbx:  'Los .fbx casi siempre necesitan sus texturas en archivos aparte. Si las tiene, vuelve a elegir y selecciona también las imágenes, o arrastra la carpeta entera. Si este .fbx las trae dentro, ignora este aviso.',
+            obj:  'Un .obj necesita su .mtl y sus imágenes para conservar colores y texturas. Selecciónalos junto con el .obj, o arrastra la carpeta entera.',
+            gltf: 'Un .gltf suele venir con un .bin y sus imágenes aparte: selecciónalos todos juntos o arrastra la carpeta entera.',
+            dae:  'Un .dae suele necesitar sus imágenes aparte: selecciónalas junto con él o arrastra la carpeta entera.'
+        };
         function modError(msg) { var e = $('mod-error'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
+        function modAviso(msg) { var e = $('mod-aviso'); e.textContent = msg || ''; e.hidden = !msg; }
         function modExt(nombre) { var m = /\.([a-z0-9]+)$/i.exec(nombre); return m ? m[1].toLowerCase() : ''; }
-        function modElegir(f) {
-            modError(''); $('mod-ok').style.display = 'none';
-            if (!f) { return; }
-            var ext = modExt(f.name);
-            if (MOD_FORMATOS.indexOf(ext) < 0) { modError('«' + f.name + '» no es un formato que se pueda subir. Usa ' + MOD_FORMATOS.map(function (e) { return '.' + e; }).join(', ') + '.'); return; }
-            var esGlb = ext === 'glb';
-            if (esGlb && f.size > MOD_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosMaxMb }} MB).'); return; }
-            if (f.size > MOD_ORIGEN_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosOrigenMaxMb }} MB).'); return; }
-            modArchivo = f;
+        function modMb(bytes) { return (bytes / 1024 / 1024).toFixed(1) + ' MB'; }
+        function modBase(nombre) { return nombre.replace(/^.*[\\/]/, '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim(); }
+
+        // Un .zip «sin compresión» armado aquí mismo: las texturas ya vienen comprimidas (JPG, PNG),
+        // así no hace falta ninguna librería y se sube un solo archivo en vez de decenas.
+        var CRC_TABLA = (function () {
+            var t = [], c, n, k;
+            for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) { c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); } t[n] = c >>> 0; }
+            return t;
+        })();
+        function crc32(bytes) {
+            var c = 0xFFFFFFFF;
+            for (var i = 0; i < bytes.length; i++) { c = CRC_TABLA[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); }
+            return (c ^ 0xFFFFFFFF) >>> 0;
+        }
+        function construirZip(items) {
+            var enc = new TextEncoder(), partes = [], central = [], offset = 0, ahora = new Date();
+            var dosHora = (ahora.getHours() << 11) | (ahora.getMinutes() << 5) | (ahora.getSeconds() >> 1);
+            var dosFecha = ((ahora.getFullYear() - 1980) << 9) | ((ahora.getMonth() + 1) << 5) | ahora.getDate();
+            return items.reduce(function (cadena, it) {
+                return cadena.then(function () { return it.file.arrayBuffer(); }).then(function (buf) {
+                    var datos = new Uint8Array(buf), nombre = enc.encode(it.ruta), crc = crc32(datos);
+                    var cab = new DataView(new ArrayBuffer(30));
+                    cab.setUint32(0, 0x04034b50, true); cab.setUint16(4, 20, true); cab.setUint16(6, 0x0800, true); cab.setUint16(8, 0, true);
+                    cab.setUint16(10, dosHora, true); cab.setUint16(12, dosFecha, true); cab.setUint32(14, crc, true);
+                    cab.setUint32(18, datos.length, true); cab.setUint32(22, datos.length, true);
+                    cab.setUint16(26, nombre.length, true); cab.setUint16(28, 0, true);
+                    partes.push(cab.buffer, nombre, datos);
+                    var cen = new DataView(new ArrayBuffer(46));
+                    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true); cen.setUint16(10, 0, true);
+                    cen.setUint16(12, dosHora, true); cen.setUint16(14, dosFecha, true); cen.setUint32(16, crc, true);
+                    cen.setUint32(20, datos.length, true); cen.setUint32(24, datos.length, true); cen.setUint16(28, nombre.length, true);
+                    cen.setUint32(42, offset, true);
+                    central.push(cen.buffer, nombre);
+                    offset += 30 + nombre.length + datos.length;
+                });
+            }, Promise.resolve()).then(function () {
+                var tam = central.reduce(function (suma, b) { return suma + b.byteLength; }, 0);
+                var fin = new DataView(new ArrayBuffer(22));
+                fin.setUint32(0, 0x06054b50, true); fin.setUint16(8, items.length, true); fin.setUint16(10, items.length, true);
+                fin.setUint32(12, tam, true); fin.setUint32(16, offset, true);
+                return new Blob(partes.concat(central, [fin.buffer]), {type: 'application/zip'});
+            });
+        }
+
+        function modMostrar(archivo, info, aviso, vistaPrevia, nombre) {
+            modArchivo = archivo;
             if (modUrl) { URL.revokeObjectURL(modUrl); modUrl = null; }
-            // Solo un .glb se puede ver aquí; los demás se ven cuando el servidor los convierte.
-            $('mod-previa').hidden = !esGlb;
-            $('mod-sin-previa').hidden = esGlb;
-            if (esGlb) {
-                modUrl = URL.createObjectURL(f);
-                $('mod-previa').setAttribute('src', modUrl);
-            } else { $('mod-previa').removeAttribute('src'); }
-            $('mod-nombre').value = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
-            $('mod-info').textContent = f.name + ' · ' + (f.size / 1024 / 1024).toFixed(1) + ' MB. ' +
-                (esGlb ? 'Gíralo con el ratón para revisarlo antes de subir.' : 'Se convertirá a .glb en el servidor.');
+            $('mod-previa').hidden = !vistaPrevia;
+            $('mod-sin-previa').hidden = vistaPrevia;
+            if (vistaPrevia) { modUrl = URL.createObjectURL(archivo); $('mod-previa').setAttribute('src', modUrl); }
+            else { $('mod-previa').removeAttribute('src'); }
+            $('mod-nombre').value = nombre;
+            $('mod-info').textContent = info;
+            modAviso(aviso);
             $('mod-elegido').hidden = false;
         }
+
+        // Recibe lo elegido: [{file, ruta}]. Un archivo solo se sube tal cual; varios se empaquetan en un .zip.
+        function modRecibir(lista) {
+            modError(''); modAviso(''); $('mod-ok').style.display = 'none';
+            lista = lista.filter(function (it) {
+                var n = it.file.name;
+                return n.charAt(0) !== '.' && n !== 'Thumbs.db' && it.ruta.indexOf('__MACOSX/') < 0;
+            });
+            if (!lista.length) { return; }
+
+            if (lista.length === 1) {
+                var f = lista[0].file, ext = modExt(f.name), esGlb = ext === 'glb';
+                if (MOD_FORMATOS.indexOf(ext) < 0) { modError('«' + f.name + '» no es un formato que se pueda subir. Usa ' + MOD_FORMATOS.map(function (e) { return '.' + e; }).join(', ') + '.'); return; }
+                if (esGlb && f.size > MOD_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosMaxMb }} MB).'); return; }
+                if (f.size > MOD_ORIGEN_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosOrigenMaxMb }} MB).'); return; }
+                modMostrar(f, f.name + ' · ' + modMb(f.size) + '. ' + (esGlb ? 'Gíralo con el ratón para revisarlo antes de subir.' : 'Se convertirá a .glb en el servidor.'),
+                           MOD_AVISO_SUELTO[ext] || '', esGlb, modBase(f.name));
+                return;
+            }
+
+            if (lista.length > MOD_MAX_ARCHIVOS) { modError('Elegiste demasiados archivos (' + lista.length + '; máximo ' + MOD_MAX_ARCHIVOS + '). Usa un .zip.'); return; }
+            var total = lista.reduce(function (s, it) { return s + it.file.size; }, 0);
+            if (total > MOD_ORIGEN_MAX) { modError('Los archivos elegidos pesan ' + modMb(total) + ' en total (máximo {{ $modelosOrigenMaxMb }} MB).'); return; }
+
+            var modelos = lista.filter(function (it) { return MOD_PRIORIDAD.indexOf(modExt(it.file.name)) >= 0; })
+                .sort(function (a, b) { return MOD_PRIORIDAD.indexOf(modExt(a.file.name)) - MOD_PRIORIDAD.indexOf(modExt(b.file.name)) || b.file.size - a.file.size; });
+            if (!modelos.length) { modError('Entre los archivos elegidos no hay ningún modelo (' + MOD_PRIORIDAD.map(function (e) { return '.' + e; }).join(', ') + ').'); return; }
+            var principal = modelos[0].file, ext = modExt(principal.name);
+            var imagenes = lista.filter(function (it) { return MOD_IMAGENES.indexOf(modExt(it.file.name)) >= 0; }).length;
+
+            modOcupado = true;
+            $('mod-info').textContent = 'Empaquetando ' + lista.length + ' archivos…';
+            $('mod-elegido').hidden = false;
+            construirZip(lista.map(function (it) { return {file: it.file, ruta: it.ruta.replace(/\\/g, '/').replace(/^\/+/, '')}; })).then(function (blob) {
+                modOcupado = false;
+                var zip = new File([blob], modBase(principal.name).replace(/\s+/g, '_') + '.zip', {type: 'application/zip'});
+                var aviso = '';
+                if (MOD_AVISO_SUELTO[ext] && !imagenes) { aviso = 'No elegiste ninguna imagen: si el modelo usa texturas, saldrá sin ellas. Vuelve a elegir incluyendo las imágenes.'; }
+                if (modelos.length > 1) { aviso = (aviso ? aviso + ' ' : '') + 'Elegiste varios modelos; se usará «' + principal.name + '».'; }
+                modMostrar(zip, principal.name + ' + ' + (lista.length - 1) + ' archivos de apoyo (' + imagenes + ' imágenes) · ' + modMb(zip.size) + '. Se empaquetan solos y se convierten a .glb en el servidor.',
+                           aviso, false, modBase(principal.name));
+            }).catch(function () {
+                modOcupado = false; modCancelar();
+                modError('No se pudieron leer los archivos elegidos. Prueba con un .zip.');
+            });
+        }
+
+        function modDeInput(input) {
+            return Array.prototype.map.call(input.files, function (f) { return {file: f, ruta: f.webkitRelativePath || f.name}; });
+        }
+        // Una carpeta soltada con el ratón: se recorre entera (readEntries entrega de 100 en 100).
+        function modLeerEntrada(entrada, base, salida) {
+            if (entrada.isFile) {
+                return new Promise(function (ok) { entrada.file(function (f) { salida.push({file: f, ruta: base + f.name}); ok(); }, ok); });
+            }
+            var lector = entrada.createReader();
+            function lote() {
+                return new Promise(function (ok) { lector.readEntries(ok, function () { ok([]); }); }).then(function (hijos) {
+                    if (!hijos.length) { return; }
+                    return Promise.all(hijos.map(function (h) { return modLeerEntrada(h, base + entrada.name + '/', salida); })).then(lote);
+                });
+            }
+            return lote();
+        }
         function modCancelar() {
-            modArchivo = null; $('mod-elegido').hidden = true; $('mod-archivo').value = '';
+            modArchivo = null; $('mod-elegido').hidden = true; $('mod-archivo').value = ''; $('mod-carpeta').value = ''; modAviso('');
             if (modUrl) { URL.revokeObjectURL(modUrl); modUrl = null; }
             $('mod-previa').removeAttribute('src'); $('mod-previa').hidden = false; $('mod-sin-previa').hidden = true;
         }
-        $('mod-archivo').addEventListener('change', function () { modElegir(this.files[0]); });
+        $('mod-archivo').addEventListener('change', function () { modRecibir(modDeInput(this)); });
+        $('mod-carpeta').addEventListener('change', function () { modRecibir(modDeInput(this)); });
+        $('mod-carpeta-boton').addEventListener('click', function () { $('mod-carpeta').click(); });
         ['dragenter', 'dragover'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.add('sobre'); }); });
         ['dragleave', 'drop'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.remove('sobre'); }); });
-        $('mod-zona').addEventListener('drop', function (e) { modElegir(e.dataTransfer.files[0]); });
+        $('mod-zona').addEventListener('drop', function (e) {
+            var items = e.dataTransfer.items, entradas = [];
+            if (items && items.length && items[0].webkitGetAsEntry) {
+                // Las entradas hay que tomarlas ya: pasado el evento, el navegador las suelta.
+                for (var i = 0; i < items.length; i++) { var en = items[i].webkitGetAsEntry(); if (en) { entradas.push(en); } }
+                var salida = [];
+                Promise.all(entradas.map(function (en) { return modLeerEntrada(en, '', salida); })).then(function () { modRecibir(salida); });
+            } else {
+                modRecibir(Array.prototype.map.call(e.dataTransfer.files, function (f) { return {file: f, ruta: f.name}; }));
+            }
+        });
         $('mod-cancelar').addEventListener('click', modCancelar);
         $('mod-subir').addEventListener('click', function () {
-            if (!modArchivo) { return; }
+            if (!modArchivo || modOcupado) { return; }
             var datos = new FormData();
-            datos.append('archivo', modArchivo);
+            datos.append('archivo', modArchivo, modArchivo.name);
             datos.append('nombre', $('mod-nombre').value);
             var x = new XMLHttpRequest(), barra = $('mod-barra'), boton = this;
             boton.disabled = true; modError(''); barra.style.display = 'block';
@@ -423,7 +547,7 @@
             }, 4000);
         })();
 
-        // ---------- temas: tarjeta por objeto y ventana «Ajustar» ----------
+        // ---------- escenarios: tarjeta por objeto y ventana «Ajustar» ----------
         function num(caja, campo) { var c = caja.querySelector('[data-campo="' + campo + '"]'); return c ? (parseFloat(c.value) || 0) : 0; }
         function poner(caja, campo, v) { var c = caja.querySelector('[data-campo="' + campo + '"]'); if (c) { c.value = v; } }
         // model-viewer: orientation = «balanceo cabeceo guiñada» (Z, X, Y), en grados.
@@ -457,7 +581,7 @@
             caja.querySelector('[data-resumen]').textContent = partes.join(' · ');
         }
 
-        // Temas: primero la lista; al abrir uno se ve solo su editor (y se arman sus vistas previas).
+        // Escenarios: primero la lista; al abrir uno se ve solo su editor (y se arman sus vistas previas).
         function hayCambiosSinGuardar() { return !!document.querySelector('[data-tema-form][data-sucio="1"]'); }
         function mostrarTema(id) {
             var lista = $('temas-lista');
@@ -476,7 +600,7 @@
             if (v) {
                 e.preventDefault();
                 if (hayCambiosSinGuardar()) {
-                    if (!confirm('Tienes cambios sin guardar en este tema. ¿Salir sin guardar?')) { return; }
+                    if (!confirm('Tienes cambios sin guardar en este escenario. ¿Salir sin guardar?')) { return; }
                     // se descartan: se vuelve a cargar la página tal como está guardada
                     document.querySelectorAll('[data-tema-form]').forEach(function (f) { f.dataset.sucio = ''; });
                     history.replaceState(null, '', '#temas'); location.reload(); return;

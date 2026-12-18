@@ -426,4 +426,35 @@ class PanalConversionModelosTest extends TestCase
             ->assertSee('convertido de .fbx')
             ->assertSee('Faltan 1 textura(s) (piel.png)', false);
     }
+
+    public function test_la_pagina_usa_escenarios_personalizados_y_acepta_varios_archivos(): void
+    {
+        $html = $this->actingAs($this->admin())->get('/panal-ritmico')->assertOk()
+            ->assertSee('Escenarios personalizados')
+            ->assertSee('Crear escenario')
+            ->assertSee('Elegir carpeta')
+            ->assertSee('selecciona todos los archivos juntos')
+            ->getContent();
+
+        // Ya no se habla de «temas» ni de «Modelos del mundo» en lo que ve la persona.
+        $this->assertStringNotContainsString('Modelos del mundo', $html);
+        $this->assertStringNotContainsString('Crear tema', $html);
+        $this->assertStringNotContainsString('Guardar tema', $html);
+        // El campo de varios archivos y el de carpeta existen; el servidor sigue recibiendo un solo «archivo».
+        $this->assertStringContainsString('id="mod-archivo" type="file" multiple', $html);
+        $this->assertStringContainsString('webkitdirectory', $html);
+    }
+
+    public function test_un_zip_armado_por_el_navegador_se_convierte_como_cualquier_zip(): void
+    {
+        Queue::fake();
+        $ana = $this->admin();
+        $zip = UploadedFile::fake()->createWithContent('casa.zip', 'PK-contenido-de-prueba');
+
+        $this->actingAs($ana)->postJson('/panal-ritmico/modelos', ['archivo' => $zip, 'nombre' => 'Casa'])
+            ->assertStatus(202)->assertJsonPath('convirtiendo', true);
+
+        $this->assertSame('zip', PanalModelo::where('nombre', 'Casa')->firstOrFail()->formato_origen);
+        Queue::assertPushed(ConvertirModeloPanal::class);
+    }
 }

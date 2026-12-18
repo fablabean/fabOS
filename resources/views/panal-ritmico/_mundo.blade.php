@@ -1,32 +1,39 @@
 {{--
-    Sección «Modelos del mundo»: los modelos 3D que reemplazan a los objetos de la pista (pestaña
-    «Modelos»; .glb, o FBX/OBJ/.blend… que el servidor convierte a .glb) y los temas que los agrupan (pestaña «Temas»). La vista previa usa
+    Sección «Escenarios personalizados»: los modelos 3D que reemplazan a los objetos de la pista (pestaña
+    «Modelos»; .glb, o FBX/OBJ/.blend… que el servidor convierte a .glb) y los escenarios que los agrupan
+    (pestaña «Escenarios»; en el código y en la API siguen llamándose «temas»). La vista previa usa
     <model-viewer>, que se carga solo cuando se abre esta sección (ver el script de index).
 --}}
 <div id="tab-modelos" role="tabpanel" aria-labelledby="pestana-modelos" hidden>
     <div class="panel">
         <h2 style="margin-top:0">Subir un modelo</h2>
         <p class="help">
-            Sube un <strong>.glb</strong> (glTF binario) o un modelo en otro formato:
-            {{ collect($modelosFormatos)->map(fn ($e) => '.' . $e)->join(', ') }}.
-            Los que no son .glb se <strong>convierten solos en el servidor</strong> (tarda un minuto) y se reducen si pasan de
-            {{ number_format($modelosMaxTri, 0, ',', '.') }} triángulos. El .glb final pesa como máximo {{ $modelosMaxMb }} MB: el objeto se repite muchas veces en la pista y el Quest lo nota.
-            No importa su tamaño ni su posición: el juego lo ajusta al tamaño del objeto que reemplaza.
+            Sube un <strong>.glb</strong> o un modelo en otro formato
+            ({{ collect($modelosFormatos)->map(fn ($e) => '.' . $e)->join(', ') }}).
+            Los que no son .glb se <strong>convierten solos</strong> en el servidor (tarda alrededor de un minuto) y se simplifican si pasan de
+            {{ number_format($modelosMaxTri, 0, ',', '.') }} triángulos. El .glb final pesa como máximo {{ $modelosMaxMb }} MB, porque cada objeto se repite muchas veces en la pista y el Quest lo nota.
+            El tamaño y la posición no importan: el juego lo ajusta al objeto que reemplaza.
         </p>
         <label class="panal-zona" id="mod-zona" for="mod-archivo">
-            <strong>Arrastra aquí un modelo</strong> (.glb, .fbx, .obj, .blend, .zip…) o pulsa para elegirlo
+            <strong>Arrastra aquí tu modelo</strong> o pulsa para elegirlo
             <div class="help" style="margin:.3rem 0 0">
-                Si el modelo tiene texturas, súbelo en un <strong>.zip</strong> junto con ellas (y con su .mtl si es .obj).
-                Un .glb exportado desde Blender (Archivo → Exportar → glTF 2.0, «glTF Binary») se sube tal cual y queda listo al instante.
+                Si tiene texturas, <strong>selecciona todos los archivos juntos</strong> (el modelo, sus imágenes y su .mtl) o arrastra la carpeta entera:
+                se empaquetan solos. También puedes subir un .zip. Un .glb exportado desde Blender queda listo al instante.
             </div>
-            <input id="mod-archivo" type="file" accept="{{ '.glb,model/gltf-binary,' . collect($modelosFormatos)->map(fn ($e) => '.' . $e)->join(',') }}">
+            <input id="mod-archivo" type="file" multiple>
         </label>
+        <p class="help" style="margin:.5rem 0 0">
+            ¿Tienes una carpeta con el modelo y sus texturas?
+            <button type="button" id="mod-carpeta-boton" class="secundario">📁 Elegir carpeta</button>
+            <input id="mod-carpeta" type="file" webkitdirectory multiple hidden>
+        </p>
         <div class="mod-elegido" id="mod-elegido" hidden>
             <model-viewer id="mod-previa" camera-controls auto-rotate shadow-intensity="0.6" alt="Vista previa del modelo elegido"></model-viewer>
             <div id="mod-sin-previa" class="mod-sin-previa" hidden>Sin vista previa: se verá cuando termine la conversión.</div>
             <div class="campos">
                 <label>Nombre <input id="mod-nombre" maxlength="120" placeholder="Ej.: Balón de fútbol"></label>
                 <span class="help" id="mod-info"></span>
+                <div class="msg mod-aviso" id="mod-aviso" role="status" hidden></div>
                 <p style="margin:0">
                     <button type="button" id="mod-subir">Subir modelo</button>
                     <button type="button" id="mod-cancelar">Cancelar</button>
@@ -87,7 +94,7 @@
                         @if ($m->listo())
                             <span>
                                 @if ($m->usos_count > 0)
-                                    <span class="mod-etiqueta" style="color:var(--ok);border-color:var(--ok)">En {{ $m->usos_count }} {{ $m->usos_count === 1 ? 'objeto' : 'objetos' }} de temas</span>
+                                    <span class="mod-etiqueta" style="color:var(--ok);border-color:var(--ok)">En {{ $m->usos_count }} {{ $m->usos_count === 1 ? 'objeto' : 'objetos' }} de escenarios</span>
                                 @else
                                     <span class="mod-etiqueta">Sin usar</span>
                                 @endif
@@ -112,7 +119,7 @@
                                   onsubmit="return confirm(@js('¿Borrar el modelo «' . $m->nombre . '»? No se puede deshacer.'))">
                                 @csrf @method('DELETE')
                                 <button type="submit" @disabled($m->usos_count > 0)
-                                        title="{{ $m->usos_count > 0 ? 'Está en uso: quítalo de sus temas antes de borrarlo' : 'Borrar el modelo' }}">🗑 Borrar</button>
+                                        title="{{ $m->usos_count > 0 ? 'Está en uso: quítalo de sus escenarios antes de borrarlo' : 'Borrar el modelo' }}">🗑 Borrar</button>
                             </form>
                         </div>
                     </div>
@@ -135,30 +142,30 @@
             'bomba'  => 'Hay que esquivarla',
         ];
     @endphp
-    {{-- Vista 1: la lista de temas. Al abrir uno se esconde y aparece su editor (vista 2). --}}
+    {{-- Vista 1: la lista de escenarios. Al abrir uno se esconde y aparece su editor (vista 2). --}}
     <div id="temas-lista">
     <div class="panel">
-        <h2 style="margin-top:0">Temas de pista</h2>
+        <h2 style="margin-top:0">Escenarios personalizados</h2>
         <ol class="tema-pasos">
-            <li><strong>Crea un tema</strong> y ponle nombre.</li>
+            <li><strong>Crea un escenario</strong> y ponle nombre.</li>
             <li>En cada objeto, <strong>elige un modelo</strong>. Los que dejes «De siempre» no cambian.</li>
-            <li><strong>Guarda.</strong> En las gafas, el jugador lo descarga y lo elige en «Modelos pista».</li>
+            <li><strong>Guarda.</strong> En las gafas, el jugador descarga el escenario y lo elige en el menú.</li>
         </ol>
         <p class="help" style="margin:.2rem 0 .8rem">
             El tamaño es automático: cada modelo se ajusta al tamaño del objeto que reemplaza. Con «Ajustar» puedes girarlo, hacer que dé vueltas o pintarlo del color del carril.
         </p>
         <form method="POST" action="{{ route('panal.temas.store') }}" class="panal-filtros" style="margin:0">
             @csrf
-            <input name="nombre" maxlength="80" required placeholder="Nombre del tema nuevo (ej.: Fútbol)" aria-label="Nombre del tema nuevo">
-            <button type="submit">＋ Crear tema</button>
+            <input name="nombre" maxlength="80" required placeholder="Nombre del escenario nuevo (ej.: Fútbol)" aria-label="Nombre del escenario nuevo">
+            <button type="submit">＋ Crear escenario</button>
         </form>
         @if ($modelosListos->isEmpty())
-            <p class="help" style="margin:.6rem 0 0">Para armar un tema, primero <a href="#modelos" data-ir="modelos">sube algún modelo</a>.</p>
+            <p class="help" style="margin:.6rem 0 0">Para armar un escenario, primero <a href="#modelos" data-ir="modelos">sube algún modelo</a>.</p>
         @endif
     </div>
 
     <div class="panel">
-        <h2 style="margin-top:0">Tus temas <small class="help">{{ $temas->count() }}</small></h2>
+        <h2 style="margin-top:0">Tus escenarios <small class="help">{{ $temas->count() }}</small></h2>
         @forelse ($temas as $tema)
             @php
                 $cambia = collect($roles)->only($tema->objetos->pluck('rol'))->values();
@@ -170,27 +177,27 @@
                     <span class="help" style="margin:0">{{ $cambia->isEmpty() ? 'Todavía no cambia ningún objeto' : 'Cambia: ' . $cambia->join(', ', ' y ') }}</span>
                 </div>
                 <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
-                <a href="#tema-{{ $tema->id }}" class="boton" data-abrir-tema="{{ $tema->id }}">Abrir tema →</a>
+                <a href="#tema-{{ $tema->id }}" class="boton" data-abrir-tema="{{ $tema->id }}">Abrir escenario →</a>
             </div>
         @empty
-            <p class="help" style="margin:0">Todavía no hay temas. Crea uno arriba.</p>
+            <p class="help" style="margin:0">Todavía no hay escenarios. Crea uno arriba.</p>
         @endforelse
     </div>
     </div>
 
-    {{-- Vista 2: el editor de un tema (uno a la vez). --}}
+    {{-- Vista 2: el editor de un escenario (uno a la vez). --}}
     @foreach ($temas as $tema)
         @php
             $porRol = $tema->objetos->keyBy('rol');
             $estado = $tema->oculto ? ['Oculto en el juego', 'panal-oculta'] : ($tema->objetos->isEmpty() ? ['Aún no cambia nada', 'panal-oculta'] : ['Disponible en el juego', 'panal-listo']);
         @endphp
         <div class="panel tema-pista" id="tema-{{ $tema->id }}" data-tema-pista hidden>
-            <p style="margin:0 0 .8rem"><a href="#temas" data-volver-temas>← Todos los temas</a></p>
+            <p style="margin:0 0 .8rem"><a href="#temas" data-volver-temas>← Todos los escenarios</a></p>
             <form method="POST" action="{{ route('panal.temas.guardar', $tema->id) }}" data-tema-form>
                 @csrf @method('PUT')
                 <div class="tema-cabeza">
                     <label class="tema-nombre">
-                        <span class="help">Nombre del tema</span>
+                        <span class="help">Nombre del escenario</span>
                         <input name="nombre" value="{{ $tema->nombre }}" maxlength="80" required>
                     </label>
                     <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
@@ -235,7 +242,7 @@
                 </div>
 
                 <div class="tema-pie">
-                    <button type="submit" class="tema-guardar">💾 Guardar tema</button>
+                    <button type="submit" class="tema-guardar">💾 Guardar escenario</button>
                     <span class="help" data-sin-guardar hidden>Tienes cambios sin guardar.</span>
                 </div>
             </form>
@@ -245,15 +252,15 @@
                     <button type="submit" class="secundario">{{ $tema->oculto ? '👁 Mostrar en el juego' : '🙈 Ocultar del juego' }}</button>
                 </form>
                 <form method="POST" action="{{ route('panal.temas.destroy', $tema->id) }}"
-                      onsubmit="return confirm(@js('¿Borrar el tema «' . $tema->nombre . '»? Los modelos no se borran.'))">
+                      onsubmit="return confirm(@js('¿Borrar el escenario «' . $tema->nombre . '»? Los modelos no se borran.'))">
                     @csrf @method('DELETE')
-                    <button type="submit" class="secundario peligro">🗑 Borrar tema</button>
+                    <button type="submit" class="secundario peligro">🗑 Borrar escenario</button>
                 </form>
             </div>
         </div>
     @endforeach
 
-    {{-- Ventana para ajustar un objeto del tema, con vista previa grande. Una sola para toda la página. --}}
+    {{-- Ventana para ajustar un objeto del escenario, con vista previa grande. Una sola para toda la página. --}}
     <dialog id="tema-ajustes" aria-labelledby="aj-titulo">
         <form method="dialog" class="aj-cuerpo">
             <h2 id="aj-titulo" style="margin:0">Ajustar</h2>

@@ -34,7 +34,7 @@ class PanalRitmicoController extends Controller
             'canciones' => $this->todas(),
             'formatos'  => config('panal-ritmico.formatos'),
             'maxMb'     => intdiv(config('panal-ritmico.max_kb'), 1024),
-            // Sección «Modelos del mundo» (ver PanalModelosController).
+            // Sección «Escenarios personalizados» (ver PanalModelosController).
             'modelos'   => $modelos,
             // Solo los que ya tienen su .glb pueden ponerse en un tema.
             'modelosListos' => $modelos->filter(fn (PanalModelo $m) => $m->listo())->values(),

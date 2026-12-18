@@ -12,7 +12,7 @@ use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
- * Panal Rítmico, «Modelos del mundo»: subir .glb (validados), armar temas de pista y
+ * Panal Rítmico, «Escenarios personalizados»: subir .glb (validados), armar temas de pista y
  * que las gafas los vean y los descarguen. Igual que PanalRitmicoTest, la sección se
  * enciende ANTES de arrancar la aplicación.
  */
@@ -226,7 +226,7 @@ class PanalModelosTest extends TestCase
         $this->actingAs($ana)->get('/panal-ritmico')
             ->assertOk()
             ->assertSee('Canciones')
-            ->assertSee('Modelos del mundo')
+            ->assertSee('Escenarios personalizados')
             ->assertSee('Balón dorado')
             ->assertSee('Tema de prueba')
             ->assertSee('Abeja de vida');
