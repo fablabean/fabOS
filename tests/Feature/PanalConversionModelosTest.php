@@ -460,6 +460,13 @@ class PanalConversionModelosTest extends TestCase
         Queue::assertPushed(ConvertirModeloPanal::class);
     }
 
+    /** Quita las respuestas simuladas anteriores: con dos fakes de la misma URL gana el primero. */
+    private function reiniciarHttp(): void
+    {
+        app()->forgetInstance(\Illuminate\Http\Client\Factory::class);
+        Http::clearResolvedInstances();
+    }
+
     /** Un modelo ya convertido a partir de un .fbx suelto, con su original guardado. */
     private function modeloConvertido(User $ana): PanalModelo
     {
@@ -514,6 +521,7 @@ class PanalConversionModelosTest extends TestCase
         $zip->close();
 
         // Al terminar, el .glb nuevo reemplaza al anterior y se conserva el original.
+        $this->reiniciarHttp();
         Http::fake([self::URL => $this->respuestaDelConvertidor($this->glb(20), [], 20)]);
         $this->convertir($m);
         $m->refresh();
@@ -535,6 +543,7 @@ class PanalConversionModelosTest extends TestCase
         $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])->assertRedirect();
         $m->refresh();
 
+        $this->reiniciarHttp();
         Http::fake([self::URL => Http::response(['detail' => 'El archivo no tiene ninguna malla.'], 422)]);
         $this->convertir($m);
 
