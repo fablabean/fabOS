@@ -30,7 +30,7 @@ class ConvertidorDeModelos
 
         // Si el convertidor está apagado, la excepción de conexión sube tal cual: el trabajo se reintenta.
         $respuesta = $this->cliente(200)
-            ->attach('archivo', $disco->readStream($modelo->ruta_original), $modelo->archivo_nombre)
+            ->attach('archivo', $disco->readStream($modelo->ruta_original), basename($modelo->ruta_original))
             ->post('/convertir', [
                 'max_triangulos' => (int) config('panal-ritmico.modelos_max_triangulos'),
                 'max_textura'    => (int) config('panal-ritmico.modelos_max_textura'),

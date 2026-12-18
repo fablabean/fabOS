@@ -46,7 +46,7 @@
     </div>
 
     <div class="panel" id="mod-lista" data-url-estado="{{ route('panal.modelos.estado') }}"
-         data-pendientes="{{ $modelos->filter(fn ($m) => $m->pendiente())->pluck('estado', 'id')->toJson() }}">
+         data-pendientes="{{ $modelos->filter(fn ($m) => $m->pendiente())->mapWithKeys(fn ($m) => [$m->id => $m->estadoVisible()])->toJson() }}">
         <h2 style="margin-top:0">Modelos <small class="help">{{ $modelos->count() }}</small></h2>
         @if ($modelos->isEmpty())
             <p class="help" style="margin:0">Todavía no hay modelos. Sube el primero arriba.</p>
@@ -68,6 +68,11 @@
                                 @endif
                             </div>
                         @endif
+                        @if ($m->reconvirtiendo)
+                            <div class="mod-estado mod-estado-reconvirtiendo" role="status" style="min-height:0;padding:.4rem .6rem">
+                                <span class="mod-giro" aria-hidden="true"></span> Aplicando los archivos nuevos… (mientras tanto sigue la versión anterior)
+                            </div>
+                        @endif
                         <strong>{{ $m->nombre }}</strong>
                         <span class="help" style="margin:0">
                             @if ($m->listo())
@@ -80,6 +85,9 @@
                         </span>
                         @if ($m->estado === \App\Models\PanalModelo::ERROR)
                             <div class="msg error" role="alert" style="margin:0">{{ $m->motivo }}</div>
+                        @endif
+                        @if ($m->listo() && filled($m->motivo))
+                            <div class="msg error" role="alert" style="margin:0">No se pudieron aplicar los archivos nuevos (sigue la versión anterior): {{ $m->motivo }}</div>
                         @endif
                         @if ($m->listo() && $m->listaDeAvisos() !== [])
                             <details class="mod-avisos">
@@ -99,6 +107,20 @@
                                     <span class="mod-etiqueta">Sin usar</span>
                                 @endif
                             </span>
+                        @endif
+                        @if ($m->aceptaTexturas())
+                            <details class="mod-texturas" data-texturas="{{ route('panal.modelos.texturas', $m->id) }}">
+                                <summary>＋ Añadir texturas o archivos</summary>
+                                <p class="help" style="margin:.3rem 0">
+                                    Elige las imágenes (y el .mtl o .bin si faltan) o la carpeta donde están. Se juntan con el archivo original y el modelo se convierte de nuevo; el escenario donde ya está no cambia hasta que termine.
+                                </p>
+                                <input type="file" multiple data-tx-archivos aria-label="Archivos que faltan">
+                                <button type="button" class="secundario" data-tx-carpeta>📁 Elegir carpeta</button>
+                                <input type="file" webkitdirectory multiple hidden data-tx-carpeta-input>
+                                <span class="help" data-tx-info></span>
+                                <div class="msg error" role="alert" data-tx-error style="display:none"></div>
+                                <button type="button" data-tx-enviar disabled>Añadir y convertir de nuevo</button>
+                            </details>
                         @endif
                         <details>
                             <summary>Renombrar</summary>

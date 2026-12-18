@@ -200,9 +200,9 @@ class PanalConversionModelosTest extends TestCase
         $this->assertSame(['Se simplificó de 81.920 a 12 triángulos para el Quest.'], $m->listaDeAvisos());
         $this->assertTrue($m->convertido());
         Storage::disk('local')->assertExists($m->ruta);
-        // El original ya no hace falta.
-        Storage::disk('local')->assertMissing($original);
-        $this->assertNull($m->ruta_original);
+        // El original se guarda: permite «Añadir texturas» después.
+        Storage::disk('local')->assertExists($original);
+        $this->assertSame($original, $m->ruta_original);
 
         // Va con el token y los límites del juego.
         Http::assertSent(fn ($r) => $r->hasHeader('Authorization', 'Bearer token-de-prueba')
@@ -458,5 +458,159 @@ class PanalConversionModelosTest extends TestCase
 
         $this->assertSame('zip', PanalModelo::where('nombre', 'Casa')->firstOrFail()->formato_origen);
         Queue::assertPushed(ConvertirModeloPanal::class);
+    }
+
+    /** Un modelo ya convertido a partir de un .fbx suelto, con su original guardado. */
+    private function modeloConvertido(User $ana): PanalModelo
+    {
+        $m = $this->modeloEnCola($ana, 'casa.fbx');
+        Http::fake([self::URL => $this->respuestaDelConvertidor($this->glb(12), ['Faltan 2 textura(s) (a.png, b.png)'])]);
+        $this->convertir($m);
+
+        return $m->refresh();
+    }
+
+    private function zipCon(array $archivos): UploadedFile
+    {
+        $ruta = tempnam(sys_get_temp_dir(), 'tx');
+        $zip = new \ZipArchive();
+        $zip->open($ruta, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        foreach ($archivos as $nombre => $contenido) {
+            $zip->addFromString($nombre, $contenido);
+        }
+        $zip->close();
+
+        return new UploadedFile($ruta, 'texturas.zip', 'application/zip', null, true);
+    }
+
+    public function test_anadir_texturas_mezcla_el_original_y_lo_convierte_de_nuevo(): void
+    {
+        $ana = $this->admin();
+        $m = $this->modeloConvertido($ana);
+        $glbViejo = $m->ruta;
+        $originalViejo = $m->ruta_original;
+        $this->assertTrue($m->aceptaTexturas());
+        Queue::fake();
+
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', [
+            'archivo' => $this->zipCon(['tex/a.png' => 'AAA', 'b.png' => 'BBB']),
+        ])->assertRedirect()->assertSessionHas('status');
+
+        $m->refresh();
+        $this->assertTrue($m->reconvirtiendo);
+        $this->assertTrue($m->listo()); // sigue sirviendo su .glb de antes
+        $this->assertSame($glbViejo, $m->ruta);
+        Storage::disk('local')->assertExists($glbViejo);
+        Storage::disk('local')->assertMissing($originalViejo);
+        $this->assertStringEndsWith('.zip', $m->ruta_original);
+        Queue::assertPushed(ConvertirModeloPanal::class);
+
+        // El paquete tiene el .fbx original y las texturas, cada una en su ruta.
+        $zip = new \ZipArchive();
+        $zip->open(Storage::disk('local')->path($m->ruta_original));
+        $nombres = collect(range(0, $zip->numFiles - 1))->map(fn ($i) => $zip->getNameIndex($i))->sort()->values()->all();
+        $this->assertSame(['b.png', 'casa.fbx', 'tex/a.png'], $nombres);
+        $this->assertSame('BBB', $zip->getFromName('b.png'));
+        $zip->close();
+
+        // Al terminar, el .glb nuevo reemplaza al anterior y se conserva el original.
+        Http::fake([self::URL => $this->respuestaDelConvertidor($this->glb(20), [], 20)]);
+        $this->convertir($m);
+        $m->refresh();
+        $this->assertFalse($m->reconvirtiendo);
+        $this->assertSame(20, $m->triangulos);
+        $this->assertNull($m->avisos);
+        $this->assertNotSame($glbViejo, $m->ruta);
+        Storage::disk('local')->assertMissing($glbViejo);
+        Storage::disk('local')->assertExists($m->ruta_original);
+        Http::assertSent(fn ($r) => str_contains($r->body(), 'filename="' . basename($m->ruta_original) . '"'));
+    }
+
+    public function test_si_la_reconversion_falla_queda_el_glb_anterior_y_el_motivo(): void
+    {
+        $ana = $this->admin();
+        $m = $this->modeloConvertido($ana);
+        $glbViejo = $m->ruta;
+        Queue::fake();
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])->assertRedirect();
+        $m->refresh();
+
+        Http::fake([self::URL => Http::response(['detail' => 'El archivo no tiene ninguna malla.'], 422)]);
+        $this->convertir($m);
+
+        $m->refresh();
+        $this->assertSame(PanalModelo::LISTO, $m->estado);
+        $this->assertFalse($m->reconvirtiendo);
+        $this->assertSame($glbViejo, $m->ruta);
+        $this->assertSame('El archivo no tiene ninguna malla.', $m->motivo);
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('sigue la versión anterior');
+    }
+
+    public function test_anadir_texturas_a_un_zip_se_las_agrega_al_zip(): void
+    {
+        $ana = $this->admin();
+        Queue::fake();
+        $this->actingAs($ana)->post('/panal-ritmico/modelos', ['archivo' => $this->zipCon(['casa.fbx' => 'FBX', 'tex/viejo.png' => 'V']), 'nombre' => 'Casa'])->assertStatus(202);
+        $m = PanalModelo::firstOrFail();
+        Http::fake([self::URL => $this->respuestaDelConvertidor($this->glb(12))]);
+        $this->convertir($m);
+
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['tex/viejo.png' => 'NUEVO', 'otra.png' => 'O'])])->assertRedirect();
+
+        $zip = new \ZipArchive();
+        $zip->open(Storage::disk('local')->path($m->refresh()->ruta_original));
+        $this->assertSame(3, $zip->numFiles);
+        $this->assertSame('NUEVO', $zip->getFromName('tex/viejo.png')); // lo nuevo reemplaza
+        $this->assertSame('FBX', $zip->getFromName('casa.fbx'));
+        $zip->close();
+    }
+
+    public function test_anadir_texturas_rechaza_rutas_peligrosas_y_no_cambia_nada(): void
+    {
+        $ana = $this->admin();
+        $m = $this->modeloConvertido($ana);
+        $original = $m->ruta_original;
+        Queue::fake();
+
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['../fuera.png' => 'X'])])
+            ->assertRedirect()->assertSessionHasErrors('modelo');
+
+        $m->refresh();
+        $this->assertFalse($m->reconvirtiendo);
+        $this->assertSame($original, $m->ruta_original);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_anadir_texturas_no_aplica_a_un_glb_ni_sin_original_ni_con_otro_en_curso(): void
+    {
+        $ana = $this->admin();
+        Queue::fake();
+        $this->subir($ana, 'balon.glb', $this->glb(12))->assertCreated();
+        $glb = PanalModelo::firstOrFail();
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $glb->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])->assertNotFound();
+
+        $m = $this->modeloConvertido($ana);
+        $m->update(['reconvirtiendo' => true]);
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])
+            ->assertSessionHasErrors('modelo');
+
+        $m->update(['reconvirtiendo' => false]);
+        Storage::disk('local')->delete($m->ruta_original);
+        $this->actingAs($ana)->post('/panal-ritmico/modelos/' . $m->id . '/texturas', ['archivo' => $this->zipCon(['a.png' => 'A'])])
+            ->assertSessionHasErrors('modelo');
+    }
+
+    public function test_solo_se_ofrece_anadir_texturas_cuando_corresponde(): void
+    {
+        $ana = $this->admin();
+        $m = $this->modeloConvertido($ana);
+
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Añadir texturas o archivos');
+
+        $m->update(['reconvirtiendo' => true]);
+        $this->actingAs($ana)->get('/panal-ritmico')->assertDontSee('Añadir texturas o archivos')->assertSee('Aplicando los archivos nuevos');
+
+        $this->actingAs($ana)->getJson('/panal-ritmico/modelos/estado')->assertJsonPath('pendientes', true)
+            ->assertJsonPath('modelos.' . $m->id, 'reconvirtiendo');
     }
 }

@@ -64,6 +64,8 @@
         .mod-giro{width:1rem;height:1rem;border:3px solid var(--rule);border-top-color:var(--accent);border-radius:50%;animation:mod-giro 1s linear infinite;display:inline-block}
         @keyframes mod-giro{to{transform:rotate(360deg)}}
         .mod-sin-previa{width:220px;height:220px;flex:none;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:8px;background:var(--rule);color:var(--muted);padding:0 .8rem;box-sizing:border-box}
+        .mod-estado-reconvirtiendo{background:color-mix(in srgb,var(--warn) 10%,transparent);color:var(--warn);border-radius:8px;font-size:.85rem}
+        .mod-texturas{font-size:.85rem}
         .mod-avisos{font-size:.85rem;color:var(--warn);border:1px solid var(--warn);border-radius:8px;padding:.25rem .6rem;background:color-mix(in srgb,var(--warn) 10%,transparent)}
         .mod-avisos summary{cursor:pointer;font-weight:600}
         .mod-avisos ul{margin:.3rem 0 .2rem;padding-left:1.1rem}
@@ -528,6 +530,44 @@
                 modError(errores[0] || r.message || (x.status === 413 ? 'El archivo pesa demasiado para el servidor.' : 'No se pudo subir el modelo (error ' + x.status + ').'));
             };
             x.send(datos);
+        });
+
+        // «Añadir texturas» en una tarjeta: los archivos o la carpeta elegidos se empaquetan en un .zip
+        // (el mismo empaquetador de arriba) y se mandan al modelo, que se convierte de nuevo.
+        document.querySelectorAll('[data-texturas]').forEach(function (caja) {
+            var lista = [], enviar = caja.querySelector('[data-tx-enviar]'), info = caja.querySelector('[data-tx-info]'), err = caja.querySelector('[data-tx-error]');
+            function fallo(m) { err.textContent = m || ''; err.style.display = m ? '' : 'none'; }
+            function recibir(items) {
+                fallo('');
+                lista = items.filter(function (it) { var n = it.file.name; return n.charAt(0) !== '.' && n !== 'Thumbs.db' && it.ruta.indexOf('__MACOSX/') < 0; });
+                var total = lista.reduce(function (s, it) { return s + it.file.size; }, 0);
+                if (lista.length > MOD_MAX_ARCHIVOS) { lista = []; fallo('Son demasiados archivos (máximo ' + MOD_MAX_ARCHIVOS + ').'); }
+                else if (total > MOD_ORIGEN_MAX) { lista = []; fallo('Los archivos pesan ' + modMb(total) + ' (máximo {{ $modelosOrigenMaxMb }} MB).'); }
+                info.textContent = lista.length ? lista.length + ' archivo(s) · ' + modMb(total) : '';
+                enviar.disabled = !lista.length;
+            }
+            caja.querySelector('[data-tx-archivos]').addEventListener('change', function () { recibir(modDeInput(this)); });
+            var carpeta = caja.querySelector('[data-tx-carpeta-input]');
+            carpeta.addEventListener('change', function () { recibir(modDeInput(this)); });
+            caja.querySelector('[data-tx-carpeta]').addEventListener('click', function () { carpeta.click(); });
+            enviar.addEventListener('click', function () {
+                if (!lista.length) { return; }
+                enviar.disabled = true; fallo(''); info.textContent = 'Empaquetando…';
+                construirZip(lista.map(function (it) { return {file: it.file, ruta: it.ruta.replace(/\\/g, '/').replace(/^\/+/, '')}; })).then(function (blob) {
+                    var datos = new FormData();
+                    datos.append('archivo', blob, 'texturas.zip');
+                    info.textContent = 'Subiendo…';
+                    return fetch(caja.dataset.texturas, {method: 'POST', body: datos, credentials: 'same-origin', redirect: 'manual',
+                        headers: {'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json'}});
+                }).then(function (r) {
+                    if (r.ok || r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400)) { location.hash = 'modelos'; location.reload(); return; }
+                    return r.json().catch(function () { return {}; }).then(function (d) {
+                        var e = d.errors ? Object.keys(d.errors).map(function (k) { return d.errors[k][0]; })[0] : null;
+                        fallo(e || d.message || (r.status === 413 ? 'Los archivos pesan demasiado para el servidor.' : 'No se pudo enviar (error ' + r.status + ').'));
+                        enviar.disabled = false; info.textContent = '';
+                    });
+                }).catch(function () { fallo('No se pudieron leer los archivos elegidos.'); enviar.disabled = false; info.textContent = ''; });
+            });
         });
 
         // Modelos que se están convirtiendo (FBX, OBJ, .blend…): se pregunta cada pocos segundos y,

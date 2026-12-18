@@ -26,7 +26,7 @@ class PanalModelo extends Model
 
     protected $fillable = [
         'user_id', 'nombre', 'archivo_nombre', 'formato_origen', 'ruta', 'ruta_original', 'tamano_bytes',
-        'triangulos', 'huella', 'estado', 'motivo', 'detalle', 'avisos',
+        'triangulos', 'huella', 'estado', 'motivo', 'detalle', 'avisos', 'reconvirtiendo',
     ];
 
     protected function casts(): array
@@ -34,6 +34,7 @@ class PanalModelo extends Model
         return [
             'tamano_bytes' => 'integer',
             'triangulos'   => 'integer',
+            'reconvirtiendo' => 'boolean',
             'created_at'   => UtcDateTime::class,
             'updated_at'   => UtcDateTime::class,
         ];
@@ -64,7 +65,19 @@ class PanalModelo extends Model
     /** Todavía se está convirtiendo: la página debe seguir preguntando. */
     public function pendiente(): bool
     {
-        return in_array($this->estado, [self::EN_COLA, self::CONVIRTIENDO], true);
+        return in_array($this->estado, [self::EN_COLA, self::CONVIRTIENDO], true) || $this->reconvirtiendo;
+    }
+
+    /** Lo que la página compara para saber si el modelo cambió (una reconversión no cambia `estado`). */
+    public function estadoVisible(): string
+    {
+        return $this->reconvirtiendo ? 'reconvirtiendo' : (string) $this->estado;
+    }
+
+    /** ¿Se le pueden añadir texturas? Necesita su archivo original y que no haya otra pasada en curso. */
+    public function aceptaTexturas(): bool
+    {
+        return $this->listo() && $this->convertido() && filled($this->ruta_original) && ! $this->reconvirtiendo;
     }
 
     /** Se subió en otro formato y se convirtió (o se está convirtiendo) a .glb. */

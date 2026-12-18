@@ -132,11 +132,11 @@ class PanalModelosController extends Controller
     /** Qué modelos siguen convirtiéndose: la página pregunta cada pocos segundos y se recarga al cambiar alguno. */
     public function estado()
     {
-        $modelos = PanalModelo::select('id', 'estado')->get();
+        $modelos = PanalModelo::select('id', 'estado', 'reconvirtiendo')->get();
 
         return response()->json([
             'pendientes' => $modelos->contains(fn (PanalModelo $m) => $m->pendiente()),
-            'modelos'    => $modelos->mapWithKeys(fn (PanalModelo $m) => [$m->id => $m->estado]),
+            'modelos'    => $modelos->mapWithKeys(fn (PanalModelo $m) => [$m->id => $m->estadoVisible()]),
         ]);
     }
 
@@ -155,6 +155,155 @@ class PanalModelosController extends Controller
         ConvertirModeloPanal::dispatch($modelo);
 
         return redirect()->to(route('panal.index') . '#modelos')->with('status', '«' . $modelo->nombre . '» vuelve a convertirse.');
+    }
+
+    /**
+     * Añade texturas (u otros archivos que faltaban) a un modelo ya convertido y lo convierte de nuevo.
+     *
+     * Llega un .zip con lo nuevo (la página lo arma con los archivos o la carpeta elegidos). Se mezcla
+     * con el original guardado —si el original ya era un .zip, se le agregan; si era un .fbx suelto, se
+     * empaqueta junto a lo nuevo— y se vuelve a convertir. Mientras tanto el modelo sigue «listo» con su
+     * .glb de antes, así que los escenarios que lo usan no se ven afectados; solo cambia cuando termina bien.
+     */
+    public function texturas(Request $request, PanalModelo $modelo)
+    {
+        abort_unless($modelo->listo() && $modelo->convertido(), 404);
+
+        $volver = redirect()->to(route('panal.index') . '#modelos');
+        $disco = Storage::disk(config('panal-ritmico.disco'));
+
+        if ($modelo->reconvirtiendo) {
+            return $volver->withErrors(['modelo' => '«' . $modelo->nombre . '» ya se está convirtiendo de nuevo. Espera a que termine.']);
+        }
+        if (blank($modelo->ruta_original) || ! $disco->exists($modelo->ruta_original)) {
+            return $volver->withErrors(['modelo' => 'El archivo original de «' . $modelo->nombre . '» ya no está en el servidor, así que no se le pueden añadir texturas. Bórralo y súbelo de nuevo completo.']);
+        }
+
+        $request->validate([
+            'archivo' => ['required', 'file', 'extensions:zip', 'max:' . (int) config('panal-ritmico.modelos_origen_max_kb')],
+        ], [
+            'archivo.required'   => 'Elige los archivos que faltan.',
+            'archivo.extensions' => 'Los archivos que faltan deben llegar en un .zip.',
+            'archivo.max'        => 'Los archivos pesan demasiado (máximo ' . intdiv((int) config('panal-ritmico.modelos_origen_max_kb'), 1024) . ' MB).',
+        ]);
+
+        $temporales = [];
+        try {
+            $nuevo = $this->mezclarTexturas($modelo, $request->file('archivo')->getRealPath(), $temporales);
+        } catch (ModeloInvalidoException $e) {
+            return $volver->withErrors(['modelo' => $e->getMessage()]);
+        } finally {
+            foreach ($temporales as $t) {
+                @unlink($t);
+            }
+        }
+
+        $carpeta = config('panal-ritmico.carpeta') . '/modelos/originales';
+        $ruta = $carpeta . '/' . Str::uuid() . '.zip';
+        $flujo = fopen($nuevo, 'rb');
+        $disco->put($ruta, $flujo);
+        fclose($flujo);
+        @unlink($nuevo);
+
+        $anterior = $modelo->ruta_original;
+        $modelo->update(['ruta_original' => $ruta, 'reconvirtiendo' => true, 'motivo' => null, 'detalle' => null]);
+        if (filled($anterior)) {
+            $disco->delete($anterior);
+        }
+
+        ConvertirModeloPanal::dispatch($modelo);
+
+        return $volver->with('status', 'Se añadieron los archivos a «' . $modelo->nombre . '» y se está convirtiendo de nuevo (puede tardar un minuto). Mientras tanto sigue disponible la versión anterior.');
+    }
+
+    /**
+     * Junta el original guardado con el .zip nuevo en un solo .zip (ruta al archivo temporal).
+     *
+     * @param  array<int, string>  $temporales  se llena con los archivos de apoyo que hay que borrar al final
+     *
+     * @throws ModeloInvalidoException
+     */
+    private function mezclarTexturas(PanalModelo $modelo, string $zipNuevo, array &$temporales): string
+    {
+        $disco = Storage::disk(config('panal-ritmico.disco'));
+        $maxArchivos = 500;
+        $maxBytes = 400 * 1048576;
+
+        $destino = tempnam(sys_get_temp_dir(), 'panal-mezcla-');
+        $temporales[] = $destino;
+
+        // 1) La base: una copia del original (si ya es un .zip) o un .zip nuevo que lo contiene.
+        $origen = fopen($destino, 'wb');
+        stream_copy_to_stream($disco->readStream($modelo->ruta_original), $origen);
+        fclose($origen);
+
+        $base = new \ZipArchive();
+        if (str_ends_with(strtolower($modelo->ruta_original), '.zip')) {
+            if ($base->open($destino) !== true) {
+                throw new ModeloInvalidoException('El archivo original guardado no se pudo abrir. Bórralo y súbelo de nuevo completo.');
+            }
+        } else {
+            $suelto = $destino . '.modelo';
+            $temporales[] = $suelto;
+            rename($destino, $suelto);
+            $nombre = preg_replace('/[^A-Za-z0-9._-]+/', '_', basename((string) $modelo->archivo_nombre)) ?: ('modelo.' . $modelo->formato_origen);
+            if ($base->open($destino, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+                throw new ModeloInvalidoException('No se pudo preparar el paquete del modelo.');
+            }
+            $base->addFile($suelto, $nombre);
+        }
+
+        // 2) Lo nuevo, con las mismas protecciones que el convertidor (rutas seguras, límites).
+        $nuevo = new \ZipArchive();
+        if ($nuevo->open($zipNuevo) !== true) {
+            throw new ModeloInvalidoException('El .zip con los archivos nuevos no se pudo abrir.');
+        }
+        if ($nuevo->numFiles > $maxArchivos) {
+            throw new ModeloInvalidoException('Son demasiados archivos (máximo ' . $maxArchivos . '). Elige solo los que faltan.');
+        }
+
+        $total = 0;
+        $añadidos = 0;
+        for ($i = 0; $i < $nuevo->numFiles; $i++) {
+            $info = $nuevo->statIndex($i);
+            $ruta = str_replace('\\', '/', (string) $info['name']);
+
+            if ($ruta === '' || str_ends_with($ruta, '/') || str_contains($ruta, '__MACOSX/') || str_starts_with(basename($ruta), '.')) {
+                continue;
+            }
+            if (str_starts_with($ruta, '/') || preg_match('#(^|/)\.\.(/|$)#', $ruta) || preg_match('#^[A-Za-z]:#', $ruta)) {
+                throw new ModeloInvalidoException('Uno de los archivos tiene una ruta no permitida («' . $ruta . '»).');
+            }
+            $total += (int) $info['size'];
+            if ($total > $maxBytes) {
+                throw new ModeloInvalidoException('Los archivos nuevos pesan demasiado.');
+            }
+
+            $apoyo = tempnam(sys_get_temp_dir(), 'panal-apoyo-');
+            $temporales[] = $apoyo;
+            $entrada = $nuevo->getStream((string) $info['name']);
+            $salida = fopen($apoyo, 'wb');
+            if (! $entrada || ! $salida) {
+                throw new ModeloInvalidoException('No se pudo leer «' . $ruta . '».');
+            }
+            stream_copy_to_stream($entrada, $salida);
+            fclose($entrada);
+            fclose($salida);
+
+            $base->addFile($apoyo, $ruta); // si ya existe ese nombre, se reemplaza
+            $añadidos++;
+        }
+        $nuevo->close();
+
+        if ($añadidos === 0) {
+            $base->close();
+            throw new ModeloInvalidoException('No había ningún archivo que añadir.');
+        }
+        if (! $base->close()) {
+            throw new ModeloInvalidoException('No se pudo armar el paquete con los archivos nuevos.');
+        }
+
+        return $destino;
     }
 
     /** El .glb, para la vista previa de la página. */

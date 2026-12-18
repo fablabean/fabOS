@@ -23,6 +23,8 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
     Route::get('/modelos/estado', [PanalModelosController::class, 'estado'])->name('modelos.estado');
     Route::post('/modelos/{modelo}/reintentar', [PanalModelosController::class, 'reintentar'])
         ->whereNumber('modelo')->middleware('throttle:20,60')->name('modelos.reintentar');
+    Route::post('/modelos/{modelo}/texturas', [PanalModelosController::class, 'texturas'])
+        ->whereNumber('modelo')->middleware('throttle:20,60')->name('modelos.texturas');
     Route::get('/modelos/{modelo}/archivo', [PanalModelosController::class, 'archivo'])
         ->whereNumber('modelo')->name('modelos.archivo');
     Route::patch('/modelos/{modelo}', [PanalModelosController::class, 'renombrar'])

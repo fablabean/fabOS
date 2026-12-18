@@ -58,11 +58,14 @@ class ConvertirModeloPanal implements ShouldQueue
         $modelo = $this->modelo->fresh();
 
         // Se borró, o ya terminó mientras esperaba su turno.
-        if ($modelo === null || $modelo->estado === PanalModelo::LISTO) {
+        if ($modelo === null || ($modelo->estado === PanalModelo::LISTO && ! $modelo->reconvirtiendo)) {
             return;
         }
 
-        $modelo->update(['estado' => PanalModelo::CONVIRTIENDO, 'motivo' => null, 'detalle' => null]);
+        // Al añadir texturas el modelo sigue «listo» con su .glb de antes; solo se marca el trabajo en curso.
+        if (! $modelo->reconvirtiendo) {
+            $modelo->update(['estado' => PanalModelo::CONVIRTIENDO, 'motivo' => null, 'detalle' => null]);
+        }
 
         try {
             $resultado = $convertidor->convertir($modelo);
@@ -94,28 +97,36 @@ class ConvertirModeloPanal implements ShouldQueue
         $ruta = config('panal-ritmico.carpeta') . '/modelos/' . Str::uuid() . '.glb';
         $disco->put($ruta, $bytes);
 
-        $original = $modelo->ruta_original;
+        // Al reconvertir, el .glb de antes se reemplaza por el nuevo.
+        $anterior = $modelo->reconvirtiendo ? $modelo->ruta : null;
         $modelo->update([
-            'estado'       => PanalModelo::LISTO,
-            'ruta'         => $ruta,
-            'ruta_original' => null,
-            'tamano_bytes' => strlen($bytes),
-            'triangulos'   => $resumen['triangulos'],
-            'huella'       => sha1($bytes),
-            'avisos'       => $resultado['avisos'] === [] ? null : implode("\n", $resultado['avisos']),
-            'motivo'       => null,
-            'detalle'      => null,
+            'estado'         => PanalModelo::LISTO,
+            'ruta'           => $ruta,
+            'tamano_bytes'   => strlen($bytes),
+            'triangulos'     => $resumen['triangulos'],
+            'huella'         => sha1($bytes),
+            'avisos'         => $resultado['avisos'] === [] ? null : implode("\n", $resultado['avisos']),
+            'motivo'         => null,
+            'detalle'        => null,
+            'reconvirtiendo' => false,
         ]);
 
-        // Ya está el .glb: el original (a veces de decenas de MB) sobra.
-        if (filled($original)) {
-            $disco->delete($original);
+        if (filled($anterior) && $anterior !== $ruta) {
+            $disco->delete($anterior);
         }
+        // El original se queda guardado: permite «Añadir texturas» más adelante.
     }
 
     /** Sin más intentos: la persona ve el error y puede reintentar o borrar. */
     private function fallar(PanalModelo $modelo, string $motivo, ?string $tecnico = null): void
     {
+        // Una reconversión que falla deja el modelo como estaba (con su .glb de antes) y dice por qué.
+        if ($modelo->reconvirtiendo) {
+            $modelo->update(['reconvirtiendo' => false, 'motivo' => $motivo, 'detalle' => $tecnico !== null ? mb_substr($tecnico, 0, 250) : null]);
+
+            return;
+        }
+
         $modelo->update([
             'estado'  => PanalModelo::ERROR,
             'motivo'  => $motivo,
