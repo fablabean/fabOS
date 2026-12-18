@@ -145,6 +145,8 @@
         .tema-acciones button,.tema-extra button{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
 </style>
 
+    <p style="margin:0 0 .4rem"><a href="{{ url('/admin') }}">← Volver al backoffice</a></p>
+
     <h1>Panal Rítmico</h1>
 
     <p class="panal-avisar" style="margin:0 0 .8rem">
