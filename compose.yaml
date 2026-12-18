@@ -77,6 +77,20 @@ services:
                 - ping
             retries: 3
             timeout: 5s
+    # Los juegos de /juegos que necesitan su propio servidor (§ docs/JUEGOS.md).
+    # NEON SLOT: carreras en varios celulares, Node + Socket.io, salas en
+    # memoria. En desarrollo se abre en http://localhost:3000/juegos/neon-slot/
+    # (en producción lo sirve nginx en esa misma ruta, sin puerto propio).
+    neon-slot:
+        build: './juegos/neon-slot'
+        image: 'fabos/neon-slot'
+        environment:
+            BASE_PATH: '/juegos/neon-slot'
+            VUELTAS: '${NEON_SLOT_VUELTAS:-3}'
+        ports:
+            - '${FORWARD_NEON_SLOT_PORT:-3000}:3000'
+        networks:
+            - sail
     mailpit:
         image: 'axllent/mailpit:latest'
         ports:

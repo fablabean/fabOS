@@ -19,7 +19,9 @@
     @endphp
 
     <style>
-        .arq h3{font-size:1.02rem;font-weight:700;margin:1.1rem 0 .35rem}
+        .fi-header-heading{font-size:1.45rem!important;line-height:1.25}
+        .arq .fi-section-header-heading{font-size:.95rem}
+        .arq h3{font-size:.9rem;font-weight:700;margin:1.1rem 0 .35rem}
         .arq h3:first-child{margin-top:0}
         .arq p{font-size:.9rem;margin:.4rem 0}
         .arq .porque{border-left:3px solid var(--primary-500);padding:.55rem .85rem;margin:.7rem 0 0;font-size:.88rem;
@@ -34,7 +36,7 @@
         .arq tr.total td{font-weight:700;border-top:2px solid rgba(128,128,128,.35)}
         .arq .cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.75rem}
         .arq .cifra{border:1px solid rgba(128,128,128,.25);border-radius:.6rem;padding:.75rem .9rem}
-        .arq .cifra .v{font-size:1.55rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+        .arq .cifra .v{font-size:1.35rem;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
         .arq .cifra .l{font-size:.78rem;color:rgb(107 114 128);margin-top:.2rem}
         .arq .barra{height:.5rem;border-radius:99px;background:rgba(128,128,128,.18);overflow:hidden;margin-top:.45rem}
         .arq .barra span{display:block;height:100%;background:var(--primary-500);border-radius:99px}
@@ -44,7 +46,9 @@
         .arq .tenue{color:rgb(107 114 128);font-size:.8rem}
         .arq .ok{color:#0D6E63;font-weight:600}
         .arq .alerta{color:#b45309;font-weight:600}
-        .arq .diagrama{width:100%;height:auto;color:inherit;margin-top:.5rem}
+        /* Tope de ancho: a todo lo ancho de un monitor grande, el texto del
+           esquema crecía con él y quedaba más grande que los títulos. */
+        .arq .diagrama{width:100%;max-width:860px;height:auto;color:inherit;margin:.5rem auto 0;display:block}
         .arq .diagrama text{fill:currentColor;font-family:inherit}
         .arq .diagrama .caja{fill:#fff;stroke:currentColor;stroke-opacity:.45;stroke-width:1.2}
         .dark .arq .diagrama .caja{fill:rgb(24 24 27)}
@@ -55,11 +59,30 @@
         .arq .diagrama .g{font-size:12px;font-weight:700;fill:var(--primary-600)}
         .arq .desplazable{overflow-x:auto}
         @media print{
-            .fi-sidebar,.fi-topbar,.fi-header-actions,.fi-page-header-actions{display:none!important}
+            /* La hoja es angosta y Filament pasa a su diseño de celular: con el menú
+               abierto, tiende una capa oscura encima de todo. Sin gráficos de fondo,
+               esa capa dejaba el PDF en blanco. */
+            .fi-sidebar,.fi-topbar,.fi-header-actions-ctn,.fi-sidebar-close-overlay{display:none!important}
             .fi-main-ctn,.fi-main{margin:0!important;padding:0!important;max-width:none!important}
-            .arq .fi-section{break-inside:avoid}
+            .arq .desplazable{overflow:visible}
+            .arq .diagrama{min-width:0!important}
+            .arq svg,.arq .cifra,.arq .sistema,.arq tr,.arq .porque,.arq h3{break-inside:avoid}
+            .arq h3{break-after:avoid}
         }
     </style>
+
+    {{-- En modo oscuro el texto es blanco y el navegador no imprime los fondos:
+         el PDF salía en blanco. Para imprimir, la página pasa a modo claro. --}}
+    <script>
+        (() => {
+            let oscuro = false;
+            addEventListener('beforeprint', () => {
+                oscuro = document.documentElement.classList.contains('dark');
+                document.documentElement.classList.remove('dark');
+            });
+            addEventListener('afterprint', () => { if (oscuro) document.documentElement.classList.add('dark'); });
+        })();
+    </script>
 
     <div class="arq grid gap-6">
 
@@ -129,7 +152,7 @@
 
                 <rect class="caja" x="20" y="135" width="180" height="60" rx="8"/>
                 <text class="t" x="110" y="160" text-anchor="middle">Dispositivos del lab</text>
-                <text class="s" x="110" y="178" text-anchor="middle">pantallas, gafas, sensores</text>
+                <text class="s" x="110" y="178" text-anchor="middle">pantallas, celulares, sensores</text>
 
                 <rect class="caja" x="240" y="60" width="160" height="110" rx="8"/>
                 <text class="t" x="320" y="90" text-anchor="middle">Cloudflare</text>
@@ -163,8 +186,9 @@
                 <text class="s" x="850" y="169" text-anchor="middle">aforo y capturas</text>
 
                 <rect class="caja" x="455" y="198" width="150" height="62" rx="8"/>
-                <text class="t" x="530" y="222" text-anchor="middle">PostgreSQL 18</text>
-                <text class="s" x="530" y="240" text-anchor="middle">datos, sesiones, caché · {{ $peso($base['tamano']) }}</text>
+                <text class="t" x="530" y="218" text-anchor="middle">PostgreSQL 18</text>
+                <text class="s" x="530" y="235" text-anchor="middle">datos, sesiones, caché</text>
+                <text class="s" x="530" y="250" text-anchor="middle">{{ $peso($base['tamano']) }}</text>
 
                 <rect class="caja" x="615" y="198" width="150" height="62" rx="8"/>
                 <text class="t" x="690" y="222" text-anchor="middle">Redis</text>
@@ -179,12 +203,13 @@
                 <text class="s" x="690" y="328" text-anchor="middle">respaldo diario de la base, 30 días guardados</text>
 
                 {{-- servicios externos --}}
-                <rect class="caja" x="20" y="235" width="380" height="130" rx="8"/>
+                <rect class="caja" x="20" y="235" width="380" height="150" rx="8"/>
                 <text class="t" x="210" y="260" text-anchor="middle">Servicios externos</text>
                 <text class="s" x="40" y="285">Postmark · el correo que sale del sistema</text>
                 <text class="s" x="40" y="305">Claude (Anthropic) · asistentes y guías con IA</text>
                 <text class="s" x="40" y="325">Google · carpeta de Drive e imágenes con IA</text>
                 <text class="s" x="40" y="345">Cloudflare Turnstile · formularios sin robots</text>
+                <text class="s" x="40" y="365">The Things Network · sensores LoRaWAN</text>
 
                 {{-- la red del laboratorio --}}
                 <text class="g" x="458" y="372">Red del laboratorio</text>
@@ -219,13 +244,17 @@
                 <div class="sistema"><b>Proyectos</b>De la solicitud al cierre: propuesta, tareas, documentos, conversación, costos y pagos.</div>
                 <div class="sistema"><b>Formación</b>Cursos, ediciones, inscripciones, evaluaciones, certificados y certifab.</div>
                 <div class="sistema"><b>Inventario y activos</b>Equipos, insumos, actas, compras, proveedores y Activo IA.</div>
-                <div class="sistema"><b>Mantenimiento</b>Planes preventivos, órdenes de trabajo y la pauta de revisión de cada equipo.</div>
+                <div class="sistema"><b>Mantenimiento</b>Planes preventivos, órdenes de trabajo, la pauta de revisión de cada equipo e informes en PDF (INV-118).</div>
                 <div class="sistema"><b>Personal</b>Jornadas, turnos, horas extras con su reporte de nómina, prácticas y practicantes.</div>
                 <div class="sistema"><b>Finanzas</b>Tarifas, cotizador, libro contable, pagos con QR, ventas e ingresos por proyecto.</div>
                 <div class="sistema"><b>Comunicaciones</b>Avisos por correo con plantillas, pantallas del laboratorio, parlante con voz y publicaciones.</div>
-                <div class="sistema"><b>Dispositivos</b>API para pantallas, gafas, sensores y credenciales; cámaras de aforo; impresora.</div>
+                <div class="sistema"><b>Pantallas de salones</b>Tinta electrónica con la agenda del día y QR para reservar, batería a la vista y firmware que se actualiza por wifi.</div>
+                <div class="sistema"><b>Sensores LoRaWAN</b>Llegan por The Things Network a un webhook; temperatura, humedad, CO₂ y más, en vivo con gráficas.</div>
+                <div class="sistema"><b>Dispositivos</b>API para gafas y credenciales, cámaras de aforo, e impresión y escaneo en la multifuncional.</div>
                 <div class="sistema"><b>Accesos y seguridad</b>Ingreso con código por correo y segundo factor, roles y permisos por sección, auditorías.</div>
-                <div class="sistema"><b>Informes</b>Tablero, informes de gestión, auditor y exportaciones.</div>
+                <div class="sistema"><b>Zonas de conocimiento</b>Presentaciones en vivo con QR, votos y muro (bootcamp, Science2Venture) y materiales internos del equipo.</div>
+                <div class="sistema"><b>Juegos</b>NEON SLOT: carreras multipantalla para 1 a 5 celulares, en ferias y visitas.</div>
+                <div class="sistema"><b>Informes</b>Tablero, informes de gestión, caracterización para el auditor (INV-200) y exportaciones.</div>
             </div>
         </x-filament::section>
 

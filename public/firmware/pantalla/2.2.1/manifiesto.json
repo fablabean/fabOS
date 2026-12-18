@@ -1,0 +1,34 @@
+{
+  "nombre": "Versión 3.1",
+  "fecha": "2026-12-14",
+  "estable": false,
+  "cambios": [
+    "Corrige la Versión 3: ya no muestra «Sin agenda» con el fabOS actual.",
+    "Mientras fabOS no se actualice, se conecta como la Versión 2 (al cambiar la agenda o cada 6 horas).",
+    "Cuando fabOS se actualice pasa sola a conectarse solo a las 6:00 a. m. o con «salir».",
+    "Muestra la batería si se le sueldan dos resistencias de 100 k a IO8.",
+    "Todavía sin probar en una pantalla real."
+  ],
+  "version": "2.2.1",
+  "chip": "ESP32-S3",
+  "md5": "d207b144a220d7bcf42653643f09876c",
+  "bytes": 1365856,
+  "partes": [
+    {
+      "archivo": "bootloader.bin",
+      "direccion": 0
+    },
+    {
+      "archivo": "particiones.bin",
+      "direccion": 32768
+    },
+    {
+      "archivo": "boot_app0.bin",
+      "direccion": 57344
+    },
+    {
+      "archivo": "programa.bin",
+      "direccion": 65536
+    }
+  ]
+}

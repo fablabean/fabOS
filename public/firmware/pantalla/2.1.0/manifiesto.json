@@ -1,0 +1,35 @@
+{
+  "nombre": "Versión 2",
+  "fecha": "2026-12-14",
+  "estable": false,
+  "cambios": [
+    "Se ve igual y hace lo mismo que la Versión 1. Lo nuevo es cómo se actualiza:",
+    "NUEVO: se actualiza desde fabOS por wifi, sin cable ni ir al salón.",
+    "NUEVO: si el programa nuevo no logra conectarse a fabOS, vuelve solo al anterior.",
+    "NUEVO: comprueba que la descarga llegó completa antes de instalarla.",
+    "NUEVO: no se actualiza con menos de 30 % de batería (servirá cuando la placa la mida).",
+    "Todavía sin probar en una pantalla real."
+  ],
+  "version": "2.1.0",
+  "chip": "ESP32-S3",
+  "md5": "4a98382669bc487797719c03cf9af51a",
+  "bytes": 1352576,
+  "partes": [
+    {
+      "archivo": "bootloader.bin",
+      "direccion": 0
+    },
+    {
+      "archivo": "particiones.bin",
+      "direccion": 32768
+    },
+    {
+      "archivo": "boot_app0.bin",
+      "direccion": 57344
+    },
+    {
+      "archivo": "programa.bin",
+      "direccion": 65536
+    }
+  ]
+}

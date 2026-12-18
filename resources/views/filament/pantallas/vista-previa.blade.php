@@ -7,6 +7,9 @@
     $despertar = $dibujo->despertarEn($pantalla, $momento);
     $mostrada = $pantalla->version_mostrada;
     $version = $dibujo->version($pantalla, $momento);
+    // Con la agenda del día, lo que toca ahora puede estar entre las imágenes que ya se llevó.
+    $conPlan = \App\Models\Iot\Pantalla::usaPlanDelDia($pantalla->firmware);
+    $loTiene = $conPlan ? in_array($version, $pantalla->plan_versiones ?? [], true) : $mostrada === $version;
 @endphp
 
 <div style="display:flex;gap:1.25rem;flex-wrap:wrap;align-items:flex-start">
@@ -21,13 +24,17 @@
             <p><strong>¿La pantalla ya lo muestra?</strong>
                 @if (! $pantalla->visto_at)
                     Todavía no se ha conectado.
-                @elseif ($mostrada === $version)
+                @elseif ($loTiene)
                     Sí.
                 @else
-                    Todavía no: lo mostrará la próxima vez que se actualice (o al pulsar su botón).
+                    Todavía no: lo mostrará {{ $conPlan ? 'a las 6:00 (o al pulsar su botón «salir»)' : 'la próxima vez que se actualice (o al pulsar su botón)' }}.
                 @endif
             </p>
-            <p><strong>Próxima actualización sola:</strong> en {{ \Carbon\CarbonInterval::seconds($despertar)->cascade()->locale('es')->forHumans(['parts' => 2]) }}, cuando cambie lo que muestra.</p>
+            @if ($conPlan)
+                <p><strong>Se conecta sola:</strong> a las 6:00. Lo que se agende después se ve al pulsar «salir».</p>
+            @else
+                <p><strong>Próxima actualización sola:</strong> en {{ \Carbon\CarbonInterval::seconds($despertar)->cascade()->locale('es')->forHumans(['parts' => 2]) }}, cuando cambie lo que muestra.</p>
+            @endif
         </div>
     @endunless
 </div>

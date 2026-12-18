@@ -280,6 +280,17 @@ return [
      */
     'pantallas' => [
         'correo_novedades' => env('PANTALLAS_CORREO_NOVEDADES'),
+        // El wifi que sale ya escrito al instalar una pantalla por USB.
+        'wifi_red' => env('PANTALLAS_WIFI_RED'),
+        'wifi_clave' => env('PANTALLAS_WIFI_CLAVE'),
+    ],
+
+    /*
+     * Sensores LoRaWAN por The Things Network (docs/IOT-TTN.md). La clave va en
+     * el webhook de TTN como encabezado «Authorization: Bearer <clave>».
+     */
+    'iot' => [
+        'ttn_clave' => env('TTN_WEBHOOK_CLAVE'),
     ],
 
     /*

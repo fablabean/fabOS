@@ -478,6 +478,44 @@ class PurchasingService
         });
     }
 
+    /**
+     * Cuenta si llegó todo o qué falta: a quien se eligió y, si no se eligió a nadie,
+     * a quien tramita las compras. Lo que se dice sale del estado real de las líneas,
+     * no de lo que se marcó.
+     */
+    public function avisarRecepcion(PurchaseRequest $solicitud, User $quien, ?User $aviso = null, ?string $memo = null): \App\Models\NotificationLog
+    {
+        $solicitud->load('items');
+        $faltan = $solicitud->items->filter(fn ($i) => $i->pendiente() > 0.0005);
+        $numero = fn (float $n) => rtrim(rtrim(number_format($n, 3, ',', '.'), '0'), ',');
+
+        $datos = [
+            'codigo'        => $solicitud->code,
+            'resultado'     => $faltan->isEmpty() ? 'llegó todo' : 'falta ' . ($faltan->count() === 1 ? 'un ítem' : $faltan->count() . ' ítems'),
+            'detalle'       => $faltan->isEmpty()
+                ? "Llegó todo lo de la compra {$solicitud->code}."
+                : "De la compra {$solicitud->code} todavía falta:\n" . $faltan->map(fn ($i) => '· ' . $numero($i->pendiente()) . ' ' . ($i->unit ?: 'unidad') . ' de ' . $i->description
+                    . ' (llegaron ' . $numero((float) $i->received_quantity) . ' de ' . $numero((float) $i->quantity) . ')')->implode("\n"),
+            'observaciones' => filled($memo) ? $memo : 'Ninguna',
+            'quien'         => $quien->name,
+        ];
+
+        if ($aviso) {
+            return $this->avisos->enviar('compra.recepcion', $aviso, $datos, $solicitud);
+        }
+
+        return $this->avisos->enviarSinCuenta(
+            'compra.recepcion',
+            \App\Support\ConfiguracionDeCompras::correo(),
+            \App\Support\ConfiguracionDeCompras::nombre(),
+            $datos,
+            $solicitud,
+            [],
+            [],
+            $this->aQuienResponder($solicitud, $quien),
+        );
+    }
+
     public function cancelar(PurchaseRequest $solicitud, string $motivo): PurchaseRequest
     {
         if ($solicitud->status === 'recibida') {

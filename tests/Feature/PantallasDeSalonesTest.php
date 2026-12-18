@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Resources\Pantallas\Pages\EditPantalla;
+use App\Filament\Resources\Pantallas\Pages\InstalarPantalla;
 use App\Filament\Resources\Pantallas\Pages\ListPantallas;
 use App\Models\Iot\ActividadDePantalla;
 use App\Models\Iot\LlegadaDePantalla;
@@ -12,6 +13,7 @@ use App\Models\User;
 use App\Services\Auth\TwoFactorService;
 use App\Services\Iot\DibujoDePantalla;
 use App\Services\Iot\ImportadorDeAgenda;
+use App\Services\Iot\PublicadorDeFirmware;
 use App\Support\FactoresDeSesion;
 use Database\Seeders\NotificationTemplateSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,6 +114,204 @@ class PantallasDeSalonesTest extends TestCase
 
         $png = $this->get('/api/iot/pantalla/imagen?formato=png', $auth)->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->assertStringStartsWith("\x89PNG", $png->getContent());
+    }
+
+    public function test_la_bateria_sale_en_la_pantalla_y_solo_redibuja_al_cambiar_de_nivel(): void
+    {
+        $p = $this->pantalla();
+        $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
+        $dibujo = app(DibujoDePantalla::class);
+
+        // Sin dato de batería no se dibuja nada de ella.
+        $this->assertNull($dibujo->bateria($p));
+        $sinDato = $dibujo->png($p);
+
+        $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=78&cargando=0', $auth)->json('version');
+        $this->assertSame(['nivel' => 78, 'cargando' => false, 'baja' => false], $dibujo->bateria($p->refresh()));
+        $this->assertNotSame($sinDato, $dibujo->png($p));
+
+        // Con el mismo porcentaje no hay que redibujar.
+        $this->getJson('/api/iot/pantalla/estado?bateria_pct=78&version=' . $version, $auth)
+            ->assertJsonPath('cambio', false);
+
+        // Al bajar de nivel se redibuja en esa misma consulta, no en la siguiente.
+        $version = $this->getJson('/api/iot/pantalla/estado?bateria_pct=77&version=' . $version, $auth)
+            ->assertJsonPath('cambio', true)
+            ->json('version');
+
+        // Conectarla también se ve.
+        $this->getJson('/api/iot/pantalla/estado?bateria_pct=77&cargando=1&version=' . $version, $auth)
+            ->assertJsonPath('cambio', true);
+    }
+
+    public function test_la_pagina_de_instalar_da_una_clave_nueva_solo_a_quien_puede_editar(): void
+    {
+        $p = $this->pantalla();
+        $vieja = $p->generarClave();
+
+        $this->superadmin();
+        $pagina = Livewire::test(InstalarPantalla::class, ['record' => $p->id])->assertOk();
+        $clave = $p->generarClave();
+        $pagina->call('claveNueva')->assertOk();
+        $this->assertNull(Pantalla::porClave($vieja));
+        $this->assertNull(Pantalla::porClave($clave), 'la página genera una clave distinta');
+
+        $this->actingAs(User::create(['name' => 'Sin rol', 'email' => 'x@lab.co', 'status' => 'activo']));
+        Livewire::test(InstalarPantalla::class, ['record' => $p->id])->assertForbidden();
+    }
+
+    public function test_se_actualiza_por_wifi_solo_cuando_se_pide_y_no_insiste_sin_fin(): void
+    {
+        $base = sys_get_temp_dir() . '/fw-' . uniqid();
+
+        foreach (['2.0.0', '2.1.0', '2.2.0'] as $v) {
+            mkdir("$base/$v", 0777, true);
+            file_put_contents("$base/$v/manifiesto.json", json_encode([
+                'version' => $v, 'nombre' => "Versión $v", 'fecha' => '2026-12-14',
+                'cambios' => ['Algo'], 'md5' => str_repeat('a', 32), 'bytes' => 1000,
+            ]));
+        }
+
+        config(['fabos.pantallas.firmware' => $base]);
+        $this->assertSame(['2.2.0', '2.1.0', '2.0.0'], array_keys(Pantalla::firmwaresPublicados()));
+        $this->assertSame('Versión 2.2.0 · 14/12/2026', Pantalla::nombreDeFirmware('2.2.0'));
+
+        $p = $this->pantalla();
+        $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
+        $estado = fn (string $version) => $this->getJson('/api/iot/pantalla/estado?firmware=' . $version, $auth)->assertOk();
+
+        // Sin pedirlo no se ofrece.
+        $estado('2.1.0')->assertJsonMissingPath('ota_version');
+
+        $p->refresh()->pedirFirmware('2.2.0');
+        $r = $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0')->assertJsonPath('ota_bytes', 1000);
+        // El firmware toma la primera «version» que encuentra: tiene que ser la de la imagen.
+        preg_match('/"version":"([^"]*)"/', $r->getContent(), $primera);
+        $this->assertSame($r->json('version'), $primera[1]);
+
+        // Tres intentos y no más.
+        $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0');
+        $estado('2.1.0')->assertJsonPath('ota_version', '2.2.0');
+        $estado('2.1.0')->assertJsonMissingPath('ota_version');
+        $this->assertTrue($p->refresh()->actualizacionFallo());
+
+        // Cuando ya la tiene, se olvida el pedido.
+        $p->pedirFirmware('2.2.0');
+        $estado('2.2.0')->assertJsonMissingPath('ota_version');
+        $this->assertNull($p->refresh()->firmware_objetivo);
+
+        // Un firmware anterior no sabe actualizarse solo.
+        $estado('2.0.0');
+        $this->assertFalse($p->refresh()->puedeRecibirFirmware());
+
+        // Desde el panel, quien puede editar.
+        $estado('2.1.0');
+        $this->superadmin();
+        Livewire::test(ListPantallas::class)->callTableAction('actualizar', $p->refresh(), ['version' => '2.2.0']);
+        $this->assertSame('2.2.0', $p->refresh()->firmware_objetivo);
+
+        // Y el botón de todas, que salta las que no saben actualizarse solas.
+        $vieja = $this->pantalla('410');
+        $vieja->forceFill(['firmware' => '2.0.0'])->save();
+        $p->forceFill(['firmware_objetivo' => null])->save();
+        Livewire::test(ListPantallas::class)->callAction('actualizarTodas', ['version' => '2.2.0']);
+        $this->assertSame('2.2.0', $p->refresh()->firmware_objetivo);
+        $this->assertNull($vieja->refresh()->firmware_objetivo);
+
+        // También se puede volver a una anterior.
+        $p->pedirFirmware('2.0.0');
+        $estado('2.1.0')->assertJsonPath('ota_version', '2.0.0');
+    }
+
+    public function test_una_version_subida_se_revisa_antes_de_publicarla(): void
+    {
+        $base = sys_get_temp_dir() . '/fw-' . uniqid();
+        mkdir("$base/2.1.0", 0777, true);
+        file_put_contents("$base/2.1.0/manifiesto.json", json_encode(['version' => '2.1.0', 'nombre' => 'Versión 2', 'fecha' => '2026-12-14', 'cambios' => []]));
+
+        foreach (['bootloader.bin', 'particiones.bin', 'boot_app0.bin'] as $archivo) {
+            file_put_contents("$base/2.1.0/$archivo", $archivo);
+        }
+
+        config(['fabos.pantallas.firmware' => $base]);
+        $autor = $this->superadmin();
+
+        $bin = fn (string $version, int $chip = 9, string $marcas = 'https://fablabean.com/firmware/pantalla/ vuelve la anterior') => "\xE9" . str_repeat("\0", 11) . chr($chip) . str_repeat("\0", 19)
+            . "\x32\x54\xCD\xAB" . str_repeat("\0", 40)
+            . "https://fablabean.com/api/iot/pantalla/estado?firmware=$version&motivo= $marcas";
+        $publicar = fn (string $programa) => app(PublicadorDeFirmware::class)->publicar($programa, 'Versión 3', "Uno\n\nDos", $autor);
+
+        foreach ([
+            'no es un programa' => 'hola',
+            'otro chip' => $bin('2.2.0', 5),
+            'sin actualización por wifi' => $bin('2.2.0', 9, ''),
+            'repetida' => $bin('2.1.0'),
+        ] as $caso => $programa) {
+            try {
+                $publicar($programa);
+                $this->fail("Debía rechazarse: $caso");
+            } catch (\RuntimeException) {
+                $this->assertSame(['2.1.0'], array_keys(Pantalla::firmwaresPublicados()), $caso);
+            }
+        }
+
+        $programa = $bin('2.2.0');
+        $this->assertSame('2.2.0', $publicar($programa));
+        $m = Pantalla::firmwaresPublicados()['2.2.0'];
+        $this->assertSame([md5($programa), strlen($programa), ['Uno', 'Dos']], [$m['md5'], $m['bytes'], $m['cambios']]);
+        $this->get('/firmware/pantalla/2.2.0/programa.bin')->assertOk();
+        $this->get('/firmware/pantalla/2.2.0/bootloader.bin')->assertOk();
+        $this->get('/firmware/pantalla/2.2.0/manifiesto.json')->assertNotFound();
+
+        Livewire::test(ListPantallas::class)->assertActionVisible('subirVersion');
+
+        // Una versión fallida se borra y lo que la esperaba queda anulado.
+        $pantalla = $this->pantalla();
+        $pantalla->pedirFirmware('2.2.0');
+        Livewire::test(ListPantallas::class)->callAction('borrarVersion', ['version' => '2.2.0'])->assertHasNoActionErrors();
+        $this->assertSame(['2.1.0'], array_keys(Pantalla::firmwaresPublicados()));
+        $this->assertNull($pantalla->refresh()->firmware_objetivo);
+        Livewire::test(ListPantallas::class)->assertActionHidden('borrarVersion');
+        $autor->syncRoles([Role::findOrCreate(User::ROL_ADMINISTRADOR, 'web')]);
+        $this->actingAs($autor->fresh());
+        $this->assertFalse(auth()->user()->hasRole(User::ROL_SUPERADMIN));
+    }
+
+    public function test_con_la_version_3_se_lleva_la_agenda_del_dia_y_no_vuelve_hasta_las_6(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-25 06:00', $this->tz));
+        $p = $this->pantalla();
+        $this->actividad($p, '10:00', 120);
+        $this->actividad($p, '14:00', 90, 'Robótica educativa');
+        $auth = ['Authorization' => 'Bearer ' . $p->generarClave()];
+        $dibujo = app(DibujoDePantalla::class);
+
+        $sincroniza = $dibujo->proximaSincronizacion();
+        $this->assertSame('2026-11-26 06:00', $sincroniza->copy()->timezone($this->tz)->format('Y-m-d H:i'));
+
+        $this->getJson('/api/iot/pantalla/estado?firmware=2.2.0&desfase_s=-40', $auth)->assertJsonPath('despertar_en', 86400);
+        $this->assertSame(-40, $p->refresh()->desfase_s);
+
+        $r = $this->get('/api/iot/pantalla/plan', $auth)->assertOk();
+        $paquete = $r->getContent();
+        $cab = unpack('a4marca/Vahora/Vsincroniza/Vn', $paquete);
+        $this->assertSame(['FOS1', $sincroniza->getTimestamp()], [$cab['marca'], $cab['sincroniza']]);
+        $horas = array_map(
+            fn ($t) => Carbon::createFromTimestamp($t, $this->tz)->format('H:i'),
+            array_values(unpack('V' . $cab['n'], substr($paquete, 16))),
+        );
+        // Ahora, las dos actividades (inicio y fin) y el cambio de día.
+        $this->assertSame(['06:00', '10:00', '12:00', '14:00', '15:30', '00:00'], $horas);
+        $this->assertSame(20 + $cab['n'] * (4 + 15000), strlen($paquete));
+        $this->assertSame(crc32(substr($paquete, 0, -4)), unpack('V', substr($paquete, -4))[1]);
+        // Cada cuadro es lo que se vería a esa hora.
+        $this->assertSame(
+            $dibujo->bits($p->refresh(), Carbon::parse('2026-11-25 10:00', $this->tz)),
+            substr($paquete, 16 + 4 * $cab['n'] + 15000, 15000),
+        );
+
+        $this->travelTo(Carbon::parse('2026-11-25 23:00', $this->tz));
+        $this->assertFalse($p->refresh()->sinSenal());
     }
 
     public function test_sin_agenda_duerme_seis_horas_y_una_apagada_no_entra(): void

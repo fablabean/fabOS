@@ -73,6 +73,17 @@ services:
     cloudflared:
         restart: unless-stopped
 
+    # NEON SLOT, el juego de carreras de /juegos. Sin puerto publicado: solo lo
+    # alcanza nginx (laravel.test) por la red interna, en /juegos/neon-slot/.
+    # Una sola copia: las salas viven en la memoria de este proceso.
+    neon-slot:
+        restart: unless-stopped
+        ports: !reset []
+        read_only: true
+        cap_drop: ['ALL']
+        security_opt: ['no-new-privileges:true']
+        mem_limit: 256m
+
     # Quien escucha a las cámaras.
     #
     # Cada cámara avisa por ONVIF cuando ve personas, y mientras dura el aviso

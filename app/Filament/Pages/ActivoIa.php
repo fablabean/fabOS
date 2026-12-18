@@ -714,7 +714,9 @@ class ActivoIa extends Page
         unset($this->historial);
         $this->olvidarMedicion();
 
-        Notification::make()->title('Foto guardada')->body('La próxima foto de «' . $registro->name . '» se reconocerá sola.')->success()->send();
+        Notification::make()->title('Foto guardada')->body(($r['objeto']['tapado'] ?? false) || ($r['objeto']['manual'] ?? false)
+            ? 'Se ve en la ficha de «' . $registro->name . '». Para que se reconozca sola, tómale una de cerca.'
+            : 'La próxima foto de «' . $registro->name . '» se reconocerá sola.')->success()->send();
     }
 
     /**
@@ -1145,9 +1147,7 @@ class ActivoIa extends Page
 
             // La foto queda con el insumo que ya existía, para reconocerlo la próxima vez.
             $claveDeFoto = $p['clase'] === 'reconocimiento' ? $clave : ($p['foto_clave'] ?? null);
-            if ($claveDeFoto) {
-                $acciones->guardarFotoDelNuevo($claveDeFoto, $insumo, $quien);
-            }
+            $acciones->guardarFotoDelNuevo($claveDeFoto, $insumo, $quien, $p['consulta_id']);
         } catch (AccionRechazada $e) {
             $this->propuestas[$clave]['error'] = $e->getMessage();
 
@@ -1345,10 +1345,10 @@ class ActivoIa extends Page
         $registro = $accion->registro;
 
         // Registrado desde una foto: la foto queda con él, para reconocerlo después.
-        if ($p['clase'] === 'registro' && filled($p['foto_clave'] ?? null) && $registro) {
-            $acciones->guardarFotoDelNuevo($p['foto_clave'], $registro, $quien);
+        if (in_array($p['clase'], ['registro', 'entrada'], true) && $registro) {
+            $acciones->guardarFotoDelNuevo($p['foto_clave'] ?? null, $registro, $quien, $p['consulta_id']);
             // Y las de otros ángulos del mismo objeto, si vino en varias fotos.
-            $this->guardarAngulos($this->propuestas[$p['foto_clave']] ?? [], $registro);
+            $this->guardarAngulos($this->propuestas[$p['foto_clave'] ?? ''] ?? [], $registro);
         }
 
         $this->propuestas[$clave]['estado'] = 'guardada';

@@ -50,6 +50,7 @@ class Buscadores
         'actividad',
         'alianzas.index',
         'alianzas.show',
+        'juegos.index',
         'preguntas.index',
         'preguntas.show',
         'practicas.index',
@@ -70,7 +71,7 @@ class Buscadores
         '/formacion/mi/', '/inscripcion/', '/encuesta/', '/asistencia/', '/actividad/*/listo',
         '/preinscripcion/*/gracias', '/practicas/*/gracias', '/alianzas/*/gracias', '/proyectos/',
         '/compras/', '/lotes/', '/calendario/', '/reservas/*/calendario.ics', '/e/', '/u/',
-        '/escanear', '/informes/', '/contenido', '/a/',
+        '/escanear', '/informes/', '/contenido', '/a/', '/juegos/qr/',
     ];
 
     /** Se deja entrar a lo de /proyectos/ solo al formulario de solicitud. */

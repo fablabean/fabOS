@@ -138,6 +138,48 @@ class BackofficeComprasTest extends TestCase
         $this->assertSame(5.0, (float) $insumo->fresh()->stock);
     }
 
+    private function compraDeDosLineas(User $u): array
+    {
+        $compras = app(PurchasingService::class);
+        $presupuesto = Budget::create(['name' => 'Insumos', 'year' => 2026, 'amount' => 5_000_000, 'status' => 'vigente']);
+        $carrito = $compras->abrirCarrito($u, $presupuesto);
+        $tornillos = $compras->agregar($carrito, 'Tornillos', 10, 1_000);
+        $cable = $compras->agregar($carrito, 'Cable USB', 2, 5_000);
+        $compras->enviar($carrito);
+
+        return [$compras->aprobar($carrito->refresh(), $u), $tornillos, $cable];
+    }
+
+    public function test_al_recibir_se_avisa_a_compras_si_llego_todo_o_que_falta(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $u = $this->conRol(User::ROL_ADMINISTRADOR);
+        [$solicitud, $tornillos, $cable] = $this->compraDeDosLineas($u);
+        $this->entra($u);
+
+        // Falta un ítem: el aviso lo dice y va a compras (Carolina), que es lo que hay sin elegir a nadie.
+        Livewire::test(ListPurchaseRequests::class)
+            ->callAction(TestAction::make('recibir')->table($solicitud), [
+                'llego' => 'falta', 'linea_' . $tornillos->id => 10, 'linea_' . $cable->id => 0, 'memo' => 'El cable viene la otra semana',
+            ])->assertHasNoActionErrors();
+
+        $this->assertSame('recibida_parcial', $solicitud->fresh()->status);
+        $aviso = \App\Models\NotificationLog::where('key', 'compra.recepcion')->sole();
+        $this->assertSame('enviado', $aviso->status);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PlantillaMail::class, fn ($m) => $m->hasTo('scpaguay@universidadean.edu.co')
+            && str_contains($m->asunto, 'falta un ítem')
+            && str_contains($m->cuerpo, 'Cable USB') && ! str_contains($m->cuerpo, 'Tornillos (llegaron'));
+
+        // Llegó lo que faltaba: a la persona que se elija.
+        $otra = User::create(['name' => 'Marta', 'email' => 'marta@lab.co', 'status' => 'activo']);
+        Livewire::test(ListPurchaseRequests::class)
+            ->callAction(TestAction::make('recibir')->table($solicitud->fresh()), ['llego' => 'todo', 'avisar_a' => $otra->id])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('recibida', $solicitud->fresh()->status);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\PlantillaMail::class, fn ($m) => $m->hasTo('marta@lab.co') && str_contains($m->asunto, 'llegó todo'));
+    }
+
     public function test_las_reglas_de_compras_quedan_documentadas(): void
     {
         $u = $this->conRol(User::ROL_ADMINISTRADOR);

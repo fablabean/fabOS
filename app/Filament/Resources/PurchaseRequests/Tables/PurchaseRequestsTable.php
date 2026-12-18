@@ -11,6 +11,7 @@ use App\Services\Purchasing\PurchasingService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
@@ -313,7 +314,11 @@ class PurchaseRequestsTable
             ->color('success')
             ->visible(fn (PurchaseRequest $r) => in_array($r->status, ['aprobada', 'en_compra', 'recibida_parcial'], true))
             ->schema(fn (PurchaseRequest $r) => [
+                Radio::make('llego')->label('¿Llegó todo?')
+                    ->options(['todo' => 'Sí, llegó todo lo pendiente', 'falta' => 'No, falta algo'])
+                    ->default('todo')->live(),
                 ...$r->items->map(fn ($linea) => TextInput::make('linea_' . $linea->id)
+                    ->visible(fn ($get) => $get('llego') === 'falta')
                     ->label($linea->description)
                     ->helperText(sprintf(
                         'Pendiente: %s de %s %s%s',
@@ -333,18 +338,32 @@ class PurchaseRequestsTable
                 Textarea::make('memo')
                     ->label('Observaciones de la recepción')
                     ->placeholder('Llegaron 6 de 10 rollos; el resto queda pendiente con el proveedor. O: se dictaron 3 de los 5 cursos.'),
+
+                Select::make('avisar_a')->label('Avisar a')
+                    ->options(fn () => User::query()->where('status', 'activo')->whereNotNull('email')->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->placeholder('Compras: ' . \App\Support\ConfiguracionDeCompras::nombre())
+                    ->helperText('Le llega un correo diciendo si llegó todo o qué falta. Sin elegir, le llega a compras.'),
             ])
             ->action(function (PurchaseRequest $r, array $data) {
                 $recibido = [];
 
+                $todo = ($data['llego'] ?? 'todo') === 'todo';
+
                 foreach ($r->items as $linea) {
-                    $recibido[$linea->id] = (float) ($data['linea_' . $linea->id] ?? 0);
+                    $recibido[$linea->id] = $todo ? $linea->pendiente() : (float) ($data['linea_' . $linea->id] ?? 0);
                 }
 
-                self::intentar(
-                    fn () => app(PurchasingService::class)->recibir($r, $recibido, auth()->user(), $data['memo'] ?? null),
-                    'Recepción registrada. Lo que repone insumos ya entró al inventario.',
-                );
+                $compras = app(PurchasingService::class);
+
+                self::intentar(function () use ($compras, $r, $recibido, $data) {
+                    $r = $compras->recibir($r, $recibido, auth()->user(), $data['memo'] ?? null);
+                    $aviso = $compras->avisarRecepcion($r, auth()->user(), filled($data['avisar_a'] ?? null) ? User::find($data['avisar_a']) : null, $data['memo'] ?? null);
+
+                    if ($aviso->status !== 'enviado') {
+                        Notification::make()->title('Se recibió, pero el aviso no salió')->body($aviso->reason ?? 'Revisa el correo de compras.')->warning()->persistent()->send();
+                    }
+                }, 'Recepción registrada. Lo que repone insumos ya entró al inventario, y se avisó.');
             });
     }
 

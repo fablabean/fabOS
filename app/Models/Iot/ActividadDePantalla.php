@@ -13,7 +13,7 @@ class ActividadDePantalla extends Model
 {
     protected $table = 'pantalla_actividades';
 
-    protected $fillable = ['pantalla_id', 'titulo', 'responsable', 'imagen_path', 'inicia_at', 'minutos', 'nota'];
+    protected $fillable = ['pantalla_id', 'titulo', 'responsable', 'responsable_id', 'imagen_path', 'inicia_at', 'minutos', 'nota'];
 
     protected function casts(): array
     {
@@ -23,6 +23,12 @@ class ActividadDePantalla extends Model
     public function pantalla(): BelongsTo
     {
         return $this->belongsTo(Pantalla::class);
+    }
+
+    /** La persona a cargo, con su cuenta: si la hay, su llegada se controla. */
+    public function persona(): BelongsTo
+    {
+        return $this->belongsTo(\App\Models\User::class, 'responsable_id');
     }
 
     public function llegadas(): HasMany

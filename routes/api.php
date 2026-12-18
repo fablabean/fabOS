@@ -38,9 +38,33 @@ Route::get('/iot/dispositivo/estado', [\App\Http\Controllers\Api\DispositivoCont
  * pantalla cuenta su batería, sabe si algo cambió y cuándo volver a despertar,
  * y baja la imagen ya dibujada. Se identifica con la clave del panel.
  */
+/*
+ * El webhook de The Things Network (docs/IOT-TTN.md): TTN manda cada dato de
+ * los sensores LoRaWAN, con la clave TTN_WEBHOOK_CLAVE en `Authorization`.
+ */
+Route::post('/iot/ttn/uplink', [\App\Http\Controllers\Api\TtnController::class, 'uplink'])
+    ->middleware('throttle:240,1')->name('api.iot.ttn');
+
+/*
+ * El puente del panel de LEDs (docs/PANEL-LED.md): pregunta qué mostrar y baja
+ * las imágenes. Se identifica con la clave que se genera en el panel.
+ */
+Route::prefix('iot/led')->name('api.led.')->middleware('throttle:30,1')->group(function () {
+    Route::get('/estado', [\App\Http\Controllers\Api\PanelLedController::class, 'estado'])->name('estado');
+    Route::get('/imagen/{elemento}', [\App\Http\Controllers\Api\PanelLedController::class, 'imagen'])->whereNumber('elemento')->name('imagen');
+    Route::post('/reporte', [\App\Http\Controllers\Api\PanelLedController::class, 'reporte'])->name('reporte');
+    Route::post('/medio', [\App\Http\Controllers\Api\PanelLedController::class, 'medio'])->name('medio');
+    Route::get('/subida', [\App\Http\Controllers\Api\PanelLedController::class, 'subida'])->name('subida');
+});
+
+// Las fotos seguidas de la vista en vivo: más seguidas que el resto, y solo mientras alguien mira.
+Route::post('iot/led/vista', [\App\Http\Controllers\Api\PanelLedController::class, 'vista'])
+    ->middleware('throttle:60,1')->name('api.led.vista');
+
 Route::prefix('iot/pantalla')->name('api.pantalla.')->middleware('throttle:30,1')->group(function () {
     Route::get('/estado', [\App\Http\Controllers\Api\PantallaController::class, 'estado'])->name('estado');
     Route::get('/imagen', [\App\Http\Controllers\Api\PantallaController::class, 'imagen'])->name('imagen');
+    Route::get('/plan', [\App\Http\Controllers\Api\PantallaController::class, 'plan'])->name('plan');
 });
 
 // Panal Rítmico: el catálogo de canciones para las gafas (apagado por defecto).

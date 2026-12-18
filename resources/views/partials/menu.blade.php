@@ -35,6 +35,7 @@
     <a href="{{ route('proyectos.solicitar') }}">Proyectos</a>
     <a href="{{ route('galeria.index') }}">Galería 3D</a>
     <a href="{{ route('alianzas.index') }}">Alianzas</a>
+    <a href="{{ route('juegos.index') }}">Juegos</a>
     <a href="{{ route('tienda.publica') }}">Tienda</a>
     <a href="{{ route('preguntas.index') }}">Preguntas</a>
 

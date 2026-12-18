@@ -57,6 +57,7 @@ class MapaDelSitio
             ['proyectos.solicitar', 'Solicitar un proyecto', 'Encarga al laboratorio el diseño o la fabricación de un proyecto.', 0.7],
             ['galeria.index', 'Galería 3D', 'Modelos 3D de lo que se fabrica en el laboratorio, para girarlos en el navegador y verlos en realidad aumentada.', 0.6],
             ['alianzas.index', 'Alianzas', 'Proyectos abiertos a aliados: empresas, instituciones y personas que aportan.', 0.6],
+            ['juegos.index', 'Juegos', 'Juegos del laboratorio para jugar con el celular, solo o con amigos.', 0.4],
             ['preguntas.index', 'Preguntas', 'Preguntas y respuestas sobre el laboratorio, sus máquinas y sus servicios.', 0.6],
             ['practicas.index', 'Prácticas', 'Convocatorias abiertas para hacer prácticas en el laboratorio.', 0.5],
             ['tienda.publica', 'Tienda', 'Materiales y servicios del laboratorio.', 0.5],

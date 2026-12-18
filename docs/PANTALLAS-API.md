@@ -1,6 +1,6 @@
 # API de las pantallas e-paper de los salones
 
-Para quien programa el firmware de los displays **ESP32 con tinta electrónica de 4,2" (400 × 300, blanco y negro)**. Cada pantalla está en un salón y muestra su agenda: el número del salón, la actividad, quién la dirige, la hora, una imagen si la hay y un **QR** que lleva a la página del salón (marcar llegada, reportar una novedad).
+Para quien programa el firmware de los displays **ESP32 con tinta electrónica de 4,2" (400 × 300, blanco y negro)**. Cada pantalla está en un salón y muestra su agenda: el número del salón, la actividad, quién la dirige, la hora, una imagen si la hay, el nivel de su batería y un **QR** que lleva a la página del salón (marcar llegada, reportar una novedad).
 
 **La pantalla no arma nada.** fabOS dibuja la imagen completa y la pantalla solo la descarga y la pinta. Así el firmware queda mínimo, la vista previa del panel es exactamente lo que se ve y cambiar el diseño no obliga a reprogramar ningún display.
 
@@ -14,6 +14,47 @@ Para ahorrar batería, la pantalla duerme casi todo el tiempo:
 4. **Vuelve a dormir** los segundos de `despertar_en`.
 
 `despertar_en` es la hora del próximo cambio de lo que se muestra (termina la actividad actual o empieza la siguiente), así la pantalla se actualiza sola justo cuando hace falta y no antes. Nunca es menos de 60 s ni más de 6 h: aunque no haya nada programado, la pantalla da señales de vida cada 6 horas y así se sabe su batería.
+
+## Versión 3: la agenda del día (desde firmware 2.2.1)
+
+El wifi solo se enciende a las **6:00**, al pulsar **«salir»** o al encenderla. En esa conexión llama `GET /estado` y luego `GET /plan`, y el resto del día cambia la imagen desde su memoria.
+
+`GET /plan` es binario, con enteros de 32 bits little-endian: `FOS1`, hora actual, próxima sincronización, `n`, `n` horas «desde», `n` imágenes de 15 000 bytes y el CRC32 de todo lo anterior.
+
+- Lo que se agende después de las 6:00 se ve al pulsar «salir» o al día siguiente.
+- Una actualización pedida puede tardar hasta 24 horas.
+- El reloj de la placa se puede correr unos minutos a lo largo del día; se ajusta en cada conexión y `/estado` recibe `desfase_s` para medirlo.
+- Si falla la conexión de las 6:00, reintenta 6:15, 6:30 y 7:00.
+- Con un servidor sin `/plan` (responde 404) trabaja como la Versión 2: `/imagen` y `despertar_en`. En cada conexión vuelve a probar `/plan`.
+- La 2.2.0 no tenía ese respaldo y se queda en «Sin agenda»: no instalarla.
+
+**Borrar una versión:** «Borrar versión» en la lista de pantallas (solo superadmin) quita las subidas desde el panel y anula las actualizaciones que la esperaban. Las compiladas en el repositorio no se borran ahí.
+
+**Batería:** dos resistencias de 100 k entre BAT (punto P5) y GND (P6), con el punto medio a **IO8**. Sin ellas no se informa nada. La placa no tiene señal de «cargando».
+
+## La batería en la pantalla
+
+Arriba a la derecha, bajo la fecha, sale una pila con su nivel. No hay que programar nada: basta con mandar `bateria_pct` (y `cargando`) en `/estado`.
+
+- Se muestra el **porcentaje exacto**; cada punto que cambia redibuja la pantalla.
+- Con menos de 20 % y sin estar conectada dice **CARGAR**; conectada, dice **Cargando**.
+- Si la pantalla nunca ha mandado `bateria_pct`, no se dibuja nada. **Solo con `bateria_mv` no basta.**
+- La tinta conserva la imagen sin energía: una pantalla apagada se queda mostrando el último nivel. Para saber si sigue viva está el panel.
+
+## Actualizar el programa por wifi
+
+Desde **Dispositivos IoT → Pantallas de salones**, «Actualizar por wifi» (una pantalla o las marcadas). La próxima vez que despierte, `/estado` le manda además `ota_version`, `ota_md5` y `ota_bytes`, y ella baja `/firmware/pantalla/<versión>/programa.bin`, comprueba el MD5 y se reinicia.
+
+- La versión nueva queda **a prueba** hasta que logra hablar con fabOS; si no, el cargador vuelve a la anterior.
+- Se ofrece como mucho **3 veces**; después la lista dice que falló (volver a pedirlo reinicia la cuenta).
+- No se ofrece con la batería baja.
+- Solo sirve desde la versión **2.1.0**. Las anteriores necesitan una instalación por USB.
+
+Al actualizar (o instalar por USB) se **elige la versión**, con su fecha y sus cambios. A una versión anterior a la 2.1.0 se puede volver, pero después solo se cambia con cable.
+
+**Subir una versión desde el panel** («Subir versión nueva», solo superadmin): se sube el `.ino.bin` compilado, con `FW_API` más alto. El número se lee del archivo y se rechaza lo que no pueda actualizarse por wifi. Se guarda en `storage`, así que el despliegue no la borra.
+
+Para publicar una versión desde el código: copiar el sketch, subir `FW_API`, escribir su `notas.json` (nombre, fecha, cambios), añadirlo al bucle de `herramientas/pantalla-epaper/compilar.sh`, compilar y desplegar `public/firmware/pantalla`. **Primero una sola pantalla.**
 
 ## Conexión
 
@@ -38,7 +79,7 @@ Todo lo que va en la dirección es **opcional**, pero conviene mandarlo siempre:
 
 | Parámetro | Qué es |
 |---|---|
-| `bateria_pct` | Batería de 0 a 100. Con esto el panel avisa cuál hay que cargar (menos de 20 %). |
+| `bateria_pct` | Batería de 0 a 100. Sale dibujada en la pantalla y en el panel, que avisa cuál hay que cargar (menos de 20 %). |
 | `bateria_mv` | Voltaje de la batería en milivoltios, por si el porcentaje no es confiable. |
 | `cargando` | `1` si está conectada a la corriente, `0` si no. |
 | `rssi` | Señal del wifi en dBm (por ejemplo `-61`). |

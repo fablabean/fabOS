@@ -1,0 +1,34 @@
+{
+  "nombre": "Versión 1 · estable",
+  "fecha": "2026-11-18",
+  "estable": true,
+  "cambios": [
+    "Qué hace: muestra la agenda del salón que le manda fabOS.",
+    "Ahorra batería: duerme y despierta cuando cambia la actividad o al pulsar su botón.",
+    "Wifi y clave: se ponen por cable USB o manteniendo «menu» 3 segundos.",
+    "Cambiar de programa: con cable, o subiendo el archivo en la propia pantalla (menu 3 s).",
+    "No se puede actualizar desde fabOS."
+  ],
+  "version": "2.0.0",
+  "chip": "ESP32-S3",
+  "md5": "8c8b03a9d834c09639d1d021b4564250",
+  "bytes": 1351120,
+  "partes": [
+    {
+      "archivo": "bootloader.bin",
+      "direccion": 0
+    },
+    {
+      "archivo": "particiones.bin",
+      "direccion": 32768
+    },
+    {
+      "archivo": "boot_app0.bin",
+      "direccion": 57344
+    },
+    {
+      "archivo": "programa.bin",
+      "direccion": 65536
+    }
+  ]
+}

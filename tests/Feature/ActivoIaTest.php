@@ -910,8 +910,10 @@ class ActivoIaTest extends TestCase
         // …pero si a la persona le importa, lo busca, y al confirmarlo su recorte no queda de ejemplo.
         $pagina->set("propuestas.{$tapado['clave']}.busqueda", 'Yellow')
             ->call('buscarEnInventario', $tapado['clave'])
-            ->call('esEste', $tapado['clave'], 'insumo:' . $amarilla->id)->assertSee('su foto no se guardó');
-        $this->assertSame(1, \App\Models\FotoDeInventario::where('registro_id', $amarilla->id)->count());
+            ->call('esEste', $tapado['clave'], 'insumo:' . $amarilla->id)->assertSee('no se usa para reconocerlo');
+        $deAmarilla = \App\Models\FotoDeInventario::where('registro_id', $amarilla->id);
+        $this->assertSame(1, (clone $deAmarilla)->where('respaldo', false)->count());
+        $this->assertSame([], (clone $deAmarilla)->where('respaldo', true)->sole()->huella);
         $this->assertSame('estaba casi tapado', AccionDeInventarioIa::sole()->despues['sin_foto']);
 
         // Y lo que la IA no vio se agrega a mano: se busca y se marca.
@@ -924,7 +926,10 @@ class ActivoIaTest extends TestCase
             ->call('esEste', $manual['clave'], 'insumo:' . $azul->id);
 
         $this->assertSame('vinculada', $pagina->get("propuestas.{$manual['clave']}.estado"));
-        $this->assertSame(0, \App\Models\FotoDeInventario::where('registro_id', $azul->id)->count(), 'Sin recorte, no deja foto.');
+        // Sin recorte propio: le queda la foto completa, solo para verla.
+        $deAzul = \App\Models\FotoDeInventario::where('registro_id', $azul->id)->sole();
+        $this->assertTrue($deAzul->respaldo);
+        $this->assertSame(ConsultaDeInventarioIa::sole()->foto_path, $deAzul->ruta);
     }
 
     /**
@@ -2532,5 +2537,124 @@ class ActivoIaTest extends TestCase
             $this->assertFalse($registro->fresh()->fotoDelPanel()['deActivoIa']);
             Livewire::test($lista)->assertSee('cambiada.jpg', false);
         }
+    }
+
+    public function test_lo_nuevo_se_guarda_con_su_foto_aunque_la_espera_haya_vencido(): void
+    {
+        $this->servidorDelFablab($this->huella(3));
+
+        $pagina = Livewire::test(ActivoIa::class)->set('foto', UploadedFile::fake()->image('x.jpg'))->call('enviar');
+        $clave = array_key_first($pagina->get('propuestas'));
+        $pagina->call('esNuevo', $clave);
+        $borrador = collect($pagina->get('propuestas'))->firstWhere('clase', 'registro');
+
+        \Illuminate\Support\Facades\Cache::flush();
+
+        $pagina->set("propuestas.{$borrador['clave']}.tipo", 'insumo')
+            ->set("propuestas.{$borrador['clave']}.datos", [
+                'nombre' => 'Acrílico negro', 'area_id' => $this->area->id, 'categoria_id' => null, 'ubicacion_id' => null,
+                'sku' => null, 'unidad' => 'unidad', 'cantidad' => 1, 'descripcion' => null,
+            ])
+            ->set("propuestas.{$borrador['clave']}.confirmo_distinto", true)
+            ->call('confirmar', $borrador['clave']);
+
+        $insumo = Supply::where('name', 'Acrílico negro')->sole();
+        $foto = $insumo->fotosDeInventario()->sole();
+        $this->assertTrue($foto->respaldo);
+        $this->assertSame(ConsultaDeInventarioIa::sole()->foto_path, $foto->ruta);
+        $this->assertNotNull($insumo->fotoDelPanel());
+    }
+
+    public function test_la_foto_de_respaldo_no_le_quita_el_puesto_a_una_buena(): void
+    {
+        $insumo = Supply::create(['name' => 'Negra', 'unit' => 'unidad', 'stock' => 1, 'photo_path' => 'insumos/buena.jpg']);
+        $this->travel(1)->minutes();
+        Storage::disk('local')->put('activo-ia/2026-11/repisa.jpg', 'x');
+        $insumo->fotosDeInventario()->create(['ruta' => 'activo-ia/2026-11/repisa.jpg', 'huella' => [], 'respaldo' => true]);
+
+        $this->assertStringContainsString('buena.jpg', $insumo->fresh()->fotoDelPanel()['url']);
+
+        $insumo->update(['photo_path' => null]);
+        $this->assertStringContainsString('repisa.jpg', $insumo->fresh()->fotoDelPanel()['url']);
+
+        $this->travel(1)->minutes();
+        Storage::disk('local')->put('activo-ia/2026-11/cerca.jpg', 'x');
+        $insumo->fotosDeInventario()->create(['ruta' => 'activo-ia/2026-11/cerca.jpg', 'huella' => [0.1]]);
+        $this->assertStringContainsString('cerca.jpg', $insumo->fresh()->fotoDelPanel()['url']);
+    }
+
+    public function test_la_migracion_le_pone_su_foto_a_lo_ya_registrado_sin_ninguna(): void
+    {
+        $migracion = require database_path('migrations/2026_11_30_180000_foto_de_respaldo_de_inventario.php');
+        $migracion->down();
+
+        Storage::disk('local')->put('activo-ia/2026-11/repisa.jpg', 'x');
+        $nuevo = fn (string $n) => Supply::create(['name' => $n, 'unit' => 'unidad', 'stock' => 1]);
+        [$sin, $con, $aMano, $quitada, $perdida] = [$nuevo('Sin foto'), $nuevo('Con foto'), $nuevo('A mano'), $nuevo('Quitada'), $nuevo('Archivo perdido')];
+
+        $accion = function (Supply $s, string $cual, string $ruta = 'activo-ia/2026-11/repisa.jpg') {
+            $c = ConsultaDeInventarioIa::create(['user_id' => $this->jefa->id, 'conversacion' => (string) \Illuminate\Support\Str::uuid(), 'foto_path' => $ruta]);
+            AccionDeInventarioIa::create(['consulta_id' => $c->id, 'user_id' => $this->jefa->id, 'accion' => $cual,
+                'registro_type' => Supply::class, 'registro_id' => $s->id, 'despues' => ['fotos' => 1, 'sin_foto' => null], 'propuesta' => [], 'corregidos' => []]);
+        };
+        $accion($sin, 'crear_insumo');
+        $accion($sin, 'entrada_insumo');
+        $accion($con, 'crear_insumo');
+        $accion($quitada, 'vincular_foto');
+        $accion($perdida, 'crear_insumo', 'activo-ia/2026-11/no-esta.jpg');
+        $con->fotosDeInventario()->create(['ruta' => 'activo-ia/2026-11/propia.jpg', 'huella' => [0.1]]);
+
+        $borrado = $nuevo('Fusionado');
+        $accion($borrado, 'crear_insumo');
+        $borrado->delete();
+
+        $migracion->up();
+
+        $this->assertSame(0, \App\Models\FotoDeInventario::where('registro_id', $borrado->id)->count());
+        $this->assertTrue($sin->fotosDeInventario()->sole()->respaldo);
+        $this->assertStringContainsString('repisa.jpg', $sin->fresh()->fotoDelPanel()['url']);
+        $this->assertFalse($con->fotosDeInventario()->sole()->respaldo);
+        foreach ([$aMano, $quitada, $perdida] as $s) {
+            $this->assertSame(0, $s->fotosDeInventario()->count(), $s->name);
+        }
+    }
+
+    public function test_en_la_lista_se_filtra_lo_que_no_tiene_foto_y_se_le_pone(): void
+    {
+        foreach ([
+            [\App\Filament\Resources\Supplies\Pages\ListSupplies::class, Supply::class, ['unit' => 'unidad', 'stock' => 1]],
+            [\App\Filament\Resources\Assets\Pages\ListAssets::class, Asset::class, ['kind' => 'fijo', 'area_id' => $this->area->id, 'status' => 'operativo']],
+        ] as [$lista, $clase, $datos]) {
+            $sin = $clase::create($datos + ['name' => 'Sin foto']);
+            $con = $clase::create($datos + ['name' => 'Con foto', 'photo_path' => 'x.jpg']);
+
+            Livewire::test($lista)
+                ->filterTable('foto_de_inventario', 'sin')
+                ->assertCanSeeTableRecords([$sin])->assertCanNotSeeTableRecords([$con])
+                ->callTableAction('ponerFoto', $sin, ['foto' => UploadedFile::fake()->image('nueva.jpg', 900, 700)])
+                ->assertHasNoTableActionErrors();
+
+            Livewire::test($lista)->assertTableActionHidden('ponerFoto', $con);
+            $this->assertNotNull($sin->fresh()->fotoDelPanel());
+            $this->assertNull($sin->fresh()->photo_path, 'No se publica.');
+            Livewire::test($lista)->filterTable('foto_de_inventario', 'respaldo')
+                ->assertCanSeeTableRecords([$sin])->assertCanNotSeeTableRecords([$con]);
+        }
+    }
+
+    public function test_la_revision_dice_por_que_no_hay_foto(): void
+    {
+        Storage::fake('public');
+        Supply::create(['name' => 'Tapabocas', 'unit' => 'unidad', 'stock' => 1]);
+        Supply::create(['name' => 'Rota', 'unit' => 'unidad', 'stock' => 1, 'photo_path' => 'tienda/no.jpg']);
+
+        $this->artisan('inventario:revisar-fotos')
+            ->expectsOutputToContain('2 en total, 2 por revisar')
+            ->assertSuccessful();
+
+        \Illuminate\Support\Facades\Artisan::call('inventario:revisar-fotos');
+        $salida = \Illuminate\Support\Facades\Artisan::output();
+        $this->assertStringContainsString('Nunca pasó por Activo IA', $salida);
+        $this->assertStringContainsString('La foto de la ficha ya no está', $salida);
     }
 }

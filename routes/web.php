@@ -67,6 +67,7 @@ Route::get('/zonas/{zona}/{modulo}', [\App\Http\Controllers\ZonaController::clas
 
 // Cara publica: no exige sesion (§3, portal publico).
 Route::get('/', [PublicSiteController::class, 'home'])->name('publico.home');
+Route::get('/ahora/clima', [PublicSiteController::class, 'clima'])->name('publico.clima');
 
 // Lo que leen los buscadores y los asistentes de IA antes que nada (§20).
 Route::get('/robots.txt', [\App\Http\Controllers\BuscadoresController::class, 'robots'])->name('buscadores.robots');
@@ -369,6 +370,17 @@ Route::get('/panel/galeria-3d/codigos-qr', [Galeria3dPanelController::class, 'co
  * en la puerta que guarda datos y manda correo, como las demas. Por codigo
  * de proyecto en la direccion: PRY-2026-0058 se dice en voz alta.
  */
+/*
+ * Juegos (/juegos): cada uno corre en su propio contenedor y nginx lo sirve
+ * bajo /juegos/{slug}/ (docs/JUEGOS.md). Aquí solo la portada y el QR que el
+ * lobby de un juego pide para invitar a otro celular a su sala.
+ */
+Route::get('/juegos', [\App\Http\Controllers\JuegosController::class, 'index'])->name('juegos.index');
+Route::get('/juegos/qr/{juego}/{sala}', [\App\Http\Controllers\JuegosController::class, 'qrDeSala'])
+    ->where(['juego' => '[a-z0-9-]+', 'sala' => '[A-Z]{4}'])
+    ->middleware('throttle:120,1')
+    ->name('juegos.qr');
+
 Route::get('/alianzas', [AlianzaController::class, 'index'])->name('alianzas.index');
 Route::get('/alianzas/{project:code}', [AlianzaController::class, 'show'])->name('alianzas.show');
 Route::post('/alianzas/{project:code}', [AlianzaController::class, 'store'])
@@ -687,6 +699,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/enlaces/{shortLink}/codigo', [EnlaceCortoController::class, 'descargar'])
         ->name('enlaces.codigo');
 
+    // El plano de un piso, en boceto o tal cual, para ubicar las pantallas.
+    Route::get('/pisos/{piso}/plano-{version}.webp', \App\Http\Controllers\PlanoController::class)
+        ->whereNumber('piso')->whereIn('version', ['boceto', 'foto'])->name('pisos.plano');
+
+    // La foto del panel de LEDs para su vista en vivo (sin caché).
+    Route::get('/paneles-led/{panel}/vista.png', [\App\Http\Controllers\Api\PanelLedController::class, 'foto'])
+        ->whereNumber('panel')->name('paneles-led.foto');
+
     // Hoja de etiquetas QR para imprimir (§7).
     Route::get('/etiquetas', [LabelController::class, 'index'])->name('etiquetas');
 
@@ -860,3 +880,13 @@ Route::get('/preguntas/{question:slug}', [PreguntaController::class, 'show'])->n
 if (config('panal-ritmico.activo')) {
     require __DIR__ . '/panal-ritmico.php';
 }
+
+// Las versiones de firmware subidas desde el panel: misma dirección que las
+// compiladas (que están en public/ y las sirve el servidor web sin llegar aquí).
+Route::get('/firmware/pantalla/{version}/{archivo}', function (string $version, string $archivo) {
+    $carpeta = \App\Models\Iot\Pantalla::carpetaDeFirmware($version);
+
+    abort_unless($carpeta && is_file("$carpeta/$archivo"), 404);
+
+    return response()->file("$carpeta/$archivo", ['Content-Type' => 'application/octet-stream']);
+})->where(['version' => '\d+(\.\d+)+', 'archivo' => '(programa|bootloader|particiones|boot_app0)\.bin']);

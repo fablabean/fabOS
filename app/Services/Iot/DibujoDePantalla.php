@@ -27,13 +27,88 @@ class DibujoDePantalla
     public const ALTO = 300;
 
     /** Sube cuando cambia el diseño: todas las pantallas se redibujan. */
-    private const DISENO = 1;
+    private const DISENO = 4;
+
+    /**
+     * La batería se muestra de 10 en 10: cada cambio obliga a redibujar, y
+     * redibujar es justo lo que la gasta.
+     */
+    private const PASO_DE_BATERIA = 1;
 
     private GdImage $img;
 
     private int $negro;
 
     private int $blanco;
+
+    /** Las imágenes que caben de una vez en la memoria de la pantalla (15 000 bytes cada una). */
+    public const MAX_CUADROS = 40;
+
+    /** La próxima hora en que la pantalla vuelve a encender el wifi. */
+    public function proximaSincronizacion(?Carbon $momento = null): Carbon
+    {
+        $local = ($momento ?? now())->copy()->timezone(config('fabos.lab.timezone'));
+        $hora = $local->copy()->setTime(Pantalla::HORA_DE_SINCRONIZAR, 0);
+
+        // Con un minuto de margen: si despierta apenas antes, no repite enseguida.
+        return ($hora->gt($local->copy()->addMinute()) ? $hora : $hora->addDay())->utc();
+    }
+
+    /**
+     * Lo que irá mostrando desde ahora hasta la próxima sincronización, sin
+     * volver a conectarse: un cuadro cada vez que cambia algo (empieza o
+     * termina una actividad, o cambia el día).
+     *
+     * @return list<array{desde:Carbon,version:string}>
+     */
+    public function cuadrosDelDia(Pantalla $pantalla, ?Carbon $momento = null): array
+    {
+        $momento = ($momento ?? now())->copy();
+        $hasta = $this->proximaSincronizacion($momento);
+        $medianoche = $momento->copy()->timezone(config('fabos.lab.timezone'))->addDay()->startOfDay();
+
+        $instantes = collect([$momento, $medianoche]);
+
+        $pantalla->actividades()
+            ->whereBetween('inicia_at', [$momento->copy()->subDay()->utc(), $hasta])
+            ->get()
+            ->each(fn (ActividadDePantalla $a) => $instantes->push($a->inicia_at->copy(), $a->terminaAt()));
+
+        $cuadros = [];
+
+        foreach ($instantes->filter(fn (Carbon $t) => $t->gte($momento) && $t->lt($hasta))->sortBy->getTimestamp() as $t) {
+            $version = $this->version($pantalla, $t);
+
+            if ($cuadros === [] || end($cuadros)['version'] !== $version) {
+                $cuadros[] = ['desde' => $t->copy(), 'version' => $version];
+            }
+        }
+
+        return array_slice($cuadros, 0, self::MAX_CUADROS);
+    }
+
+    /**
+     * Todo lo del día en una sola descarga (enteros de 32 bits, little-endian):
+     * «FOS1», hora actual, próxima sincronización, n, n horas «desde», las n
+     * imágenes de 15 000 bytes y el CRC32 de todo lo anterior.
+     *
+     * @param  list<array{desde:Carbon,version:string}>  $cuadros
+     */
+    public function paquete(Pantalla $pantalla, array $cuadros, ?Carbon $momento = null): string
+    {
+        $momento = ($momento ?? now())->copy();
+        $salida = 'FOS1' . pack('V3', $momento->getTimestamp(), $this->proximaSincronizacion($momento)->getTimestamp(), count($cuadros));
+
+        foreach ($cuadros as $c) {
+            $salida .= pack('V', $c['desde']->getTimestamp());
+        }
+
+        foreach ($cuadros as $c) {
+            $salida .= $this->bits($pantalla, $c['desde']);
+        }
+
+        return $salida . pack('V', crc32($salida));
+    }
 
     /**
      * Lo que va en la pantalla en ese momento, sin dibujar todavía.
@@ -67,6 +142,25 @@ class DibujoDePantalla
     }
 
     /**
+     * Lo que se dibuja de la batería; `null` si la pantalla no la ha contado.
+     * Se muestra el porcentaje exacto; cada cambio de un punto redibuja la pantalla.
+     *
+     * @return ?array{nivel:int,cargando:bool,baja:bool}
+     */
+    public function bateria(Pantalla $pantalla): ?array
+    {
+        if ($pantalla->bateria_pct === null) {
+            return null;
+        }
+
+        return [
+            'nivel' => intdiv((int) $pantalla->bateria_pct, self::PASO_DE_BATERIA) * self::PASO_DE_BATERIA,
+            'cargando' => (bool) $pantalla->cargando,
+            'baja' => $pantalla->bateriaBaja(),
+        ];
+    }
+
+    /**
      * La huella de lo que se mostraría: si no cambió, la pantalla no se
      * redibuja (redibujar es lo que más batería gasta).
      */
@@ -80,6 +174,7 @@ class DibujoDePantalla
             self::DISENO, $pantalla->salon, $pantalla->codigo, $c['etiqueta'], $c['fecha']->toDateString(),
             $m?->only(['id', 'titulo', 'responsable', 'imagen_path', 'minutos']), $m?->inicia_at?->toIso8601String(),
             $d?->only(['id', 'titulo']), $d?->inicia_at?->toIso8601String(),
+            $this->bateria($pantalla),
         ])), 0, 16);
     }
 
@@ -152,9 +247,14 @@ class DibujoDePantalla
 
         // Encabezado: el salón y la fecha, en negativo.
         imagefilledrectangle($this->img, 0, 0, self::ANCHO - 1, 43, $this->negro);
-        $this->texto('SALÓN ' . mb_strtoupper($pantalla->salon), 12, 31, 20, true, $this->blanco, 250);
         $fecha = str_replace('.', '', $c['fecha']->locale('es')->isoFormat('ddd D MMM'));
-        $this->texto($fecha, self::ANCHO - 12 - $this->ancho($fecha, 13, false), 29, 13, false, $this->blanco);
+        $bateria = $this->bateria($pantalla);
+        // Con batería, la fecha sube y le deja el renglón de abajo.
+        $this->texto($fecha, self::ANCHO - 12 - $this->ancho($fecha, 13, false), $bateria ? 20 : 29, 13, false, $this->blanco);
+
+        // El nombre del salón llega hasta donde empiece la batería.
+        $anchoSalon = $bateria ? min(250, $this->pintarBateria($bateria) - 22) : 250;
+        $this->texto('SALÓN ' . mb_strtoupper($pantalla->salon), 12, 31, 20, true, $this->blanco, $anchoSalon);
 
         // El QR, a la derecha: lleva a la página del salón.
         $this->qr($pantalla->urlPublica(), 264, 50, 132);
@@ -186,7 +286,10 @@ class DibujoDePantalla
                 $y += 22;
             }
 
-            $this->texto($m->horario() . ' · ' . $m->duracion(), $x, $y, 16, true, $this->negro);
+            // Con duraciones largas la letra se achica: encima del QR, el QR no se lee.
+            $hora = $m->horario() . ' · ' . $m->duracion();
+            for ($tamano = 16; $tamano > 11 && $this->ancho($hora, $tamano, true) > $anchoTexto - 10; $tamano--);
+            $this->texto($hora, $x, $y, $tamano, true, $this->negro, $anchoTexto - 10);
             $y += 10;
 
             if ($m->imagen_path && ($alto = 262 - $y) >= 36) {
@@ -206,6 +309,40 @@ class DibujoDePantalla
         $this->texto($this->cortar($pie, 12, false, self::ANCHO - 24), 12, 290, 12, false, $this->negro);
 
         $this->binarizar();
+    }
+
+    /**
+     * La pila y su nivel, en la esquina del encabezado (blanco sobre negro).
+     *
+     * @param  array{nivel:int,cargando:bool,baja:bool}  $b
+     * @return int  dónde empieza, de izquierda a derecha
+     */
+    private function pintarBateria(array $b): int
+    {
+        $x = self::ANCHO - 40;
+        $y = 27;
+
+        // El cuerpo, el borne y, dentro, tanto relleno como carga quede.
+        imagerectangle($this->img, $x, $y, $x + 24, $y + 11, $this->blanco);
+        imagefilledrectangle($this->img, $x + 25, $y + 3, $x + 27, $y + 8, $this->blanco);
+
+        if ($b['nivel'] > 0) {
+            $largo = (int) round(21 * $b['nivel'] / 100);
+            imagefilledrectangle($this->img, $x + 2, $y + 2, $x + 1 + $largo, $y + 9, $this->blanco);
+        }
+
+        $texto = $b['nivel'] . ' %';
+
+        if ($b['cargando']) {
+            $texto = 'Cargando ' . $texto;
+        } elseif ($b['baja']) {
+            $texto = 'CARGAR ' . $texto;
+        }
+
+        $desde = $x - 6 - $this->ancho($texto, 10, $b['baja']);
+        $this->texto($texto, $desde, $y + 11, 10, $b['baja'], $this->blanco);
+
+        return $desde;
     }
 
     /**

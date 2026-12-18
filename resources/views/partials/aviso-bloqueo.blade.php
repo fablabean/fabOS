@@ -28,14 +28,16 @@
            box-sizing el botón medía más que la ventana y salía una barra de
            desplazamiento, y el h2 heredaba la letra gris de los títulos. */
         .bq-modal,.bq-modal *{box-sizing:border-box}
-        .bq-modal{overflow:auto;max-height:calc(100vh - 2rem)}
+        /* Solo de arriba abajo: el latido del ícono asomaba de lado y sacaba
+           una barra horizontal cada segundo y medio. */
+        .bq-modal{overflow-y:auto;overflow-x:hidden;max-height:calc(100vh - 2rem)}
         .bq-modal form{margin:0;padding:0}
         .bq-modal h2#bq-titulo{color:#fff;font-family:system-ui,"Segoe UI",Arial,sans-serif;font-weight:700;
                                text-transform:none;letter-spacing:-.01em;font-size:1.3rem;margin:0}
         .bq-modal::backdrop{background:rgba(15,15,15,.6);backdrop-filter:blur(3px)}
         .bq-modal .bq-cabeza{background:#B91C1C;color:#fff;padding:1.4rem 1.5rem 1.2rem;text-align:center}
         .bq-modal.bq-viene .bq-cabeza{background:#B45309}
-        .bq-modal .bq-icono{font-size:2.6rem;line-height:1;display:block;margin-bottom:.4rem;animation:bq-latido 1.4s ease-in-out infinite}
+        .bq-modal .bq-icono{font-size:2.6rem;line-height:1;display:inline-block;margin-bottom:.4rem;animation:bq-latido 1.4s ease-in-out infinite}
         .bq-modal h2{margin:0;font-size:1.3rem;letter-spacing:-.01em}
         .bq-modal .bq-cuerpo{padding:1.3rem 1.5rem 1.5rem}
         .bq-modal .bq-motivo{font-size:1.05rem;margin:0 0 .8rem;white-space:pre-line}

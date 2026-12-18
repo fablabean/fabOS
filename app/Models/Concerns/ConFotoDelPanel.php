@@ -34,7 +34,7 @@ trait ConFotoDelPanel
             : null;
 
         // De la más reciente a la más vieja; las que perdieron su archivo se saltan.
-        foreach ($this->fotosDeInventario as $foto) {
+        foreach ($this->fotosDeInventario->where('respaldo', false) as $foto) {
             if ($deFicha && ! $this->esMasNuevaQueLaFicha($foto->created_at)) {
                 return $deFicha;
             }
@@ -44,7 +44,26 @@ trait ConFotoDelPanel
             }
         }
 
-        return $deFicha;
+        if ($deFicha) {
+            return $deFicha;
+        }
+
+        // Solo si no hay ninguna clara: la de respaldo (tapado, o la foto
+        // completa de la repisa) no le quita el puesto a una buena.
+        foreach ($this->fotosDeInventario->where('respaldo', true) as $foto) {
+            if ($enlace = $foto->enlace()) {
+                return ['url' => url($enlace), 'deActivoIa' => true];
+            }
+        }
+
+        return null;
+    }
+
+    /** Con foto de ficha o de reconocimiento. La de respaldo no cuenta: se puede mejorar. */
+    public function tieneFotoClara(): bool
+    {
+        return filled($this->photo_path)
+            || $this->fotosDeInventario->where('respaldo', false)->contains(fn ($f) => $f->enlace() !== null);
     }
 
     private function esMasNuevaQueLaFicha(?Carbon $tomada): bool
