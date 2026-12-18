@@ -46,7 +46,7 @@
         #panal-editar::backdrop{background:rgba(0,0,0,.55)}
         #panal-confirmar{background:var(--surface);color:var(--ink);border:1px solid var(--rule);border-radius:10px;padding:1.2rem;width:min(26rem,92vw);box-sizing:border-box}
         #panal-confirmar::backdrop{background:rgba(0,0,0,.55)}
-        #panal-confirmar h2{margin:0 0 .5rem;font-size:1.1rem}
+        #panal-confirmar h2{margin:0 0 .6rem;font-size:1.1rem;color:var(--ink)}
         #panal-confirmar p{margin:0 0 1.1rem;white-space:pre-line;color:var(--ink);line-height:1.5}
         #panal-confirmar .panal-acciones{justify-content:flex-end}
         #panal-confirmar.es-peligro #conf-ok{background:var(--bad);border-color:var(--bad);color:#fff}
