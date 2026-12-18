@@ -213,7 +213,19 @@
                     <span class="help" style="margin:0">{{ $cambia->isEmpty() ? 'Todavía no cambia ningún objeto' : 'Cambia: ' . $cambia->join(', ', ' y ') }}</span>
                 </div>
                 <span class="panal-estado {{ $estado[1] }}">{{ $estado[0] }}</span>
-                <a href="#tema-{{ $tema->id }}" class="boton" data-abrir-tema="{{ $tema->id }}">Abrir escenario →</a>
+                <div class="panal-acciones" style="margin:0">
+                    <form method="POST" action="{{ route('panal.temas.visibilidad', $tema->id) }}">
+                        @csrf
+                        <input type="hidden" name="desde" value="lista">
+                        <button type="submit" class="secundario" title="{{ $tema->oculto ? 'Vuelve a aparecer en el juego' : 'Deja de aparecer en el juego, sin borrarlo' }}">{{ $tema->oculto ? '👁 Mostrar' : '🙈 Ocultar' }}</button>
+                    </form>
+                    <form method="POST" action="{{ route('panal.temas.destroy', $tema->id) }}"
+                          data-confirmar="Los modelos no se borran, solo este escenario." data-confirmar-titulo="¿Borrar el escenario «{{ $tema->nombre }}»?" data-confirmar-ok="Borrar escenario" data-peligro>
+                        @csrf @method('DELETE')
+                        <button type="submit" class="secundario peligro" title="Borrar el escenario">🗑 Borrar</button>
+                    </form>
+                    <a href="#tema-{{ $tema->id }}" class="boton" data-abrir-tema="{{ $tema->id }}">Abrir escenario →</a>
+                </div>
             </div>
         @empty
             <p class="help" style="margin:0">Todavía no hay escenarios. Crea uno arriba.</p>

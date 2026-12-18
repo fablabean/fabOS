@@ -423,7 +423,10 @@ class PanalModelosController extends Controller
     {
         $tema->update(['oculto' => ! $tema->oculto]);
 
-        return redirect()->to(route('panal.index') . '#tema-' . $tema->id)
+        // Desde la lista se queda en la lista; desde el editor, en el editor.
+        $destino = $request->input('desde') === 'lista' ? '#temas' : '#tema-' . $tema->id;
+
+        return redirect()->to(route('panal.index') . $destino)
             ->with('status', $tema->oculto ? '«' . $tema->nombre . '» ya no aparece en el juego.' : '«' . $tema->nombre . '» vuelve a aparecer en el juego.');
     }
 

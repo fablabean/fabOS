@@ -233,4 +233,25 @@ class PanalModelosTest extends TestCase
             ->assertSee('Tema de prueba')
             ->assertSee('Abeja de vida');
     }
+
+    public function test_la_lista_de_escenarios_oculta_y_borra_sin_abrirlos(): void
+    {
+        $ana = $this->admin();
+        $this->actingAs($ana)->post('/panal-ritmico/temas', ['nombre' => 'Fútbol']);
+        $tema = PanalTema::firstOrFail();
+
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Ocultar')
+            ->assertSee(route('panal.temas.visibilidad', $tema->id), false);
+
+        $this->actingAs($ana)->post('/panal-ritmico/temas/' . $tema->id . '/visibilidad', ['desde' => 'lista'])
+            ->assertRedirect(route('panal.index') . '#temas');
+        $this->assertTrue($tema->fresh()->oculto);
+
+        // Desde el editor sigue volviendo al editor.
+        $this->actingAs($ana)->post('/panal-ritmico/temas/' . $tema->id . '/visibilidad')
+            ->assertRedirect(route('panal.index') . '#tema-' . $tema->id);
+
+        $this->actingAs($ana)->delete('/panal-ritmico/temas/' . $tema->id)->assertRedirect();
+        $this->assertNull($tema->fresh());
+    }
 }
