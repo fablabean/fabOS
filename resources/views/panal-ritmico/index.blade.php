@@ -49,7 +49,8 @@
         #panal-confirmar h2{margin:0 0 .6rem;font-size:1.1rem;color:var(--ink)}
         #panal-confirmar p{margin:0 0 1.1rem;white-space:pre-line;color:var(--ink);line-height:1.5}
         #panal-confirmar .panal-acciones{justify-content:flex-end}
-        #panal-confirmar.es-peligro #conf-ok{background:var(--bad);border-color:var(--bad);color:#fff}
+        #panal-confirmar.es-peligro #conf-ok{background:#E02B20;border-color:#E02B20;color:#fff;font-weight:600}
+        #panal-confirmar.es-peligro #conf-ok:hover{background:#F04438;border-color:#F04438}
         #panal-editar .panal-acciones{justify-content:flex-end}
         #ed-res{display:flex;flex-direction:column;gap:.3rem;max-height:14rem;overflow:auto}
         .panal-secciones{display:flex;gap:.6rem;flex-wrap:wrap;margin:0 0 1rem}
