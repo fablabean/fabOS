@@ -84,6 +84,8 @@
         .tema-item-datos{flex:1;min-width:14rem;display:flex;flex-direction:column}
         a.boton{display:inline-block;padding:.55rem 1.1rem;border-radius:4px;background:var(--accent);color:var(--surface);text-decoration:none;font-weight:600;font-size:.95rem;white-space:nowrap}
         a.boton:hover{filter:brightness(1.08)}
+        /* Todo botón que borra (su formulario pide confirmación «peligro») se pone rojo al pasar el ratón. */
+        form[data-peligro] button:hover,button.peligro:hover{background:#E02B20;border-color:#E02B20;color:#fff;filter:none}
         /* Lista de escenarios: ocultar, borrar y abrir en una misma fila, todos de la misma altura. */
         .tema-item .panal-acciones{align-items:center;flex-wrap:nowrap}
         .tema-item .panal-acciones form{margin:0}
