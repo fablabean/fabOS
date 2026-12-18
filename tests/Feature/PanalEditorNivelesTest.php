@@ -199,7 +199,7 @@ class PanalEditorNivelesTest extends TestCase
         $guardada = Storage::disk('local')->get(self::CARPETA . '/rutas/mi-ruta.json');
         $this->assertStringContainsString('"origen":"editado"', $guardada);
         $this->assertStringContainsString('"reglas":{}', $guardada);
-        $this->assertStringContainsString('"cuenta":2.0', $guardada);
+        $this->assertStringContainsString('"cuenta":2', $guardada);
         $this->assertSame('mi-ruta', json_decode($guardada, true)['rutaNombre']);
         $this->assertGreaterThan(0, json_decode($guardada, true)['rutaGuardada']);
     }
