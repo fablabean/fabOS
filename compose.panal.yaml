@@ -10,7 +10,8 @@
 # (compose.panal-gpu.yaml, -amd, -intel...). Sin tarjeta compatible funciona con el CPU,
 # más lento (por canción, unos minutos).
 #
-# Incluye también `panal-worker`, que procesa la cola sin intervención.
+# Incluye también `panal-convertidor` (modelos 3D → .glb con Blender, sin tarjeta gráfica) y
+# `panal-worker`, que procesa la cola sin intervención.
 #
 # No publica puertos: solo la red interna de Docker lo ve. FabOS le habla en
 # http://panal-procesador:8000, con el token PANAL_PROCESADOR_TOKEN.
@@ -36,6 +37,32 @@ services:
         networks:
             - sail
 
+    # El convertidor de modelos 3D: Blender sin pantalla. Recibe FBX, OBJ, .blend, STL, DAE, PLY,
+    # glTF, USD o un .zip y devuelve un .glb para el juego (ver panal-convertidor/LEEME.md).
+    # No usa tarjeta gráfica ni internet: vive en una red interna a la que solo se asoma
+    # `panal-worker`, y lleva límites de memoria y de procesos porque abre archivos de terceros.
+    panal-convertidor:
+        image: 'fabos-panal-convertidor:bpy4.5'
+        build:
+            context: './panal-convertidor'
+        restart: unless-stopped
+        environment:
+            # el mismo token del procesador, salvo que se ponga uno propio
+            PANAL_TOKEN: '${PANAL_CONVERTIDOR_TOKEN:-${PANAL_PROCESADOR_TOKEN}}'
+            PANAL_MAX_MB: '${PANAL_CONVERTIDOR_MAX_MB:-100}'
+            PANAL_TIEMPO: '${PANAL_CONVERTIDOR_TIEMPO:-150}'
+            PANAL_MAX_DESCOMPRIMIDO_MB: '400'
+        mem_limit: 4g
+        pids_limit: 256
+        cap_drop:
+            - ALL
+        security_opt:
+            - 'no-new-privileges:true'
+        tmpfs:
+            - '/tmp:size=1g'
+        networks:
+            - panal-interna
+
     # El trabajador de Panal Rítmico: toma de la cola las canciones que se suben
     # y se las manda al procesador. Sin él las canciones se quedan «En cola» sin
     # dar ningún error. Arranca solo con `up -d` y se reinicia si falla o si se
@@ -55,6 +82,7 @@ services:
             - '.:/var/www/html'
         networks:
             - sail
+            - panal-interna
         depends_on:
             - pgsql
             - redis
@@ -66,3 +94,9 @@ services:
 volumes:
     panal-datos:
         driver: local
+
+networks:
+    # Sin salida a internet (`internal`): el convertidor solo habla con panal-worker.
+    panal-interna:
+        driver: bridge
+        internal: true

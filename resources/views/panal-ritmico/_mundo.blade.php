@@ -1,23 +1,29 @@
 {{--
-    Sección «Modelos del mundo»: los .glb que reemplazan a los objetos de la pista (pestaña
-    «Modelos») y los temas que los agrupan (pestaña «Temas»). La vista previa usa
+    Sección «Modelos del mundo»: los modelos 3D que reemplazan a los objetos de la pista (pestaña
+    «Modelos»; .glb, o FBX/OBJ/.blend… que el servidor convierte a .glb) y los temas que los agrupan (pestaña «Temas»). La vista previa usa
     <model-viewer>, que se carga solo cuando se abre esta sección (ver el script de index).
 --}}
 <div id="tab-modelos" role="tabpanel" aria-labelledby="pestana-modelos" hidden>
     <div class="panel">
         <h2 style="margin-top:0">Subir un modelo</h2>
         <p class="help">
-            Un archivo <strong>.glb</strong> (glTF binario) con todo dentro: texturas PNG o JPG y sin compresión Draco.
-            Máximo {{ $modelosMaxMb }} MB y {{ number_format($modelosMaxTri, 0, ',', '.') }} triángulos: el objeto se repite muchas veces en la pista y el Quest lo nota.
+            Sube un <strong>.glb</strong> (glTF binario) o un modelo en otro formato:
+            {{ collect($modelosFormatos)->map(fn ($e) => '.' . $e)->join(', ') }}.
+            Los que no son .glb se <strong>convierten solos en el servidor</strong> (tarda un minuto) y se reducen si pasan de
+            {{ number_format($modelosMaxTri, 0, ',', '.') }} triángulos. El .glb final pesa como máximo {{ $modelosMaxMb }} MB: el objeto se repite muchas veces en la pista y el Quest lo nota.
             No importa su tamaño ni su posición: el juego lo ajusta al tamaño del objeto que reemplaza.
         </p>
         <label class="panal-zona" id="mod-zona" for="mod-archivo">
-            <strong>Arrastra aquí un modelo .glb</strong> o pulsa para elegirlo
-            <div class="help" style="margin:.3rem 0 0">En Blender: Archivo → Exportar → glTF 2.0, formato «glTF Binary (.glb)».</div>
-            <input id="mod-archivo" type="file" accept=".glb,model/gltf-binary">
+            <strong>Arrastra aquí un modelo</strong> (.glb, .fbx, .obj, .blend, .zip…) o pulsa para elegirlo
+            <div class="help" style="margin:.3rem 0 0">
+                Si el modelo tiene texturas, súbelo en un <strong>.zip</strong> junto con ellas (y con su .mtl si es .obj).
+                Un .glb exportado desde Blender (Archivo → Exportar → glTF 2.0, «glTF Binary») se sube tal cual y queda listo al instante.
+            </div>
+            <input id="mod-archivo" type="file" accept="{{ '.glb,model/gltf-binary,' . collect($modelosFormatos)->map(fn ($e) => '.' . $e)->join(',') }}">
         </label>
         <div class="mod-elegido" id="mod-elegido" hidden>
             <model-viewer id="mod-previa" camera-controls auto-rotate shadow-intensity="0.6" alt="Vista previa del modelo elegido"></model-viewer>
+            <div id="mod-sin-previa" class="mod-sin-previa" hidden>Sin vista previa: se verá cuando termine la conversión.</div>
             <div class="campos">
                 <label>Nombre <input id="mod-nombre" maxlength="120" placeholder="Ej.: Balón de fútbol"></label>
                 <span class="help" id="mod-info"></span>
@@ -32,28 +38,61 @@
         <div id="mod-ok" class="msg" style="display:none" role="status"></div>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="mod-lista" data-url-estado="{{ route('panal.modelos.estado') }}"
+         data-pendientes="{{ $modelos->filter(fn ($m) => $m->pendiente())->pluck('estado', 'id')->toJson() }}">
         <h2 style="margin-top:0">Modelos <small class="help">{{ $modelos->count() }}</small></h2>
         @if ($modelos->isEmpty())
             <p class="help" style="margin:0">Todavía no hay modelos. Sube el primero arriba.</p>
         @else
             <div class="mod-rejilla">
                 @foreach ($modelos as $m)
-                    <div class="mod-tarjeta">
-                        <model-viewer data-src="{{ route('panal.modelos.archivo', ['modelo' => $m->id, 'v' => substr($m->huella, 0, 8)]) }}"
-                                      camera-controls auto-rotate loading="lazy" alt="{{ $m->nombre }}"></model-viewer>
+                    <div class="mod-tarjeta" data-modelo="{{ $m->id }}">
+                        @if ($m->listo())
+                            <model-viewer data-src="{{ route('panal.modelos.archivo', ['modelo' => $m->id, 'v' => substr($m->huella, 0, 8)]) }}"
+                                          camera-controls auto-rotate loading="lazy" alt="{{ $m->nombre }}"></model-viewer>
+                        @else
+                            <div class="mod-estado mod-estado-{{ $m->estado }}" role="status">
+                                @if ($m->estado === \App\Models\PanalModelo::ERROR)
+                                    <span aria-hidden="true">⚠</span> No se pudo convertir
+                                @elseif ($m->estado === \App\Models\PanalModelo::CONVIRTIENDO)
+                                    <span class="mod-giro" aria-hidden="true"></span> Convirtiendo a .glb…
+                                @else
+                                    <span class="mod-giro" aria-hidden="true"></span> En cola para convertir
+                                @endif
+                            </div>
+                        @endif
                         <strong>{{ $m->nombre }}</strong>
                         <span class="help" style="margin:0">
-                            {{ number_format($m->triangulos, 0, ',', '.') }} triángulos · {{ $m->tamanoLegible() }}
+                            @if ($m->listo())
+                                {{ number_format($m->triangulos, 0, ',', '.') }} triángulos · {{ $m->tamanoLegible() }}
+                            @else
+                                {{ $m->archivo_nombre }}
+                            @endif
+                            @if ($m->convertido() && $m->listo()) · convertido de .{{ $m->formato_origen }} @endif
                             @if ($m->user) · {{ $m->user->name }} @endif
                         </span>
-                        <span>
-                            @if ($m->usos_count > 0)
-                                <span class="mod-etiqueta" style="color:var(--ok);border-color:var(--ok)">En {{ $m->usos_count }} {{ $m->usos_count === 1 ? 'objeto' : 'objetos' }} de temas</span>
-                            @else
-                                <span class="mod-etiqueta">Sin usar</span>
-                            @endif
-                        </span>
+                        @if ($m->estado === \App\Models\PanalModelo::ERROR)
+                            <div class="msg error" role="alert" style="margin:0">{{ $m->motivo }}</div>
+                        @endif
+                        @if ($m->listo() && $m->listaDeAvisos() !== [])
+                            <details class="mod-avisos" open>
+                                <summary>Revisa esto ({{ count($m->listaDeAvisos()) }})</summary>
+                                <ul>
+                                    @foreach ($m->listaDeAvisos() as $aviso)
+                                        <li>{{ $aviso }}</li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        @endif
+                        @if ($m->listo())
+                            <span>
+                                @if ($m->usos_count > 0)
+                                    <span class="mod-etiqueta" style="color:var(--ok);border-color:var(--ok)">En {{ $m->usos_count }} {{ $m->usos_count === 1 ? 'objeto' : 'objetos' }} de temas</span>
+                                @else
+                                    <span class="mod-etiqueta">Sin usar</span>
+                                @endif
+                            </span>
+                        @endif
                         <details>
                             <summary>Renombrar</summary>
                             <form method="POST" action="{{ route('panal.modelos.renombrar', $m->id) }}">
@@ -63,6 +102,12 @@
                             </form>
                         </details>
                         <div class="panal-acciones">
+                            @if ($m->estado === \App\Models\PanalModelo::ERROR && filled($m->ruta_original))
+                                <form method="POST" action="{{ route('panal.modelos.reintentar', $m->id) }}">
+                                    @csrf
+                                    <button type="submit">↻ Reintentar</button>
+                                </form>
+                            @endif
                             <form method="POST" action="{{ route('panal.modelos.destroy', $m->id) }}"
                                   onsubmit="return confirm(@js('¿Borrar el modelo «' . $m->nombre . '»? No se puede deshacer.'))">
                                 @csrf @method('DELETE')
@@ -107,7 +152,7 @@
             <input name="nombre" maxlength="80" required placeholder="Nombre del tema nuevo (ej.: Fútbol)" aria-label="Nombre del tema nuevo">
             <button type="submit">＋ Crear tema</button>
         </form>
-        @if ($modelos->isEmpty())
+        @if ($modelosListos->isEmpty())
             <p class="help" style="margin:.6rem 0 0">Para armar un tema, primero <a href="#modelos" data-ir="modelos">sube algún modelo</a>.</p>
         @endif
     </div>
@@ -168,7 +213,7 @@
                             </div>
                             <select name="{{ $campo }}[modelo]" data-campo="modelo" aria-label="Modelo para {{ $etiqueta }}">
                                 <option value="">De siempre</option>
-                                @foreach ($modelos as $m)
+                                @foreach ($modelosListos as $m)
                                     <option value="{{ $m->id }}" data-url="{{ route('panal.modelos.archivo', ['modelo' => $m->id, 'v' => substr($m->huella, 0, 8)]) }}"
                                             @selected($o && $o->panal_modelo_id === $m->id)>{{ $m->nombre }}</option>
                                 @endforeach

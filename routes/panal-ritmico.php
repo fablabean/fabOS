@@ -19,6 +19,10 @@ Route::middleware(['auth', SoloAdministradoresPanal::class])->prefix('panal-ritm
     // Van antes que las rutas de canciones para que «modelos» y «temas» no se tomen por el id de una canción.
     Route::post('/modelos', [PanalModelosController::class, 'store'])
         ->middleware('throttle:30,60')->name('modelos.store');
+    // Qué modelos siguen convirtiéndose (FBX, OBJ, .blend… → .glb); la página lo consulta sola.
+    Route::get('/modelos/estado', [PanalModelosController::class, 'estado'])->name('modelos.estado');
+    Route::post('/modelos/{modelo}/reintentar', [PanalModelosController::class, 'reintentar'])
+        ->whereNumber('modelo')->middleware('throttle:20,60')->name('modelos.reintentar');
     Route::get('/modelos/{modelo}/archivo', [PanalModelosController::class, 'archivo'])
         ->whereNumber('modelo')->name('modelos.archivo');
     Route::patch('/modelos/{modelo}', [PanalModelosController::class, 'renombrar'])

@@ -115,7 +115,7 @@ class PanalModelosTest extends TestCase
         $ana = $this->admin();
 
         $this->subir($ana, 'esto no es un modelo', 'falso.glb')->assertJsonValidationErrors('archivo');
-        $this->subir($ana, $this->glb(), 'modelo.fbx')->assertJsonValidationErrors('archivo');
+        $this->subir($ana, $this->glb(), 'modelo.xyz')->assertJsonValidationErrors('archivo');
         // Demasiados triángulos.
         config(['panal-ritmico.modelos_max_triangulos' => 100]);
         $this->subir($ana, $this->glb(101))->assertJsonValidationErrors(['archivo' => 'triángulos']);

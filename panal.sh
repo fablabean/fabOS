@@ -231,6 +231,9 @@ encender() {
     else
         verde "El procesador para esta tarjeta ya está construido ($IMAGEN)."
     fi
+    # El convertidor de modelos 3D no depende de la tarjeta: Docker lo reconstruye solo si cambió.
+    azul "Preparando el convertidor de modelos 3D (la primera vez tarda unos minutos)..."
+    docker compose build panal-convertidor || { error "Falló la construcción del convertidor de modelos."; exit 1; }
     azul "Encendiendo fabOS y el Panal Rítmico..."
     docker compose up -d || { error "docker compose up falló."; exit 1; }
     echo

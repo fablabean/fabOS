@@ -47,4 +47,12 @@ return [
     // Límites pensados para el Quest: un objeto de la pista se repite muchas veces en pantalla.
     'modelos_max_kb' => 10240, // 10 MB
     'modelos_max_triangulos' => 20000, // el mismo límite que aplica el juego (TemaPista.maxTriangulos)
+
+    // Otros formatos 3D: se convierten a .glb con el contenedor panal-convertidor (Blender).
+    // Un .zip lleva el modelo con sus texturas (y el .mtl o .bin que necesite).
+    'modelos_formatos_conversion' => ['fbx', 'obj', 'blend', 'stl', 'dae', 'ply', 'gltf', 'usd', 'usdz', 'zip'],
+    'modelos_origen_max_kb' => 102400, // 100 MB del archivo original (php.ini deja 100M y nginx 96m)
+    'modelos_max_textura' => 2048,     // las texturas más grandes se reducen a este lado (px)
+    'convertidor_url' => env('PANAL_CONVERTIDOR_URL', 'http://panal-convertidor:8000'),
+    'convertidor_token' => env('PANAL_CONVERTIDOR_TOKEN') ?: env('PANAL_PROCESADOR_TOKEN'),
 ];

@@ -28,16 +28,22 @@ class PanalRitmicoController extends Controller
 {
     public function index(Request $request)
     {
+        $modelos = PanalModelo::with('user')->withCount('usos')->latest()->get();
+
         return view('panal-ritmico.index', [
             'canciones' => $this->todas(),
             'formatos'  => config('panal-ritmico.formatos'),
             'maxMb'     => intdiv(config('panal-ritmico.max_kb'), 1024),
             // Sección «Modelos del mundo» (ver PanalModelosController).
-            'modelos'   => PanalModelo::with('user')->withCount('usos')->latest()->get(),
+            'modelos'   => $modelos,
+            // Solo los que ya tienen su .glb pueden ponerse en un tema.
+            'modelosListos' => $modelos->filter(fn (PanalModelo $m) => $m->listo())->values(),
             'temas'     => PanalTema::with('objetos.modelo')->orderBy('nombre')->get(),
             'roles'     => PanalTema::ROLES,
             'modelosMaxMb'  => intdiv((int) config('panal-ritmico.modelos_max_kb'), 1024),
             'modelosMaxTri' => (int) config('panal-ritmico.modelos_max_triangulos'),
+            'modelosOrigenMaxMb' => intdiv((int) config('panal-ritmico.modelos_origen_max_kb'), 1024),
+            'modelosFormatos' => (array) config('panal-ritmico.modelos_formatos_conversion'),
         ]);
     }
 

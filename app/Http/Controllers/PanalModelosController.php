@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\ConvertirModeloPanal;
 use App\Models\PanalModelo;
 use App\Models\PanalTema;
 use App\Models\PanalTemaModelo;
 use App\Services\PanalRitmico\ModeloInvalidoException;
 use App\Services\PanalRitmico\ValidadorGlb;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -15,7 +17,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Panal Rítmico, sección «Modelos del mundo»: los .glb que reemplazan a los objetos de
+ * Panal Rítmico, sección «Modelos del mundo»: los modelos 3D (.glb, o FBX/OBJ/.blend… que se
+ * convierten a .glb) que reemplazan a los objetos de
  * la pista y los temas que los agrupan. Va en la misma página que las canciones
  * (PanalRitmicoController@index) y con el mismo acceso (solo administradores).
  */
@@ -23,23 +26,40 @@ class PanalModelosController extends Controller
 {
     // ---------------------------------------------------------------- modelos
 
-    /** Sube un .glb. Responde JSON (la página lo sube con fetch para mostrar el avance). */
+    /**
+     * Sube un modelo. Responde JSON (la página lo sube con fetch para mostrar el avance).
+     *
+     * Un .glb se revisa y queda listo al instante. Cualquier otro formato (FBX, OBJ, .blend, .zip…)
+     * se guarda tal cual y un trabajo lo convierte a .glb con el convertidor (ConvertirModeloPanal).
+     */
     public function store(Request $request, ValidadorGlb $validador)
     {
         $maxKb = (int) config('panal-ritmico.modelos_max_kb');
+        $maxOrigenKb = (int) config('panal-ritmico.modelos_origen_max_kb');
 
         $request->validate([
-            'archivo' => ['required', 'file', 'max:' . $maxKb],
+            'archivo' => ['required', 'file', 'max:' . $maxOrigenKb],
             'nombre'  => ['nullable', 'string', 'max:120'],
         ], [
-            'archivo.required' => 'Elige un archivo .glb.',
-            'archivo.max'      => 'El modelo pesa demasiado (máximo ' . intdiv($maxKb, 1024) . ' MB).',
-            'archivo.uploaded' => 'El modelo no se pudo subir (¿pesa más de ' . intdiv($maxKb, 1024) . ' MB?).',
+            'archivo.required' => 'Elige un archivo de modelo (.glb, .fbx, .obj, .blend…).',
+            'archivo.max'      => 'El archivo pesa demasiado (máximo ' . intdiv($maxOrigenKb, 1024) . ' MB).',
+            'archivo.uploaded' => 'El archivo no se pudo subir (¿pesa más de ' . intdiv($maxOrigenKb, 1024) . ' MB?).',
         ]);
 
         $archivo = $request->file('archivo');
-        if (strtolower($archivo->getClientOriginalExtension()) !== 'glb') {
-            throw ValidationException::withMessages(['archivo' => 'Solo se aceptan modelos .glb (glTF binario).']);
+        $ext = strtolower($archivo->getClientOriginalExtension());
+        $convertibles = (array) config('panal-ritmico.modelos_formatos_conversion');
+
+        if ($ext !== 'glb' && ! in_array($ext, $convertibles, true)) {
+            throw ValidationException::withMessages(['archivo' => 'Formato no admitido (' . ($ext !== '' ? '.' . $ext : 'sin extensión') . '). Sube un .glb o uno de estos: ' . collect($convertibles)->map(fn ($e) => '.' . $e)->join(', ') . '.']);
+        }
+
+        if ($ext !== 'glb') {
+            return $this->subirParaConvertir($request, $archivo, $ext);
+        }
+
+        if ($archivo->getSize() > $maxKb * 1024) {
+            throw ValidationException::withMessages(['archivo' => 'El modelo pesa demasiado (máximo ' . intdiv($maxKb, 1024) . ' MB).']);
         }
 
         $bytes = (string) file_get_contents($archivo->getRealPath());
@@ -50,10 +70,7 @@ class PanalModelosController extends Controller
             throw ValidationException::withMessages(['archivo' => $e->getMessage()]);
         }
 
-        $nombre = trim((string) $request->input('nombre'));
-        if ($nombre === '') {
-            $nombre = Str::limit(trim(str_replace(['_', '-'], ' ', pathinfo($archivo->getClientOriginalName(), PATHINFO_FILENAME))), 120, '') ?: 'Modelo';
-        }
+        $nombre = $this->nombreDe($request, $archivo);
 
         $ruta = config('panal-ritmico.carpeta') . '/modelos/' . Str::uuid() . '.glb';
         Storage::disk(config('panal-ritmico.disco'))->put($ruta, $bytes);
@@ -61,7 +78,9 @@ class PanalModelosController extends Controller
         $modelo = PanalModelo::create([
             'user_id'        => $request->user()->id,
             'nombre'         => $nombre,
+            'estado'         => PanalModelo::LISTO,
             'archivo_nombre' => Str::limit($archivo->getClientOriginalName(), 250, ''),
+            'formato_origen' => 'glb',
             'ruta'           => $ruta,
             'tamano_bytes'   => strlen($bytes),
             'triangulos'     => $resumen['triangulos'],
@@ -74,11 +93,75 @@ class PanalModelosController extends Controller
         ], 201);
     }
 
+    /** FBX, OBJ, .blend, .zip…: se guarda el original y se encola su conversión a .glb. */
+    private function subirParaConvertir(Request $request, UploadedFile $archivo, string $ext)
+    {
+        $nombre = $this->nombreDe($request, $archivo);
+        $carpeta = config('panal-ritmico.carpeta') . '/modelos/originales';
+        $guardado = Storage::disk(config('panal-ritmico.disco'))
+            ->putFileAs($carpeta, $archivo, Str::uuid() . '.' . $ext);
+
+        $modelo = PanalModelo::create([
+            'user_id'        => $request->user()->id,
+            'nombre'         => $nombre,
+            'estado'         => PanalModelo::EN_COLA,
+            'archivo_nombre' => Str::limit($archivo->getClientOriginalName(), 250, ''),
+            'formato_origen' => $ext,
+            'ruta_original'  => $guardado,
+        ]);
+
+        ConvertirModeloPanal::dispatch($modelo);
+
+        return response()->json([
+            'mensaje'     => '«' . $modelo->nombre . '» se subió y se está convirtiendo a .glb (puede tardar un minuto).',
+            'modelo'      => ['id' => $modelo->id, 'nombre' => $modelo->nombre],
+            'convirtiendo' => true,
+        ], 202);
+    }
+
+    private function nombreDe(Request $request, UploadedFile $archivo): string
+    {
+        $nombre = trim((string) $request->input('nombre'));
+        if ($nombre !== '') {
+            return $nombre;
+        }
+
+        return Str::limit(trim(str_replace(['_', '-'], ' ', pathinfo($archivo->getClientOriginalName(), PATHINFO_FILENAME))), 120, '') ?: 'Modelo';
+    }
+
+    /** Qué modelos siguen convirtiéndose: la página pregunta cada pocos segundos y se recarga al cambiar alguno. */
+    public function estado()
+    {
+        $modelos = PanalModelo::select('id', 'estado')->get();
+
+        return response()->json([
+            'pendientes' => $modelos->contains(fn (PanalModelo $m) => $m->pendiente()),
+            'modelos'    => $modelos->mapWithKeys(fn (PanalModelo $m) => [$m->id => $m->estado]),
+        ]);
+    }
+
+    /** Vuelve a convertir un modelo que falló (el original sigue guardado). */
+    public function reintentar(PanalModelo $modelo)
+    {
+        abort_unless($modelo->estado === PanalModelo::ERROR, 404);
+
+        if (blank($modelo->ruta_original) || ! Storage::disk(config('panal-ritmico.disco'))->exists($modelo->ruta_original)) {
+            return redirect()->to(route('panal.index') . '#modelos')->withErrors([
+                'modelo' => 'El archivo original de «' . $modelo->nombre . '» ya no está en el servidor. Bórralo y súbelo de nuevo.',
+            ]);
+        }
+
+        $modelo->update(['estado' => PanalModelo::EN_COLA, 'motivo' => null, 'detalle' => null]);
+        ConvertirModeloPanal::dispatch($modelo);
+
+        return redirect()->to(route('panal.index') . '#modelos')->with('status', '«' . $modelo->nombre . '» vuelve a convertirse.');
+    }
+
     /** El .glb, para la vista previa de la página. */
     public function archivo(PanalModelo $modelo)
     {
         $disco = Storage::disk(config('panal-ritmico.disco'));
-        abort_unless($disco->exists($modelo->ruta), 404, 'El archivo del modelo no está.');
+        abort_unless($modelo->listo() && filled($modelo->ruta) && $disco->exists($modelo->ruta), 404, 'El archivo del modelo no está.');
 
         return $disco->response($modelo->ruta, $modelo->archivoEnGafas(), [
             'Content-Type'  => 'model/gltf-binary',
@@ -103,7 +186,10 @@ class PanalModelosController extends Controller
             ]);
         }
 
-        Storage::disk(config('panal-ritmico.disco'))->delete($modelo->ruta);
+        $disco = Storage::disk(config('panal-ritmico.disco'));
+        foreach (array_filter([$modelo->ruta, $modelo->ruta_original]) as $archivo) {
+            $disco->delete($archivo);
+        }
         $nombre = $modelo->nombre;
         $modelo->delete();
 
@@ -130,7 +216,8 @@ class PanalModelosController extends Controller
         $roles = array_keys(PanalTema::ROLES);
         $reglas = ['nombre' => ['required', 'string', 'max:80'], 'objetos' => ['array']];
         foreach ($roles as $rol) {
-            $reglas["objetos.$rol.modelo"] = ['nullable', 'integer', Rule::exists('panal_modelos', 'id')];
+            // solo modelos con su .glb listo (uno que aún se convierte no se puede poner en un tema)
+            $reglas["objetos.$rol.modelo"] = ['nullable', 'integer', Rule::exists('panal_modelos', 'id')->where('estado', PanalModelo::LISTO)];
             $reglas["objetos.$rol.escala"] = ['nullable', 'numeric', 'between:0.05,10'];
             foreach (['rot_x', 'rot_y', 'rot_z'] as $eje) {
                 $reglas["objetos.$rol.$eje"] = ['nullable', 'numeric', 'between:-360,360'];

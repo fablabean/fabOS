@@ -59,6 +59,13 @@
         .mod-tarjeta details form{display:flex;gap:.3rem;margin-top:.3rem}
         .mod-tarjeta details input{flex:1;min-width:0}
         .mod-etiqueta{font-size:.78rem;padding:.05rem .5rem;border:1px solid var(--rule);border-radius:999px;color:var(--muted)}
+        .mod-estado{display:flex;align-items:center;justify-content:center;gap:.5rem;height:180px;border-radius:8px;background:var(--rule);color:var(--muted);font-weight:600;text-align:center;padding:0 .6rem}
+        .mod-estado-error{color:var(--err, #b00020)}
+        .mod-giro{width:1rem;height:1rem;border:3px solid var(--rule);border-top-color:var(--accent);border-radius:50%;animation:mod-giro 1s linear infinite;display:inline-block}
+        @keyframes mod-giro{to{transform:rotate(360deg)}}
+        .mod-sin-previa{width:220px;height:220px;flex:none;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:8px;background:var(--rule);color:var(--muted);padding:0 .8rem;box-sizing:border-box}
+        .mod-avisos{font-size:.85rem}
+        .mod-avisos ul{margin:.3rem 0 0;padding-left:1.1rem}
         .mod-elegido{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start;margin-top:.8rem}
         .mod-elegido model-viewer{width:220px;height:220px;flex:none}
         .mod-elegido .campos{flex:1;min-width:14rem;display:flex;flex-direction:column;gap:.45rem}
@@ -333,27 +340,39 @@
             document.querySelectorAll('model-viewer[data-src]').forEach(function (mv) { mv.setAttribute('src', mv.dataset.src); });
         }
 
-        var MOD_MAX = {{ (int) $modelosMaxMb }} * 1024 * 1024;
+        var MOD_MAX = {{ (int) $modelosMaxMb }} * 1024 * 1024;           // un .glb
+        var MOD_ORIGEN_MAX = {{ (int) $modelosOrigenMaxMb }} * 1024 * 1024; // otros formatos (se convierten)
+        var MOD_FORMATOS = @json(array_merge(['glb'], $modelosFormatos));
         var URL_MODELOS = @json(route('panal.modelos.store'));
         var modArchivo = null, modUrl = null;
         function modError(msg) { var e = $('mod-error'); e.textContent = msg || ''; e.style.display = msg ? '' : 'none'; }
+        function modExt(nombre) { var m = /\.([a-z0-9]+)$/i.exec(nombre); return m ? m[1].toLowerCase() : ''; }
         function modElegir(f) {
             modError(''); $('mod-ok').style.display = 'none';
             if (!f) { return; }
-            if (!/\.glb$/i.test(f.name)) { modError('«' + f.name + '» no es un .glb. Exporta el modelo como glTF binario (.glb).'); return; }
-            if (f.size > MOD_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosMaxMb }} MB).'); return; }
+            var ext = modExt(f.name);
+            if (MOD_FORMATOS.indexOf(ext) < 0) { modError('«' + f.name + '» no es un formato que se pueda subir. Usa ' + MOD_FORMATOS.map(function (e) { return '.' + e; }).join(', ') + '.'); return; }
+            var esGlb = ext === 'glb';
+            if (esGlb && f.size > MOD_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosMaxMb }} MB).'); return; }
+            if (f.size > MOD_ORIGEN_MAX) { modError('«' + f.name + '» pesa demasiado (máximo {{ $modelosOrigenMaxMb }} MB).'); return; }
             modArchivo = f;
-            if (modUrl) { URL.revokeObjectURL(modUrl); }
-            modUrl = URL.createObjectURL(f);
-            $('mod-previa').setAttribute('src', modUrl);
-            $('mod-nombre').value = f.name.replace(/\.glb$/i, '').replace(/[_-]+/g, ' ').trim();
-            $('mod-info').textContent = f.name + ' · ' + (f.size / 1024 / 1024).toFixed(1) + ' MB. Gíralo con el ratón para revisarlo antes de subir.';
+            if (modUrl) { URL.revokeObjectURL(modUrl); modUrl = null; }
+            // Solo un .glb se puede ver aquí; los demás se ven cuando el servidor los convierte.
+            $('mod-previa').hidden = !esGlb;
+            $('mod-sin-previa').hidden = esGlb;
+            if (esGlb) {
+                modUrl = URL.createObjectURL(f);
+                $('mod-previa').setAttribute('src', modUrl);
+            } else { $('mod-previa').removeAttribute('src'); }
+            $('mod-nombre').value = f.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
+            $('mod-info').textContent = f.name + ' · ' + (f.size / 1024 / 1024).toFixed(1) + ' MB. ' +
+                (esGlb ? 'Gíralo con el ratón para revisarlo antes de subir.' : 'Se convertirá a .glb en el servidor.');
             $('mod-elegido').hidden = false;
         }
         function modCancelar() {
             modArchivo = null; $('mod-elegido').hidden = true; $('mod-archivo').value = '';
             if (modUrl) { URL.revokeObjectURL(modUrl); modUrl = null; }
-            $('mod-previa').removeAttribute('src');
+            $('mod-previa').removeAttribute('src'); $('mod-previa').hidden = false; $('mod-sin-previa').hidden = true;
         }
         $('mod-archivo').addEventListener('change', function () { modElegir(this.files[0]); });
         ['dragenter', 'dragover'].forEach(function (ev) { $('mod-zona').addEventListener(ev, function (e) { e.preventDefault(); this.classList.add('sobre'); }); });
@@ -374,7 +393,7 @@
             x.onloadend = function () {
                 boton.disabled = false; barra.style.display = 'none'; barra.firstElementChild.style.width = '0';
                 var r = {}; try { r = JSON.parse(x.responseText); } catch (err) {}
-                if (x.status === 201) {
+                if (x.status === 201 || x.status === 202) {
                     $('mod-ok').textContent = r.mensaje + ' Recargando…'; $('mod-ok').style.display = '';
                     modCancelar();
                     location.hash = 'modelos'; location.reload();
@@ -385,6 +404,24 @@
             };
             x.send(datos);
         });
+
+        // Modelos que se están convirtiendo (FBX, OBJ, .blend…): se pregunta cada pocos segundos y,
+        // cuando alguno cambia de estado, se recarga la página para ver el resultado.
+        (function () {
+            var lista = $('mod-lista');
+            if (!lista) { return; }
+            var antes = {}; try { antes = JSON.parse(lista.dataset.pendientes || '{}'); } catch (e) {}
+            if (!Object.keys(antes).length) { return; }
+            var espera = setInterval(function () {
+                fetch(lista.dataset.urlEstado, {headers: {'Accept': 'application/json'}, credentials: 'same-origin'})
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (d) {
+                        if (!d) { return; }
+                        var cambio = Object.keys(antes).some(function (id) { return d.modelos[id] !== antes[id]; });
+                        if (cambio) { clearInterval(espera); location.hash = 'modelos'; location.reload(); }
+                    }).catch(function () {});
+            }, 4000);
+        })();
 
         // ---------- temas: tarjeta por objeto y ventana «Ajustar» ----------
         function num(caja, campo) { var c = caja.querySelector('[data-campo="' + campo + '"]'); return c ? (parseFloat(c.value) || 0) : 0; }
