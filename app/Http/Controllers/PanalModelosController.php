@@ -325,23 +325,35 @@ class PanalModelosController extends Controller
         return redirect()->to(route('panal.index') . '#modelos')->with('status', 'Modelo renombrado.');
     }
 
+    /**
+     * Borra un modelo. Si algún escenario lo usa, en esos objetos vuelve el modelo de siempre
+     * (la página ya pidió confirmación avisando en cuáles escenarios estaba).
+     */
     public function destroy(PanalModelo $modelo)
     {
         $temas = PanalTema::whereHas('objetos', fn ($q) => $q->where('panal_modelo_id', $modelo->id))->pluck('nombre');
-        if ($temas->isNotEmpty()) {
-            return redirect()->to(route('panal.index') . '#modelos')->withErrors([
-                'modelo' => '«' . $modelo->nombre . '» se usa en ' . $temas->map(fn ($n) => '«' . $n . '»')->join(', ', ' y ') . '. Quítalo de ' . ($temas->count() > 1 ? 'esos escenarios' : 'ese escenario') . ' antes de borrarlo.',
-            ]);
-        }
 
         $disco = Storage::disk(config('panal-ritmico.disco'));
-        foreach (array_filter([$modelo->ruta, $modelo->ruta_original]) as $archivo) {
+        $archivos = array_filter([$modelo->ruta, $modelo->ruta_original]);
+        $nombre = $modelo->nombre;
+
+        DB::transaction(function () use ($modelo) {
+            PanalTemaModelo::where('panal_modelo_id', $modelo->id)->delete();
+            $modelo->delete();
+        });
+
+        foreach ($archivos as $archivo) {
             $disco->delete($archivo);
         }
-        $nombre = $modelo->nombre;
-        $modelo->delete();
 
-        return redirect()->to(route('panal.index') . '#modelos')->with('status', '«' . $nombre . '» se borró.');
+        $mensaje = '«' . $nombre . '» se borró.';
+        if ($temas->isNotEmpty()) {
+            $mensaje .= ' En ' . ($temas->count() > 1 ? 'los escenarios ' : 'el escenario ')
+                . $temas->map(fn ($n) => '«' . $n . '»')->join(', ', ' y ')
+                . ' esos objetos volvieron a su modelo de siempre.';
+        }
+
+        return redirect()->to(route('panal.index') . '#modelos')->with('status', $mensaje);
     }
 
     // ------------------------------------------------------------------ temas

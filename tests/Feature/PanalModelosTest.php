@@ -199,7 +199,7 @@ class PanalModelosTest extends TestCase
         $this->getJson('/api/panal/temas', ['Authorization' => 'Bearer otra'])->assertUnauthorized();
     }
 
-    public function test_no_borra_un_modelo_en_uso(): void
+    public function test_borrar_un_modelo_en_uso_lo_quita_de_los_escenarios(): void
     {
         $ana = $this->admin();
         $balon = $this->modelo($ana);
@@ -207,13 +207,15 @@ class PanalModelosTest extends TestCase
         $tema = PanalTema::firstOrFail();
         $this->actingAs($ana)->put('/panal-ritmico/temas/' . $tema->id, ['nombre' => 'Fútbol', 'objetos' => ['bomba' => ['modelo' => $balon->id]]]);
 
-        $this->actingAs($ana)->delete('/panal-ritmico/modelos/' . $balon->id)->assertSessionHasErrors('modelo');
-        $this->assertNotNull($balon->fresh());
+        // La página avisa, antes de borrar, en qué escenario está puesto.
+        $this->actingAs($ana)->get('/panal-ritmico')->assertSee('Al borrarlo, esos objetos volver')->assertSee('Fútbol');
 
-        // Al borrar el tema, el modelo queda libre y ya se puede borrar.
-        $this->actingAs($ana)->delete('/panal-ritmico/temas/' . $tema->id)->assertRedirect();
-        $this->actingAs($ana)->delete('/panal-ritmico/modelos/' . $balon->id)->assertSessionHasNoErrors();
+        // Se puede borrar: el objeto del escenario vuelve a «De siempre» y el escenario sigue existiendo.
+        $this->actingAs($ana)->delete('/panal-ritmico/modelos/' . $balon->id)
+            ->assertSessionHasNoErrors()->assertSessionHas('status');
         $this->assertNull($balon->fresh());
+        $this->assertSame(0, $tema->objetos()->count());
+        $this->assertNotNull($tema->fresh());
         Storage::disk('local')->assertMissing($balon->ruta);
     }
 

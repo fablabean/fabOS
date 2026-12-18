@@ -28,7 +28,7 @@ class PanalRitmicoController extends Controller
 {
     public function index(Request $request)
     {
-        $modelos = PanalModelo::with('user')->withCount('usos')->latest()->get();
+        $modelos = PanalModelo::with(['user', 'usos.tema'])->withCount('usos')->latest()->get();
 
         return view('panal-ritmico.index', [
             'canciones' => $this->todas(),

@@ -137,11 +137,19 @@
                                     <button type="submit">↻ Reintentar</button>
                                 </form>
                             @endif
+                            @php
+                                $enEscenarios = $m->usos->map(fn ($u) => $u->tema?->nombre)->filter()->unique()->values();
+                                $avisoBorrar = '¿Borrar el modelo «' . $m->nombre . '»? No se puede deshacer.';
+                                if ($enEscenarios->isNotEmpty()) {
+                                    $avisoBorrar .= "\n\nEstá puesto en " . ($enEscenarios->count() > 1 ? 'los escenarios ' : 'el escenario ')
+                                        . $enEscenarios->map(fn ($n) => '«' . $n . '»')->join(', ', ' y ')
+                                        . ". Al borrarlo, esos objetos volverán a su modelo de siempre.";
+                                }
+                            @endphp
                             <form method="POST" action="{{ route('panal.modelos.destroy', $m->id) }}"
-                                  onsubmit="return confirm(@js('¿Borrar el modelo «' . $m->nombre . '»? No se puede deshacer.'))">
+                                  onsubmit="return confirm(@js($avisoBorrar))">
                                 @csrf @method('DELETE')
-                                <button type="submit" @disabled($m->usos_count > 0)
-                                        title="{{ $m->usos_count > 0 ? 'Está en uso: quítalo de sus escenarios antes de borrarlo' : 'Borrar el modelo' }}">🗑 Borrar</button>
+                                <button type="submit" title="Borrar el modelo">🗑 Borrar</button>
                             </form>
                         </div>
                     </div>
